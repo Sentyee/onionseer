@@ -1,0 +1,18 @@
+package io.github.sentyee.despensa;
+
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition;
+import org.junit.jupiter.api.Test;
+
+class ArchitectureTest {
+
+  @Test
+  void applicationClassLivesInBasePackage() {
+    ArchRuleDefinition.classes()
+        .that()
+        .haveSimpleName("DespensaApplication")
+        .should()
+        .resideInAPackage("io.github.sentyee.despensa")
+        .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
+  }
+}

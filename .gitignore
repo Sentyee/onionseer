@@ -1,0 +1,35 @@
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+.npm/
+*.tsbuildinfo
+
+# Native generado por Expo (Continuous Native Generation)
+android/
+ios/
+
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+google-services.json
+GoogleService-Info.plist
+*.jks
+*.keystore
+
+# Java / Maven
+target/
+*.class
+
+# IDE y SO
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*

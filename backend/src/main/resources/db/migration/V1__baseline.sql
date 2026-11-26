@@ -1,0 +1,1 @@
+-- Baseline inicial. El esquema de dominio se crea con migraciones en la Fase 1.
