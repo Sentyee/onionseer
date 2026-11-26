@@ -49,13 +49,17 @@ App Android (React Native + Expo) con backend Spring Boot para que un hogar gest
 | `docs/07-fases.md` | Al empezar y cerrar cada fase |
 
 ## Estado actual
-- Fase completada: **0** (CI en verde, development build instalado en el móvil). Siguiente: **Fase 1**, pendiente de confirmación expresa.
+- Fase completada: **0** (CI en verde, development build instalado en el móvil). Fase 1 en curso: tramo **1a completado** (cuentas, autenticación y perfil; 16 tests en verde con `mvn verify`). Siguen **1b** (hogares e invitaciones) y **1c** (inventario).
+Un detalle menor: Node 26 en local y Node 22 en el CI. Si algo funciona en mi máquina y falla en el CI (o al revés), esa diferencia es una posible causa. Un archivo .nvmrc en mobile/ y el campo engines del package.json apuntando a la misma versión evitan sorpresas. No es urgente, pero es una línea de configuración
 - Decisiones tomadas durante el desarrollo (actualizar aquí):
-  - Spring Boot **3.5.16** (última 3.x estable; se descarta 4.x para no contradecir docs ni el objetivo de aprendizaje).
+  - Spring Boot 3.5.16 se mantiene a propósito (último 3.x, ya sin soporte OSS desde junio 2026): el objetivo es aprender Spring Boot 3. Migración a 4.1 prevista en la Fase 9 (ADR). No publicar el backend en internet sin migrar antes.
   - Raíz del monorepo `onionseer/`; paquete Java `io.github.sentyee.despensa`; app Android `com.sentyee.onionseer`.
   - Node local v26.13.1 (fnm); CI de móvil fijado a Node 22 LTS; Expo SDK 58.
   - Fase 0 instala solo `expo-dev-client` como librería nativa; `expo-notifications`/FCM se cablean en Fase 3 con su rebuild.
   - Proyecto Expo vinculado: `@sentyee/onionseer` (ID `554873ba-f4ca-4ea2-b764-1575daf6b3c5`).
+  - **PENDIENTE (Fase 1, tramo 1a):** `user_dietary_profile.diet_type` se crea en `V2__identity.sql` sin CHECK porque los docs no definen los valores admitidos. Decidir los valores y añadir el CHECK con una migración antes de cablear `PUT /users/me/dietary-profile` (Paso 7). `allergies` es `TEXT[]` (alternativa descartada: JSONB).
+  - JJWT 0.13.0 (verificado en Maven Central). NO importar `jjwt-bom`: también fija `jackson-databind` 2.12.7.1 y sobrescribe la versión 2.21.4 de Spring Boot, lo que rompe Hibernate. Las tres dependencias jjwt llevan la versión explícita. El secret JWT tiene un valor de desarrollo en `application.yml`; en producción debe venir de `JWT_SECRET`.
+  - Tramo 1a: `POST /auth/register` devuelve tokens (auto-login) y 201. Refresh rotatorio con detección de reuso; la revocación se conserva con `@Transactional(noRollbackFor = InvalidRefreshTokenException.class)`. Diferido a 1b: `DELETE /users/me` (hay que decidir qué pasa si el usuario es único ADMIN). Diferidos a Fase 3: recuperación de contraseña y endpoints de devices FCM (la tabla `device_tokens` ya existe). Rate limiting de `/auth/*`: pendiente, no incluido en 1a.
 
 ## Primer paso
 Confirma que has entendido el proyecto resumiéndolo en 5-6 líneas, señala dudas o inconsistencias que veas, y propón el plan detallado de la FASE 0. No generes código hasta que yo lo confirme.

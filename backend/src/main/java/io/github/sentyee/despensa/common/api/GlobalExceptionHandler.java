@@ -1,0 +1,75 @@
+package io.github.sentyee.despensa.common.api;
+
+import io.github.sentyee.despensa.common.domain.DuplicateEmailException;
+import io.github.sentyee.despensa.common.domain.InvalidCredentialsException;
+import io.github.sentyee.despensa.common.domain.InvalidRefreshTokenException;
+import io.github.sentyee.despensa.common.domain.ResourceNotFoundException;
+import java.util.List;
+import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/** Convierte las excepciones de la app en ProblemDetail (RFC 7807), respetando Accept-Language. */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+  private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+  private final MessageSource messageSource;
+
+  public GlobalExceptionHandler(MessageSource messageSource) {
+    this.messageSource = messageSource;
+  }
+
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  ProblemDetail handleValidation(MethodArgumentNotValidException ex, Locale locale) {
+    ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, "error.validation", locale);
+    List<ValidationError> errors =
+        ex.getBindingResult().getFieldErrors().stream()
+            .map(error -> new ValidationError(error.getField(), error.getDefaultMessage()))
+            .toList();
+    problem.setProperty("errors", errors);
+    return problem;
+  }
+
+  @ExceptionHandler(DuplicateEmailException.class)
+  ProblemDetail handleDuplicateEmail(Locale locale) {
+    return problem(HttpStatus.CONFLICT, "error.duplicate.email", locale);
+  }
+
+  @ExceptionHandler({InvalidCredentialsException.class, InvalidRefreshTokenException.class})
+  ProblemDetail handleUnauthorized(Exception ex, Locale locale) {
+    String code =
+        ex instanceof InvalidRefreshTokenException
+            ? "error.invalid.refresh.token"
+            : "error.invalid.credentials";
+    return problem(HttpStatus.UNAUTHORIZED, code, locale);
+  }
+
+  @ExceptionHandler(ResourceNotFoundException.class)
+  ProblemDetail handleNotFound(Locale locale) {
+    return problem(HttpStatus.NOT_FOUND, "error.not.found", locale);
+  }
+
+  @ExceptionHandler(Exception.class)
+  ProblemDetail handleUnexpected(Exception ex, Locale locale) {
+    log.error("Error no esperado al atender la petición", ex);
+    return problem(HttpStatus.INTERNAL_SERVER_ERROR, "error.internal", locale);
+  }
+
+  private ProblemDetail problem(HttpStatus status, String code, Locale locale) {
+    ProblemDetail detail = ProblemDetail.forStatus(status);
+    detail.setTitle(status.getReasonPhrase());
+    detail.setDetail(messageSource.getMessage(code, null, code, locale));
+    return detail;
+  }
+
+  /** Un campo inválido, tal como lo expone la lista "errors" del ProblemDetail. */
+  public record ValidationError(String field, String message) {}
+}
