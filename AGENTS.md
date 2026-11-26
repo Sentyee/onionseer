@@ -49,7 +49,7 @@ App Android (React Native + Expo) con backend Spring Boot para que un hogar gest
 | `docs/07-fases.md` | Al empezar y cerrar cada fase |
 
 ## Estado actual
-- Fase en curso: **0 (en cierre; siguiente: Fase 1, pendiente de confirmación)**
+- Fase completada: **0** (CI en verde, development build instalado en el móvil). Siguiente: **Fase 1**, pendiente de confirmación expresa.
 - Decisiones tomadas durante el desarrollo (actualizar aquí):
   - Spring Boot **3.5.16** (última 3.x estable; se descarta 4.x para no contradecir docs ni el objetivo de aprendizaje).
   - Raíz del monorepo `onionseer/`; paquete Java `io.github.sentyee.despensa`; app Android `com.sentyee.onionseer`.
