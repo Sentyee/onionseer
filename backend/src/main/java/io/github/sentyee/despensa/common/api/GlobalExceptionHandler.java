@@ -3,11 +3,15 @@ package io.github.sentyee.despensa.common.api;
 import io.github.sentyee.despensa.common.domain.AlreadyMemberException;
 import io.github.sentyee.despensa.common.domain.DuplicateEmailException;
 import io.github.sentyee.despensa.common.domain.ForbiddenOperationException;
+import io.github.sentyee.despensa.common.domain.InsufficientQuantityException;
 import io.github.sentyee.despensa.common.domain.InvalidCredentialsException;
+import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
 import io.github.sentyee.despensa.common.domain.InvalidInvitationException;
 import io.github.sentyee.despensa.common.domain.InvalidRefreshTokenException;
+import io.github.sentyee.despensa.common.domain.InvalidStateTransitionException;
 import io.github.sentyee.despensa.common.domain.InvalidTimezoneException;
 import io.github.sentyee.despensa.common.domain.LastAdminException;
+import io.github.sentyee.despensa.common.domain.ProductHasActiveItemsException;
 import io.github.sentyee.despensa.common.domain.ResourceNotFoundException;
 import java.util.List;
 import java.util.Locale;
@@ -77,6 +81,28 @@ public class GlobalExceptionHandler {
             ? "error.invalid.invitation"
             : "error.invalid.timezone";
     return problem(HttpStatus.BAD_REQUEST, code, locale);
+  }
+
+  @ExceptionHandler(InvalidInventoryDataException.class)
+  ProblemDetail handleInvalidInventoryData(Locale locale) {
+    return problem(HttpStatus.BAD_REQUEST, "error.invalid.inventory.data", locale);
+  }
+
+  @ExceptionHandler({
+    InvalidStateTransitionException.class,
+    InsufficientQuantityException.class,
+    ProductHasActiveItemsException.class
+  })
+  ProblemDetail handleInventoryConflict(Exception ex, Locale locale) {
+    String code;
+    if (ex instanceof InsufficientQuantityException) {
+      code = "error.insufficient.quantity";
+    } else if (ex instanceof ProductHasActiveItemsException) {
+      code = "error.product.has.active.items";
+    } else {
+      code = "error.invalid.state.transition";
+    }
+    return problem(HttpStatus.CONFLICT, code, locale);
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
