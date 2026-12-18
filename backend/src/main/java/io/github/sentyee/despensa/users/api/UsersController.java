@@ -4,13 +4,17 @@ import io.github.sentyee.despensa.common.security.CurrentUser;
 import io.github.sentyee.despensa.users.domain.User;
 import io.github.sentyee.despensa.users.domain.UserDietaryProfile;
 import io.github.sentyee.despensa.users.mapper.UserMapper;
+import io.github.sentyee.despensa.users.service.AccountDeletionService;
 import io.github.sentyee.despensa.users.service.UsersService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -18,11 +22,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class UsersController {
 
   private final UsersService usersService;
+  private final AccountDeletionService accountDeletionService;
   private final UserMapper mapper;
   private final CurrentUser currentUser;
 
-  public UsersController(UsersService usersService, UserMapper mapper, CurrentUser currentUser) {
+  public UsersController(
+      UsersService usersService,
+      AccountDeletionService accountDeletionService,
+      UserMapper mapper,
+      CurrentUser currentUser) {
     this.usersService = usersService;
+    this.accountDeletionService = accountDeletionService;
     this.mapper = mapper;
     this.currentUser = currentUser;
   }
@@ -46,5 +56,11 @@ public class UsersController {
     UserDietaryProfile profile =
         usersService.saveDietaryProfile(currentUser.id(), request.dietType(), request.allergies());
     return mapper.toProfileResponse(profile);
+  }
+
+  @DeleteMapping("/me")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void deleteMe() {
+    accountDeletionService.deleteAccount(currentUser.id());
   }
 }

@@ -1,8 +1,13 @@
 package io.github.sentyee.despensa.common.api;
 
+import io.github.sentyee.despensa.common.domain.AlreadyMemberException;
 import io.github.sentyee.despensa.common.domain.DuplicateEmailException;
+import io.github.sentyee.despensa.common.domain.ForbiddenOperationException;
 import io.github.sentyee.despensa.common.domain.InvalidCredentialsException;
+import io.github.sentyee.despensa.common.domain.InvalidInvitationException;
 import io.github.sentyee.despensa.common.domain.InvalidRefreshTokenException;
+import io.github.sentyee.despensa.common.domain.InvalidTimezoneException;
+import io.github.sentyee.despensa.common.domain.LastAdminException;
 import io.github.sentyee.despensa.common.domain.ResourceNotFoundException;
 import java.util.List;
 import java.util.Locale;
@@ -11,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -50,6 +56,32 @@ public class GlobalExceptionHandler {
             ? "error.invalid.refresh.token"
             : "error.invalid.credentials";
     return problem(HttpStatus.UNAUTHORIZED, code, locale);
+  }
+
+  @ExceptionHandler(ForbiddenOperationException.class)
+  ProblemDetail handleForbidden(Locale locale) {
+    return problem(HttpStatus.FORBIDDEN, "error.forbidden", locale);
+  }
+
+  @ExceptionHandler({LastAdminException.class, AlreadyMemberException.class})
+  ProblemDetail handleConflict(Exception ex, Locale locale) {
+    String code =
+        ex instanceof AlreadyMemberException ? "error.already.member" : "error.last.admin";
+    return problem(HttpStatus.CONFLICT, code, locale);
+  }
+
+  @ExceptionHandler({InvalidInvitationException.class, InvalidTimezoneException.class})
+  ProblemDetail handleBadRequest(Exception ex, Locale locale) {
+    String code =
+        ex instanceof InvalidInvitationException
+            ? "error.invalid.invitation"
+            : "error.invalid.timezone";
+    return problem(HttpStatus.BAD_REQUEST, code, locale);
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  ProblemDetail handleUnreadableBody(Locale locale) {
+    return problem(HttpStatus.BAD_REQUEST, "error.malformed.request", locale);
   }
 
   @ExceptionHandler(ResourceNotFoundException.class)

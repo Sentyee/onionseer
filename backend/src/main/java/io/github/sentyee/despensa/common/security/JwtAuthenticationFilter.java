@@ -1,5 +1,6 @@
 package io.github.sentyee.despensa.common.security;
 
+import io.github.sentyee.despensa.users.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,9 +20,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
   private static final String BEARER_PREFIX = "Bearer ";
 
   private final TokenService tokenService;
+  private final UserRepository userRepository;
 
-  public JwtAuthenticationFilter(TokenService tokenService) {
+  public JwtAuthenticationFilter(TokenService tokenService, UserRepository userRepository) {
     this.tokenService = tokenService;
+    this.userRepository = userRepository;
   }
 
   @Override
@@ -37,6 +40,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     try {
       AccessTokenClaims claims =
           tokenService.parseAccessToken(header.substring(BEARER_PREFIX.length()));
+      // El JWT es stateless (~15 min), pero si la cuenta se ha borrado no queremos aceptar
+      // tokens ya emitidos: una consulta por PK invalida la sesión de inmediato (401).
+      if (!userRepository.existsById(claims.userId())) {
+        SecurityContextHolder.clearContext();
+        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token inválido o caducado");
+        return;
+      }
       var authentication =
           new UsernamePasswordAuthenticationToken(
               new AuthenticatedUser(claims.userId(), claims.locale()), null, List.of());
