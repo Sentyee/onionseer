@@ -47,9 +47,10 @@ App Android (React Native + Expo) con backend Spring Boot para que un hogar gest
 | `docs/05-api.md` | Fases 1, 2 y al añadir cualquier endpoint |
 | `docs/06-calidad.md` | Fase 0, al montar CI y tests, y en la Fase 9 |
 | `docs/07-fases.md` | Al empezar y cerrar cada fase |
+| `docs/08-fase-2-tramos.md` | Al trabajar en cualquier tramo de la Fase 2 (2b–2e): alcance, decisiones cerradas y contrato real de sync |
 
 ## Estado actual
-- Fase completada: **0** (CI en verde, development build instalado en el móvil). Fase **1 completada**: tramos **1a**, **1b** y **1c** (cuentas, autenticación y perfil; hogares, invitaciones, roles y borrado de cuenta; productos, lotes, acciones y movimientos). Fase **2 en curso**: tramo **2a** completado (endpoints `/sync/pull` y `/sync/push`; 63 tests en verde con `mvn verify`). Siguiente: tramo 2b (base de la app).
+- Fase completada: **0** (CI en verde, development build instalado en el móvil). Fase **1 completada**: tramos **1a**, **1b** y **1c** (cuentas, autenticación y perfil; hogares, invitaciones, roles y borrado de cuenta; productos, lotes, acciones y movimientos). Fase **2 en curso**: tramo **2a** completado (endpoints `/sync/pull` y `/sync/push`; 63 tests en verde con `mvn verify`). Siguiente: tramo 2b (base de la app). Plan detallado y alcance de cada tramo en `docs/08-fase-2-tramos.md`.
 Un detalle menor: Node 26 en local y Node 22 en el CI. Si algo funciona en mi máquina y falla en el CI (o al revés), esa diferencia es una posible causa. Un archivo .nvmrc en mobile/ y el campo engines del package.json apuntando a la misma versión evitan sorpresas. No es urgente, pero es una línea de configuración
 - Decisiones tomadas durante el desarrollo (actualizar aquí):
   - Spring Boot 3.5.16 se mantiene a propósito (último 3.x, ya sin soporte OSS desde junio 2026): el objetivo es aprender Spring Boot 3. Migración a 4.1 prevista en la Fase 9 (ADR). No publicar el backend en internet sin migrar antes.

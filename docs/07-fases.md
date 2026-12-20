@@ -27,6 +27,7 @@ Registro, login, refresh, hogares, invitaciones, roles; productos y lotes con CR
 
 ## Fase 2 — App base y sincronización
 Login, selección de hogar, pantallas de los tres inventarios con alta, edición y borrado; SQLite + Drizzle, pull/push, TanStack Query, almacenamiento seguro de tokens, navegación, tema y cadenas es/en.
+**Plan por tramos (2a–2e), decisiones cerradas y estado actual:** `docs/08-fase-2-tramos.md`.
 **Hecho cuando:** dos móviles (o el móvil y un navegador contra la API) comparten un hogar y los cambios hechos sin conexión se sincronizan al volver la red.
 
 ## Fase 3 — Caducidad inteligente y notificaciones

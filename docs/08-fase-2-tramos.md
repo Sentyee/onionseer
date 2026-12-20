@@ -1,0 +1,165 @@
+# Fase 2 — Plan detallado por tramos (app base y sincronización)
+
+> Documento de orientación para las sesiones que trabajan en la Fase 2. Resume las decisiones cerradas y el alcance de cada tramo **2a–2e**. El criterio de "hecho" de la fase está en `docs/07-fases.md`.
+>
+> Regla de trabajo: un tramo por sesión, con plan breve y OK antes de escribir código, tests en cada tramo y explicación al terminar. No adelantar trabajo de un tramo posterior.
+
+## Estado
+
+- **2a — COMPLETADO** (commit `8ba89ef`, 63 tests en backend con `mvn verify`). El contrato real de `/sync/pull` y `/sync/push` está más abajo y manda sobre cualquier resumen.
+- **2b — SIGUIENTE**: base de la app (dependencias, SQLite + Drizzle, red/sesión, tema/i18n, pantallas de auth y hogar, gate de navegación, tests).
+- **2c — PENDIENTE**: inventario offline (dominio TS, repositorio local y pantallas de los tres inventarios).
+- **2d — PENDIENTE**: motor de sincronización en la app (push → pull, disparadores, indicador de estado).
+- **2e — PENDIENTE**: verificación en móvil físico, cierre de Fase 2, actualización de `AGENTS.md`, commit final y etiqueta `v0.3`.
+
+## Decisiones cerradas de la Fase 2
+
+- **UI de inventario:** alta, edición y borrado de lotes/productos + **mover entre ubicaciones**. La caducidad se introduce a mano; el motor de caducidad llega en la Fase 3. Sin `open`/`thaw`/`consume`/`discard` en la UI todavía.
+- **Hogares:** pantallas mínimas para crear hogar y unirse con código, además de la selección de hogar.
+- **Backend:** la Fase 2 incluye los endpoints `/sync/pull` y `/sync/push` (ya hechos en 2a); sin ellos no hay sincronización real.
+- **Sincronización:** el orden es **push y después pull**. Push envía primero altas/ediciones de productos, luego lotes, luego movimientos; los borrados van al final (hijos antes que padres: primero borrados de lotes, después borrados de productos) para no chocar con el rechazo de producto con lotes activos.
+- **Movimientos:** el cliente los genera como eventos nuevos (UUID de cliente) y los envía en el push. En modo sync el servidor **no** genera movimientos automáticos al aplicar un lote (si no, se duplicarían los del cliente). Los endpoints REST de la Fase 1 mantienen su comportamiento actual.
+- **Conflictos:** última escritura que llega al servidor gana. Un cambio rechazado no se reintenta: se marca y el pull posterior restaura el estado del servidor.
+- **Hogares en local:** se cachean en SQLite (no viajan en pull/push) para poder mostrar el selector de hogar sin red; se refrescan desde `GET /households` cuando hay conexión.
+
+---
+
+## Tramo 2a — Backend: endpoint de sincronización (COMPLETADO)
+
+Implementado bajo `/api/v1/households/{hid}/sync` con `HouseholdAccess` (hogar ajeno → 404; MEMBER permitido).
+
+### Contrato real de `GET /pull?since=<cursor>`
+
+- Respuesta: `{ changes: [{ entity, id, operation, payload, updatedAt }], nextCursor }`.
+- `entity`: `product`, `inventory_item`, `inventory_movement`.
+- `operation`: `UPSERT` o `DELETE`. Productos y lotes borrados lógicamente viajan como `DELETE` con el payload completo (incluido `deletedAt` no nulo). Los movimientos siempre son `UPSERT`.
+- `payload`: DTO completo del recurso; `ProductResponse` incluye `deletedAt` desde este tramo.
+- `updatedAt`: `updated_at` en productos/lotes; `created_at` en movimientos.
+- Cursor opaco base64url con la tupla `(timestamp, entidad, id)`. Entidades ordenadas alfabéticamente: `inventory_item` < `inventory_movement` < `product`. Se devuelven solo filas estrictamente posteriores al cursor; `since` vacío/ausente hace pull completo inicial. Un pull sin cambios devuelve el mismo `nextCursor` recibido (o `null` si era el primero); un cursor inválido responde 400 (`error.invalid.sync.cursor`). Sin paginación.
+- Aislamiento y consistencia: el pull bloquea la fila del hogar mientras lee las tres tablas; las escrituras de inventario (REST y sync) también bloquean el hogar y obtienen la hora con `DatabaseClock` (`clock_timestamp()`), de modo que el orden de timestamps coincide con el orden de commit.
+
+### Contrato real de `POST /push`
+
+- Cuerpo: `{ changes: [{ entity, id, operation: UPSERT|DELETE, payload }] }`.
+- Respuesta: `{ results: [{ entity, id, status: APPLIED|REJECTED, reason? }] }` en el mismo orden. `reason` solo aparece si hay rechazo.
+- Códigos de `reason`: `INVALID_PAYLOAD`, `NOT_FOUND`, `PRODUCT_HAS_ACTIVE_ITEMS`, `MOVEMENT_IMMUTABLE`. Son códigos para traducir en la app, no texto libre.
+- Cada cambio se aplica en su propia transacción, en el orden recibido; un rechazo hace rollback solo de ese cambio y no tumba los demás. El push no reordena: el orden correcto (upserts → movimientos → borrados hijos → borrados padres) lo debe enviar la app.
+- `product` / `inventory_item`:
+  - `UPSERT` reutiliza las validaciones de la Fase 1 **sin crear movimientos**. Revive filas borradas lógicamente (última escritura gana). Un lote cuyo producto está borrado lógicamente se rechaza con `NOT_FOUND` salvo que el producto se haya revivido antes en el mismo push. Un UPSERT idéntico no toca `updated_at`.
+  - `DELETE` es borrado lógico idempotente (ya borrado → APPLIED). Producto con lotes activos → `REJECTED` + `PRODUCT_HAS_ACTIVE_ITEMS`. Producto/lote inexistente o de otro hogar → `NOT_FOUND`.
+- `inventory_movement`:
+  - `UPSERT` inserta el movimiento con el UUID del cambio. Payload: `{ itemId, type, quantityDelta, fromLocation, toLocation, reason }` (campos extra como `userId`/`createdAt` se ignoran). `userId` = autor de la petición y `createdAt` = hora del servidor. Reglas iguales a los CHECK de la tabla: `ADD` delta > 0; `CONSUME`/`DISCARD` delta < 0; `ADJUST` delta no nulo; `MOVE` sin delta, con `fromLocation`/`toLocation` no nulos y distintos; `OPEN`/`THAW` sin delta; `DISCARD` exige `reason`.
+  - Si el UUID ya existe en el mismo hogar se responde APPLIED sin cambios. Si el lote no pertenece al hogar o el UUID pertenece a otro hogar → `NOT_FOUND`. `DELETE` → `MOVEMENT_IMMUTABLE`.
+- Auditoría: `created_at`, `updated_at`, `updated_by`, `user_id` los pone siempre el servidor; el payload no los controla. `reason` del resultado del push no es lo mismo que el texto opcional `reason` de un movimiento `DISCARD`.
+
+### Tests existentes
+
+`SyncCursorTest` (4) y `SyncIntegrationTest` (8): pull inicial e incremental con altas/ediciones/borrados lógicos, empates de timestamp con cursor, push idempotente tras reintento, lote aplicado sin movimiento automático, movimiento duplicado/ajeno/borrado rechazado, rechazo parcial, revivir borrados, 404 entre hogares, MEMBER permitido y cursor inválido 400. Backend completo: **63 tests en verde**.
+
+> `/sync` no se usa en 2b; lo consume el motor del tramo 2d.
+
+---
+
+## Tramo 2b — Base de la app (SIGUIENTE)
+
+**Objetivo:** convertir el esqueleto de Expo en una app real con SQLite, sesión segura, red, tema, i18n y pantallas mínimas de autenticación y hogar. **No** incluye pantallas de inventario, casos de uso de inventario ni motor de sincronización.
+
+### Dependencias y build
+
+- Nativas (instalar con `npx expo install`, verificando compatibilidad con SDK 58 en la documentación oficial): `expo-sqlite`, `expo-secure-store`, `expo-localization` y una librería de conectividad (`expo-network` o NetInfo; decidir según la API de esa versión).
+- JS: `drizzle-orm` (+ `drizzle-kit` en dev), `@tanstack/react-query`, `zustand`, `react-native-paper`, `i18next`, `react-i18next`.
+- Revisar si hace falta `@expo/vector-icons` para Paper.
+- **No** instalar `expo-notifications`, `expo-camera` ni `expo-background-task` en esta fase.
+- Agrupar todas las librerías nativas y hacer **un único EAS development build nuevo** después (el build actual no las incluye).
+
+### Estructura
+
+```
+mobile/src/core/{database,network,sync,i18n,ui,util}
+mobile/src/features/{auth,household,inventory}/{ui,domain,data}
+mobile/app/  # rutas finas de expo-router que importan pantallas de src/features
+```
+
+Sustituir la plantilla de tabs/modal de ejemplo por esta organización (`docs/02-arquitectura.md`).
+
+### SQLite + Drizzle
+
+- Esquema local espejo de `products`, `inventory_items` e `inventory_movements` con `household_id` y estado de sincronización (`pending_upsert`, `pending_delete`, `synced`). Además, dejar preparado lo que exige 2d: marca de **rechazado** (para no reintentar y dejar que el pull reconcilie) y una **revisión/versión local por fila** (para no marcar `synced` si la fila cambia con una petición en vuelo). Los movimientos pendientes se insertan y se marcan `synced` al subir; nunca se editan.
+- Tablas locales extra: `households` (caché), `household_members` si hace falta para mostrar nombres y `sync_state` (`household_id`, cursor, última sincronización).
+- Migraciones con Drizzle Kit generando SQL que aplica `expo-sqlite` al abrir la base; **verificar la API exacta de migraciones de la versión instalada**, no hacerlo de memoria.
+- Fechas: `LocalDate` como texto `YYYY-MM-DD`; timestamps como ISO UTC. Sin lógica de caducidad.
+- En 2b solo se crea el esquema y el arranque/migración de la base. Los casos de uso y repositorios de inventario son de 2c; pull/push es de 2d.
+
+### Red y sesión
+
+- Cliente API con `EXPO_PUBLIC_API_URL`; access y refresh token en `expo-secure-store` (nunca AsyncStorage).
+- **Refresh serializado**: una sola petición de refresh a la vez. El refresh es rotatorio y dos 401 simultáneos con dos refresh podrían disparar la detección de reuso y cerrar la sesión. Probar refresh concurrente.
+- TanStack Query solo para datos de red (login, hogares, sync); las pantallas de inventario (2c) leen exclusivamente de SQLite y se invalidan/reconsultan tras escrituras locales y pulls.
+- Errores del backend (`ProblemDetail`) tratados con códigos traducibles.
+
+### UI base
+
+- React Native Paper Material 3 con tema claro/oscuro del sistema; i18n es/en con `expo-localization` y cero textos hardcodeados; `tsconfig` estricto sin `any` salvo justificación.
+
+### Pantallas
+
+- Login y registro.
+- Lista/selección de hogar (con estado vacío), crear hogar, unirse con código, cerrar sesión.
+- Gate de navegación: sin tokens → login; con tokens sin hogar seleccionado → selección de hogar; con hogar seleccionado → pantalla principal provisional (las tres vistas de inventario llegan en 2c).
+- Los hogares se cachean en SQLite y se refrescan desde `GET /households` cuando hay conexión, para que el selector funcione sin red.
+
+### Tests y criterio de "hecho"
+
+- Tests de cliente API/refresh (incluido concurrente), i18n, validaciones de formularios y smoke tests de pantallas clave.
+- `npm run lint`, `npx tsc --noEmit` y `npm test` en verde.
+- La app arranca con el development build nuevo, permite registrarse/iniciar sesión, persiste la sesión de forma segura y refresca sin carreras, permite crear/unirse/seleccionar hogar y cachearlo sin red, aplica el gate, respeta tema e idioma y pasa lint + TypeScript + Jest.
+- No entra: inventario offline (2c), motor de sync (2d), notificaciones/caducidad/cámara/background task.
+
+---
+
+## Tramo 2c — Inventario offline (PENDIENTE)
+
+- **Dominio TS puro** en `features/inventory/domain`: tipos y enums iguales a la API (`Location`, `ItemState`, `ItemKind`, `Unit`, `ExpirySource`); casos de uso `createProduct`, `createItem`, `updateItem`, `deleteItem`, `moveItem`, `deleteProduct`; validaciones de formulario y generación de movimientos (`ADD` al crear, `ADJUST` al editar, `MOVE` al mover). Sin reglas de vida útil (Fase 3).
+- **Repositorio local** (`features/inventory/data`): escrituras en transacción SQLite que actualizan la fila y la marcan pendiente + insertan el movimiento pendiente correspondiente; lecturas filtradas por hogar y ubicación. Si se borra localmente algo que nunca se había sincronizado, se borra la fila local y no se encola DELETE; si es un lote nunca sincronizado, eliminar también sus movimientos pendientes.
+- **Pantallas:**
+  - Tres vistas de inventario (Despensa, Nevera, Congelador) con pestañas o navegación equivalente; cabecera con hogar actual, indicador de sincronización y cambio de hogar.
+  - Lista de lotes de la ubicación con caducidad visible, búsqueda básica y estado vacío.
+  - Alta/edición de lote: producto existente o creación rápida de producto, cantidad, unidad, estado, caducidades manuales y notas/raciones para platos preparados.
+  - Detalle/edición y borrado con confirmación; acción "mover" a otra ubicación (actualiza `location_since`; la caducidad no se recalcula en esta fase).
+  - Gestión mínima de productos (crear/editar/borrar; el borrado con lotes activos muestra el error legible correspondiente).
+- Todo funciona en modo avión: ninguna pantalla de inventario espera a la red.
+
+---
+
+## Tramo 2d — Motor de sincronización (PENDIENTE)
+
+- En `core/sync`:
+  - `pull(householdId)`: llama a `/sync/pull` con el cursor guardado, aplica cambios en una transacción SQLite (upsert o borrado lógico) y actualiza el cursor. No pisa filas locales con estado pendiente; las rechazadas sí deben poder reconciliarse. Los movimientos con UUID ya existente se ignoran de forma idempotente.
+  - `push(householdId)`: recoge cambios pendientes ordenados (productos upsert → lotes upsert → movimientos → borrados de lotes → borrados de productos), los envía y procesa resultados. Solo marca `synced` si la fila no ha vuelto a cambiar mientras la petición estaba en vuelo (usar una revisión/versión local por fila).
+  - Rechazados: se marcan para no reintentar y el pull siguiente reconcilia; mostrar aviso discreto si afecta a algo visible.
+  - Tras push correcto, pull para traer cambios de otros dispositivos.
+  - Mutex para que solo haya una sincronización por hogar a la vez.
+- **Disparadores:** al iniciar sesión/entrar al hogar, al volver a primer plano (`AppState`), al recuperar conectividad, tras cambios locales (con debounce) y con gesto manual de refresco. Sin background task ni WebSockets.
+- **Indicador de estado:** sincronizado / cambios pendientes / sin conexión / error, basado en SQLite y el estado del motor.
+- Tests unitarios con repositorio en memoria: orden de push, cursor, idempotencia, edición durante push en vuelo, rechazo + pull de reconciliación, borrado local de fila nunca sincronizada.
+- Consume el contrato ya implementado en 2a (ver arriba): `reason` como códigos, UPSERT que revive filas borradas, DELETE idempotente, movimientos append-only.
+
+---
+
+## Tramo 2e — Verificación y cierre (PENDIENTE)
+
+- Backend: `mvn verify` en verde con los tests de sync.
+- App: `npm run lint`, `npx tsc --noEmit`, `npm test` en verde; probar el flujo completo en el móvil físico con el development build nuevo contra el backend local (`docker compose up` + IP de LAN).
+- Criterio de "hecho": dos clientes (dos cuentas/móviles, o móvil + navegador/curl contra la API) en el mismo hogar; el móvil en modo avión crea, edita, mueve y borra lotes; al recuperar red se sincronizan y el otro cliente los ve; un cambio ajeno aparece tras pull; nada se duplica al reintentar.
+- Actualizar `AGENTS.md` con estado y decisiones; proponer commit final y etiqueta **`v0.3`**.
+
+---
+
+## Riesgos a vigilar
+
+- Las librerías nativas obligan a un build nuevo de EAS: agrupar todas las nativas en un único build.
+- El refresh rotatorio es sensible a carreras: probar refresh concurrente.
+- Verificar en la documentación oficial de Drizzle/expo-sqlite la API de migraciones y de transacciones de la versión instalada, no de memoria.
+- Node 26 local vs Node 22 en CI: si aparece diferencia, valorar `.nvmrc` y `engines` en `mobile/`.
+- No meter lógica de caducidad ni notificaciones en esta fase: son Fase 3.
+- La diferencia entre el contrato de sync de 2a y lo que asuma la app en 2d es una fuente típica de bugs: el pull entrega `DELETE` con payload completo y `updatedAt` de movimientos = `createdAt`; el push solo entiende los códigos de `reason` documentados arriba.
