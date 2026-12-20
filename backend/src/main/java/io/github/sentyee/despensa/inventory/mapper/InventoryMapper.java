@@ -22,7 +22,8 @@ public class InventoryMapper {
         product.isPriority(),
         product.getMinQuantity(),
         product.getCreatedAt(),
-        product.getUpdatedAt());
+        product.getUpdatedAt(),
+        product.getDeletedAt());
   }
 
   public InventoryItemResponse toItemResponse(InventoryItem item) {

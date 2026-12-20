@@ -5,6 +5,7 @@ import io.github.sentyee.despensa.common.api.PagedResponse;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
 import io.github.sentyee.despensa.common.domain.ProductHasActiveItemsException;
 import io.github.sentyee.despensa.common.domain.ResourceNotFoundException;
+import io.github.sentyee.despensa.common.service.DatabaseClock;
 import io.github.sentyee.despensa.households.service.HouseholdAccess;
 import io.github.sentyee.despensa.inventory.api.ProductResponse;
 import io.github.sentyee.despensa.inventory.api.UpsertProductRequest;
@@ -14,6 +15,7 @@ import io.github.sentyee.despensa.inventory.repository.InventoryItemRepository;
 import io.github.sentyee.despensa.inventory.repository.ProductRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,7 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Casos de uso de productos del hogar. Toda operación pasa por {@link HouseholdAccess}: un no
  * miembro recibe 404 aunque el recurso exista. Los PUT son upserts idempotentes con el UUID que
- * genera el cliente; un recurso de otro hogar o ya borrado responde 404 y nunca se resucita.
+ * genera el cliente; en la API REST un recurso de otro hogar o ya borrado responde 404 y nunca se
+ * resucita. La sincronización tiene métodos propios: revive lo borrado (última escritura gana) y no
+ * genera movimientos.
+ *
+ * <p>Todas las mutaciones bloquean la fila del hogar antes de pedir la hora al reloj de base de
+ * datos. Esa serialización por hogar garantiza que el orden de {@code updated_at} coincida con el
+ * orden de commit que usa el cursor de {@code /sync/pull}.
  */
 @Service
 @Transactional
@@ -34,18 +42,21 @@ public class ProductService {
   private final HouseholdAccess access;
   private final CatalogService catalogService;
   private final InventoryMapper mapper;
+  private final DatabaseClock clock;
 
   public ProductService(
       ProductRepository productRepository,
       InventoryItemRepository itemRepository,
       HouseholdAccess access,
       CatalogService catalogService,
-      InventoryMapper mapper) {
+      InventoryMapper mapper,
+      DatabaseClock clock) {
     this.productRepository = productRepository;
     this.itemRepository = itemRepository;
     this.access = access;
     this.catalogService = catalogService;
     this.mapper = mapper;
+    this.clock = clock;
   }
 
   @Transactional(readOnly = true)
@@ -63,12 +74,85 @@ public class ProductService {
 
   public ProductResponse upsert(
       UUID householdId, UUID userId, UUID productId, UpsertProductRequest request) {
-    access.requireMember(householdId, userId);
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
+    return applyUpsert(householdId, userId, productId, request, now);
+  }
+
+  /**
+   * Upsert de sincronización: no resucita desde la API REST, pero sí desde {@code /sync/push}. Un
+   * reintento idéntico no toca {@code updated_at} (idempotencia real).
+   */
+  public void syncUpsert(
+      UUID householdId, UUID userId, UUID productId, UpsertProductRequest request) {
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
     validateRequest(request);
 
     String name = request.name().trim();
     String barcode = normalize(request.barcode());
-    Instant now = Instant.now();
+    Product existing = productRepository.findById(productId).orElse(null);
+    if (existing != null) {
+      if (!existing.getHouseholdId().equals(householdId)) {
+        throw new ResourceNotFoundException();
+      }
+      boolean deleted = existing.getDeletedAt() != null;
+      if (!deleted && sameDetails(existing, request, name, barcode)) {
+        return;
+      }
+      if (deleted) {
+        existing.restore(userId, now);
+      }
+      existing.update(
+          request.catalogFoodId(),
+          name,
+          barcode,
+          request.defaultUnit(),
+          request.isPriority(),
+          request.minQuantity(),
+          userId,
+          now);
+      return;
+    }
+
+    productRepository.save(
+        new Product(
+            productId,
+            householdId,
+            request.catalogFoodId(),
+            name,
+            barcode,
+            request.defaultUnit(),
+            request.isPriority(),
+            request.minQuantity(),
+            userId,
+            now));
+  }
+
+  /** Borrado lógico desde sincronización. Ya borrado o inexistente es idempotente. */
+  public void syncDelete(UUID householdId, UUID userId, UUID productId) {
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
+    Product product = productRepository.findById(productId).orElse(null);
+    if (product == null || !product.getHouseholdId().equals(householdId)) {
+      throw new ResourceNotFoundException();
+    }
+    if (product.getDeletedAt() != null) {
+      return;
+    }
+    if (itemRepository.countByHouseholdIdAndProductIdAndDeletedAtIsNull(householdId, productId)
+        > 0) {
+      throw new ProductHasActiveItemsException();
+    }
+    product.softDelete(userId, now);
+  }
+
+  private ProductResponse applyUpsert(
+      UUID householdId, UUID userId, UUID productId, UpsertProductRequest request, Instant now) {
+    validateRequest(request);
+
+    String name = request.name().trim();
+    String barcode = normalize(request.barcode());
 
     Product existing = productRepository.findById(productId).orElse(null);
     if (existing != null) {
@@ -109,8 +193,8 @@ public class ProductService {
    * huérfanos ni se pierde de vista comida que sigue existiendo.
    */
   public void delete(UUID householdId, UUID userId, UUID productId) {
-    access.requireMember(householdId, userId);
-    // El lock serializa el borrado con el alta de lotes (que también bloquea el producto).
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
     Product product =
         productRepository
             .findActiveForUpdate(productId, householdId)
@@ -119,7 +203,7 @@ public class ProductService {
         > 0) {
       throw new ProductHasActiveItemsException();
     }
-    product.softDelete(userId, Instant.now());
+    product.softDelete(userId, now);
   }
 
   private void validateRequest(UpsertProductRequest request) {
@@ -136,6 +220,19 @@ public class ProductService {
     if (request.name().trim().isEmpty()) {
       throw new InvalidInventoryDataException();
     }
+  }
+
+  private boolean sameDetails(
+      Product product, UpsertProductRequest request, String name, String barcode) {
+    return Objects.equals(product.getCatalogFoodId(), request.catalogFoodId())
+        && product.getName().equals(name)
+        && Objects.equals(product.getBarcode(), barcode)
+        && product.getDefaultUnit() == request.defaultUnit()
+        && product.isPriority() == request.isPriority()
+        && (Objects.equals(product.getMinQuantity(), request.minQuantity())
+            || (product.getMinQuantity() != null
+                && request.minQuantity() != null
+                && product.getMinQuantity().compareTo(request.minQuantity()) == 0));
   }
 
   private String normalize(String value) {

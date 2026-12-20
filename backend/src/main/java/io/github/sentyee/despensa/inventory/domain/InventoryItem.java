@@ -188,6 +188,13 @@ public class InventoryItem {
     this.updatedBy = actor;
   }
 
+  /** Revive un lote borrado lógicamente. Solo lo usa la sincronización (última escritura gana). */
+  public void restore(UUID actor, Instant now) {
+    this.deletedAt = null;
+    this.updatedAt = now;
+    this.updatedBy = actor;
+  }
+
   public UUID getId() {
     return id;
   }

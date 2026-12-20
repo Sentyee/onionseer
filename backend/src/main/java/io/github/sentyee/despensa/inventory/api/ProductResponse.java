@@ -15,4 +15,5 @@ public record ProductResponse(
     @JsonProperty("isPriority") boolean isPriority,
     BigDecimal minQuantity,
     Instant createdAt,
-    Instant updatedAt) {}
+    Instant updatedAt,
+    Instant deletedAt) {}

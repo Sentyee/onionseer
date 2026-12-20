@@ -5,6 +5,7 @@ import io.github.sentyee.despensa.common.domain.InsufficientQuantityException;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
 import io.github.sentyee.despensa.common.domain.InvalidStateTransitionException;
 import io.github.sentyee.despensa.common.domain.ResourceNotFoundException;
+import io.github.sentyee.despensa.common.service.DatabaseClock;
 import io.github.sentyee.despensa.households.service.HouseholdAccess;
 import io.github.sentyee.despensa.inventory.api.ExpiryUpdateRequest;
 import io.github.sentyee.despensa.inventory.api.InventoryItemResponse;
@@ -40,10 +41,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Casos de uso de lotes y sus acciones. Cada acción bloquea la fila del lote (PESSIMISTIC_WRITE)
- * para que dos peticiones simultáneas no puedan consumir más de lo que hay, y añade un movimiento
- * al historial. La caducidad la calcula el cliente: el servidor solo valida que la fecha recibida
- * sea razonable y nunca aplica reglas de vida útil.
+ * Casos de uso de lotes y sus acciones. Cada mutación bloquea primero la fila del hogar (para que
+ * los timestamps sigan el orden de commit que espera la sincronización) y después la fila del lote
+ * cuando hace falta (para que dos peticiones simultáneas no puedan consumir más de lo que hay). Las
+ * acciones REST añaden un movimiento al historial; las de sincronización no, porque el movimiento
+ * lo genera el cliente. La caducidad la calcula el cliente: el servidor solo valida que la fecha
+ * recibida sea razonable y nunca aplica reglas de vida útil.
  */
 @Service
 @Transactional
@@ -57,18 +60,21 @@ public class InventoryItemService {
   private final InventoryMovementRepository movementRepository;
   private final HouseholdAccess access;
   private final InventoryMapper mapper;
+  private final DatabaseClock clock;
 
   public InventoryItemService(
       InventoryItemRepository itemRepository,
       ProductRepository productRepository,
       InventoryMovementRepository movementRepository,
       HouseholdAccess access,
-      InventoryMapper mapper) {
+      InventoryMapper mapper,
+      DatabaseClock clock) {
     this.itemRepository = itemRepository;
     this.productRepository = productRepository;
     this.movementRepository = movementRepository;
     this.access = access;
     this.mapper = mapper;
+    this.clock = clock;
   }
 
   @Transactional(readOnly = true)
@@ -118,45 +124,125 @@ public class InventoryItemService {
   }
 
   /**
-   * Upsert idempotente. Al crear genera un movimiento ADD; al editar solo genera ADJUST si algo
-   * cambió de verdad, de modo que un reintento idéntico tras un corte de red no ensucia el
-   * historial. Si cambia la ubicación, location_since se actualiza al instante actual.
+   * Upsert idempotente de la API REST. Al crear genera un movimiento ADD; al editar solo genera
+   * ADJUST si algo cambió de verdad, de modo que un reintento idéntico tras un corte de red no
+   * ensucia el historial. Si cambia la ubicación, location_since se actualiza al instante actual.
+   * Un lote borrado lógicamente no se resucita por esta vía.
    */
   public InventoryItemResponse upsert(
       UUID householdId, UUID userId, UUID itemId, UpsertItemRequest request) {
-    access.requireMember(householdId, userId);
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
+    return applyUpsert(householdId, userId, itemId, request, now, false, true);
+  }
+
+  /**
+   * Upsert de sincronización: revive lotes borrados lógicamente (última escritura gana) y nunca
+   * genera movimientos automáticos, porque el cliente ya envía los suyos como eventos nuevos.
+   */
+  public void syncUpsert(UUID householdId, UUID userId, UUID itemId, UpsertItemRequest request) {
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
+    applyUpsert(householdId, userId, itemId, request, now, true, false);
+  }
+
+  /** Borrado lógico desde sincronización. Ya borrado es idempotente. */
+  public void syncDelete(UUID householdId, UUID userId, UUID itemId) {
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
+    InventoryItem item = itemRepository.findById(itemId).orElse(null);
+    if (item == null || !item.getHouseholdId().equals(householdId)) {
+      throw new ResourceNotFoundException();
+    }
+    if (item.getDeletedAt() != null) {
+      return;
+    }
+    item.softDelete(userId, now);
+  }
+
+  private InventoryItemResponse applyUpsert(
+      UUID householdId,
+      UUID userId,
+      UUID itemId,
+      UpsertItemRequest request,
+      Instant now,
+      boolean allowRevive,
+      boolean recordMovements) {
     validateItemRequest(householdId, request);
     String recipeRef = normalize(request.recipeRef());
-    Instant now = Instant.now();
 
     InventoryItem existing = itemRepository.findById(itemId).orElse(null);
     if (existing != null) {
-      if (!existing.getHouseholdId().equals(householdId) || existing.getDeletedAt() != null) {
+      if (!existing.getHouseholdId().equals(householdId)) {
         throw new ResourceNotFoundException();
       }
-      existing = loadActiveForUpdate(itemId, householdId);
+      boolean deleted = existing.getDeletedAt() != null;
+      if (deleted && !allowRevive) {
+        throw new ResourceNotFoundException();
+      }
+      if (!deleted && sameDetails(existing, request, recipeRef)) {
+        return mapper.toItemResponse(existing);
+      }
+      if (deleted) {
+        existing.restore(userId, now);
+      }
+
+      Location oldLocation = existing.getLocation();
+      BigDecimal oldQuantity = existing.getQuantity();
+      boolean locationChanged = oldLocation != request.location();
+      Instant locationSince = locationChanged ? now : existing.getLocationSince();
+
+      existing.replaceDetails(
+          request.productId(),
+          request.kind(),
+          request.quantity(),
+          request.unit(),
+          request.location(),
+          request.state(),
+          request.purchasedOn(),
+          request.printedExpiry(),
+          request.expiresOn(),
+          request.expirySource(),
+          recipeRef,
+          request.portions(),
+          locationSince,
+          userId,
+          now);
+      if (recordMovements) {
+        recordMovement(
+            householdId,
+            itemId,
+            userId,
+            MovementType.ADJUST,
+            request.quantity().subtract(oldQuantity),
+            locationChanged ? oldLocation : null,
+            locationChanged ? request.location() : null,
+            null,
+            now);
+      }
+      return mapper.toItemResponse(existing);
     }
 
-    if (existing == null) {
-      InventoryItem item =
-          new InventoryItem(
-              itemId,
-              householdId,
-              request.productId(),
-              request.kind(),
-              request.quantity(),
-              request.unit(),
-              request.location(),
-              request.state(),
-              request.purchasedOn(),
-              request.printedExpiry(),
-              request.expiresOn(),
-              request.expirySource(),
-              recipeRef,
-              request.portions(),
-              userId,
-              now);
-      itemRepository.save(item);
+    InventoryItem item =
+        new InventoryItem(
+            itemId,
+            householdId,
+            request.productId(),
+            request.kind(),
+            request.quantity(),
+            request.unit(),
+            request.location(),
+            request.state(),
+            request.purchasedOn(),
+            request.printedExpiry(),
+            request.expiresOn(),
+            request.expirySource(),
+            recipeRef,
+            request.portions(),
+            userId,
+            now);
+    itemRepository.save(item);
+    if (recordMovements) {
       recordMovement(
           householdId,
           itemId,
@@ -167,62 +253,26 @@ public class InventoryItemService {
           request.location(),
           null,
           now);
-      return mapper.toItemResponse(item);
     }
-
-    if (sameDetails(existing, request, recipeRef)) {
-      return mapper.toItemResponse(existing);
-    }
-
-    Location oldLocation = existing.getLocation();
-    BigDecimal oldQuantity = existing.getQuantity();
-    boolean locationChanged = oldLocation != request.location();
-    Instant locationSince = locationChanged ? now : existing.getLocationSince();
-
-    existing.replaceDetails(
-        request.productId(),
-        request.kind(),
-        request.quantity(),
-        request.unit(),
-        request.location(),
-        request.state(),
-        request.purchasedOn(),
-        request.printedExpiry(),
-        request.expiresOn(),
-        request.expirySource(),
-        recipeRef,
-        request.portions(),
-        locationSince,
-        userId,
-        now);
-    recordMovement(
-        householdId,
-        itemId,
-        userId,
-        MovementType.ADJUST,
-        request.quantity().subtract(oldQuantity),
-        locationChanged ? oldLocation : null,
-        locationChanged ? request.location() : null,
-        null,
-        now);
-    return mapper.toItemResponse(existing);
+    return mapper.toItemResponse(item);
   }
 
   public void delete(UUID householdId, UUID userId, UUID itemId) {
-    access.requireMember(householdId, userId);
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
     InventoryItem item = loadActiveForUpdate(itemId, householdId);
-    item.softDelete(userId, Instant.now());
+    item.softDelete(userId, now);
   }
 
   public InventoryItemResponse move(
       UUID householdId, UUID userId, UUID itemId, MoveItemRequest request) {
-    access.requireMember(householdId, userId);
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
     InventoryItem item = loadActiveForUpdate(itemId, householdId);
     if (item.getLocation() == request.toLocation()) {
       throw new InvalidStateTransitionException();
     }
     validateExpiry(request.expiresOn(), request.expirySource(), item.getPurchasedOn());
-    Instant now = Instant.now();
     Location from = item.getLocation();
     item.moveTo(request.toLocation(), userId, now);
     if (request.expiresOn() != null) {
@@ -243,7 +293,8 @@ public class InventoryItemService {
 
   public InventoryItemResponse open(
       UUID householdId, UUID userId, UUID itemId, ExpiryUpdateRequest request) {
-    access.requireMember(householdId, userId);
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
     InventoryItem item = loadActiveForUpdate(itemId, householdId);
     if (item.getState() != ItemState.SEALED) {
       throw new InvalidStateTransitionException();
@@ -251,7 +302,6 @@ public class InventoryItemService {
     LocalDate expiresOn = request == null ? null : request.expiresOn();
     ExpirySource expirySource = request == null ? null : request.expirySource();
     validateExpiry(expiresOn, expirySource, item.getPurchasedOn());
-    Instant now = Instant.now();
     item.changeState(ItemState.OPENED, userId, now);
     if (expiresOn != null) {
       item.changeExpiry(expiresOn, expirySource, userId, now);
@@ -266,7 +316,8 @@ public class InventoryItemService {
    */
   public InventoryItemResponse thaw(
       UUID householdId, UUID userId, UUID itemId, ExpiryUpdateRequest request) {
-    access.requireMember(householdId, userId);
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
     InventoryItem item = loadActiveForUpdate(itemId, householdId);
     if (item.getLocation() != Location.FREEZER || item.getState() == ItemState.THAWED) {
       throw new InvalidStateTransitionException();
@@ -274,7 +325,6 @@ public class InventoryItemService {
     LocalDate expiresOn = request == null ? null : request.expiresOn();
     ExpirySource expirySource = request == null ? null : request.expirySource();
     validateExpiry(expiresOn, expirySource, item.getPurchasedOn());
-    Instant now = Instant.now();
     item.changeState(ItemState.THAWED, userId, now);
     if (expiresOn != null) {
       item.changeExpiry(expiresOn, expirySource, userId, now);
@@ -285,9 +335,9 @@ public class InventoryItemService {
 
   public InventoryItemResponse consume(
       UUID householdId, UUID userId, UUID itemId, BigDecimal quantity) {
-    access.requireMember(householdId, userId);
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
     InventoryItem item = loadActiveForUpdate(itemId, householdId);
-    Instant now = Instant.now();
     reduceOrDelete(item, quantity, userId, now);
     recordMovement(
         householdId,
@@ -304,13 +354,13 @@ public class InventoryItemService {
 
   public InventoryItemResponse discard(
       UUID householdId, UUID userId, UUID itemId, BigDecimal quantity, String reason) {
-    access.requireMember(householdId, userId);
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
     String cleanReason = normalize(reason);
     if (cleanReason == null) {
       throw new InvalidInventoryDataException();
     }
     InventoryItem item = loadActiveForUpdate(itemId, householdId);
-    Instant now = Instant.now();
     reduceOrDelete(item, quantity, userId, now);
     recordMovement(
         householdId,

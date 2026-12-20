@@ -9,6 +9,7 @@ import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
 import io.github.sentyee.despensa.common.domain.InvalidInvitationException;
 import io.github.sentyee.despensa.common.domain.InvalidRefreshTokenException;
 import io.github.sentyee.despensa.common.domain.InvalidStateTransitionException;
+import io.github.sentyee.despensa.common.domain.InvalidSyncCursorException;
 import io.github.sentyee.despensa.common.domain.InvalidTimezoneException;
 import io.github.sentyee.despensa.common.domain.LastAdminException;
 import io.github.sentyee.despensa.common.domain.ProductHasActiveItemsException;
@@ -86,6 +87,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(InvalidInventoryDataException.class)
   ProblemDetail handleInvalidInventoryData(Locale locale) {
     return problem(HttpStatus.BAD_REQUEST, "error.invalid.inventory.data", locale);
+  }
+
+  @ExceptionHandler(InvalidSyncCursorException.class)
+  ProblemDetail handleInvalidSyncCursor(Locale locale) {
+    return problem(HttpStatus.BAD_REQUEST, "error.invalid.sync.cursor", locale);
   }
 
   @ExceptionHandler({

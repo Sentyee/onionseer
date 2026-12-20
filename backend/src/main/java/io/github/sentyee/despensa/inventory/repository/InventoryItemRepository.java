@@ -2,6 +2,8 @@ package io.github.sentyee.despensa.inventory.repository;
 
 import io.github.sentyee.despensa.inventory.domain.InventoryItem;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -18,6 +20,11 @@ public interface InventoryItemRepository
   Optional<InventoryItem> findByIdAndHouseholdId(UUID id, UUID householdId);
 
   long countByHouseholdIdAndProductIdAndDeletedAtIsNull(UUID householdId, UUID productId);
+
+  List<InventoryItem> findByHouseholdId(UUID householdId);
+
+  List<InventoryItem> findByHouseholdIdAndUpdatedAtGreaterThanEqual(
+      UUID householdId, Instant updatedAt);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query(

@@ -65,7 +65,35 @@ public class InventoryMovement {
       Location toLocation,
       String reason,
       Instant now) {
-    this.id = UUID.randomUUID();
+    this(
+        UUID.randomUUID(),
+        householdId,
+        itemId,
+        userId,
+        type,
+        quantityDelta,
+        fromLocation,
+        toLocation,
+        reason,
+        now);
+  }
+
+  /**
+   * Constructor con id explícito para la sincronización: el UUID del movimiento lo genera el
+   * cliente.
+   */
+  public InventoryMovement(
+      UUID id,
+      UUID householdId,
+      UUID itemId,
+      UUID userId,
+      MovementType type,
+      BigDecimal quantityDelta,
+      Location fromLocation,
+      Location toLocation,
+      String reason,
+      Instant now) {
+    this.id = id;
     this.householdId = householdId;
     this.itemId = itemId;
     this.userId = userId;

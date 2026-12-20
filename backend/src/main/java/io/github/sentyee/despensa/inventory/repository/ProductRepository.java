@@ -2,6 +2,8 @@ package io.github.sentyee.despensa.inventory.repository;
 
 import io.github.sentyee.despensa.inventory.domain.Product;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -17,6 +19,10 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
   Page<Product> findByHouseholdIdAndDeletedAtIsNullAndNameContainingIgnoreCase(
       UUID householdId, String name, Pageable pageable);
+
+  List<Product> findByHouseholdId(UUID householdId);
+
+  List<Product> findByHouseholdIdAndUpdatedAtGreaterThanEqual(UUID householdId, Instant updatedAt);
 
   Optional<Product> findByIdAndHouseholdId(UUID id, UUID householdId);
 
