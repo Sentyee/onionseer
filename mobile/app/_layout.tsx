@@ -1,56 +1,99 @@
-import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
-import 'react-native-reanimated';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { AppState, useColorScheme } from 'react-native';
+import { Button, PaperProvider, Text } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { initializeI18n } from '@/src/core/i18n';
+import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
+import { getPaperTheme } from '@/src/core/ui/theme';
+import { useSessionStore } from '@/src/features/auth/data/sessionStore';
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
+initializeI18n();
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 
-export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  anchor: '(tabs)',
-};
+export { ErrorBoundary } from 'expo-router';
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
-SplashScreen.preventAutoHideAsync();
+function DatabaseErrorScreen({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <ScreenContainer>
+      <Text variant="headlineSmall">{t('session.dbErrorTitle')}</Text>
+      <Text variant="bodyMedium">{t('session.dbErrorBody')}</Text>
+      <Button mode="contained" onPress={onRetry} testID="db-error-retry">
+        {t('common.retry')}
+      </Button>
+    </ScreenContainer>
+  );
+}
+
+function RootNavigator({ status }: { status: 'anonymous' | 'authenticated' }) {
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={status === 'anonymous'}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'authenticated'}>
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-  });
+  const status = useSessionStore((state) => state.status);
+  const dbError = useSessionStore((state) => state.dbError);
+  const bootstrap = useSessionStore((state) => state.bootstrap);
+  const colorScheme = useColorScheme();
+  const theme = getPaperTheme(colorScheme);
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { retry: 1, staleTime: 30_000 },
+          mutations: { retry: 0 },
+        },
+      }),
+  );
 
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
   useEffect(() => {
-    if (error) throw error;
-  }, [error]);
+    void bootstrap();
+  }, [bootstrap]);
 
   useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
+    const subscription = AppState.addEventListener('change', (state) => {
+      focusManager.setFocused(state === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const ready = status !== 'loading';
+  useEffect(() => {
+    if (ready) {
+      void SplashScreen.hideAsync().catch(() => {});
     }
-  }, [loaded]);
+  }, [ready]);
 
-  if (!loaded) {
+  if (!ready) {
     return null;
   }
 
-  return <RootLayoutNav />;
-}
-
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
-
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-      </Stack>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <PaperProvider theme={theme}>
+        <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+        <QueryClientProvider client={queryClient}>
+          {dbError ? (
+            <DatabaseErrorScreen onRetry={() => void bootstrap()} />
+          ) : (
+            <RootNavigator status={status === 'authenticated' ? 'authenticated' : 'anonymous'} />
+          )}
+        </QueryClientProvider>
+      </PaperProvider>
+    </SafeAreaProvider>
   );
 }

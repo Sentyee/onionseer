@@ -7,8 +7,8 @@
 ## Estado
 
 - **2a — COMPLETADO** (commit `8ba89ef`, 63 tests en backend con `mvn verify`). El contrato real de `/sync/pull` y `/sync/push` está más abajo y manda sobre cualquier resumen.
-- **2b — SIGUIENTE**: base de la app (dependencias, SQLite + Drizzle, red/sesión, tema/i18n, pantallas de auth y hogar, gate de navegación, tests).
-- **2c — PENDIENTE**: inventario offline (dominio TS, repositorio local y pantallas de los tres inventarios).
+- **2b — COMPLETADO**: base de la app (dependencias, SQLite + Drizzle, red/sesión, tema/i18n, pantallas de auth y hogar, gate de navegación, tests). 52 tests en verde con `npm test`, lint y `tsc` limpios; verificado en móvil físico con el development build nuevo de EAS.
+- **2c — SIGUIENTE**: inventario offline (dominio TS, repositorio local y pantallas de los tres inventarios).
 - **2d — PENDIENTE**: motor de sincronización en la app (push → pull, disparadores, indicador de estado).
 - **2e — PENDIENTE**: verificación en móvil físico, cierre de Fase 2, actualización de `AGENTS.md`, commit final y etiqueta `v0.3`.
 
@@ -60,7 +60,7 @@ Implementado bajo `/api/v1/households/{hid}/sync` con `HouseholdAccess` (hogar a
 
 ---
 
-## Tramo 2b — Base de la app (SIGUIENTE)
+## Tramo 2b — Base de la app (COMPLETADO)
 
 **Objetivo:** convertir el esqueleto de Expo en una app real con SQLite, sesión segura, red, tema, i18n y pantallas mínimas de autenticación y hogar. **No** incluye pantallas de inventario, casos de uso de inventario ni motor de sincronización.
 
@@ -115,9 +115,19 @@ Sustituir la plantilla de tabs/modal de ejemplo por esta organización (`docs/02
 - La app arranca con el development build nuevo, permite registrarse/iniciar sesión, persiste la sesión de forma segura y refresca sin carreras, permite crear/unirse/seleccionar hogar y cachearlo sin red, aplica el gate, respeta tema e idioma y pasa lint + TypeScript + Jest.
 - No entra: inventario offline (2c), motor de sync (2d), notificaciones/caducidad/cámara/background task.
 
+### Implementado (resumen para 2c/2d)
+
+- **Estructura:** `mobile/app/` solo rutas finas; `src/core/{database,i18n,network,ui}` y `src/features/{auth,household}/{ui,domain,data}`; `src/services.ts` como raíz de composición (core no importa features).
+- **Dependencias finales:** nativas `expo-sqlite`, `expo-secure-store`, `expo-localization`, `expo-network`, `expo-crypto` (aún sin usar, reservado para UUID de 2c) y `@expo/vector-icons`; JS `drizzle-orm`, `@tanstack/react-query`, `zustand`, `react-native-paper`, `i18next`, `react-i18next`; dev `drizzle-kit`, `babel-plugin-inline-import`. `babel.config.js` con `inline-import` para los `.sql`. Node 22 en `.nvmrc`/`engines` (CI y EAS lo usan).
+- **SQLite/Drizzle:** `src/core/database/schema.ts` con `households`, `app_settings`, `sync_state`, `products`, `inventory_items`, `inventory_movements`; migración `drizzle/0000_init.sql` generada con `npm run db:generate` y aplicada al abrir la app (`initializeDatabase`). Cantidades en enteros de milésimas: `products.min_quantity_milli`, `inventory_items.quantity_milli`, `inventory_movements.quantity_delta_milli`. Productos y lotes tienen `sync_status` (`SYNCED|PENDING_UPSERT|PENDING_DELETE|REJECTED`), `local_revision` (default 0) y `rejected_reason`; los movimientos solo `sync_status` (`SYNCED|PENDING_UPSERT|REJECTED`) y `rejected_reason`. **2c debe** incrementar `local_revision` y marcar `PENDING_UPSERT`/`PENDING_DELETE` en cada escritura local y poner `PENDING_UPSERT` a los movimientos nuevos; **2d** usará la revisión para no marcar `SYNCED` una fila modificada durante el push.
+- **Red/sesión:** `TokenManager` (refresh single-flight; 401/400 limpia tokens; red/timeout/5xx conserva la sesión; sin refresh en arranque offline), `ApiClient` (Bearer, `Accept-Language`, timeout 15 s, 401 → refresh → un reintento, `ApiError` con códigos traducibles), `SecureTokenStorage` (access, refresh y `expiresAt` en SecureStore). `useSessionStore` (Zustand) orquesta bootstrap/login/registro/logout/selección; el logout y la sesión caducada limpian todas las tablas locales.
+- **Hogares:** caché paginada (`size=100`) refrescada al entrar en el selector y al recuperar red (`expo-network`); `app_settings` guarda `active_household_id`; selección offline; sin tabla `household_members` todavía. Gate con `Stack.Protected`.
+- **UI/i18n:** Paper MD3 claro/oscuro del sistema; i18n es/en con `expo-localization` y test de paridad de claves; formularios con validaciones puras en `domain/validation.ts`.
+- **Tests:** 52 en 7 suites (`__tests__/`), con mocks globales en `jest.setup.js` y helper `test-utils/render.tsx` (QueryClient con `gcTime: 0` para no dejar timers abiertos). `npm run lint`, `npx tsc --noEmit`, `npm test -- --ci` en verde con Node 22.
+
 ---
 
-## Tramo 2c — Inventario offline (PENDIENTE)
+## Tramo 2c — Inventario offline (SIGUIENTE)
 
 - **Dominio TS puro** en `features/inventory/domain`: tipos y enums iguales a la API (`Location`, `ItemState`, `ItemKind`, `Unit`, `ExpirySource`); casos de uso `createProduct`, `createItem`, `updateItem`, `deleteItem`, `moveItem`, `deleteProduct`; validaciones de formulario y generación de movimientos (`ADD` al crear, `ADJUST` al editar, `MOVE` al mover). Sin reglas de vida útil (Fase 3).
 - **Repositorio local** (`features/inventory/data`): escrituras en transacción SQLite que actualizan la fila y la marcan pendiente + insertan el movimiento pendiente correspondiente; lecturas filtradas por hogar y ubicación. Si se borra localmente algo que nunca se había sincronizado, se borra la fila local y no se encola DELETE; si es un lote nunca sincronizado, eliminar también sus movimientos pendientes.
