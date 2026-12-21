@@ -10,7 +10,8 @@
 - **2b — COMPLETADO**: base de la app (dependencias, SQLite + Drizzle, red/sesión, tema/i18n, pantallas de auth y hogar, gate de navegación, tests). 52 tests en verde con `npm test`, lint y `tsc` limpios; verificado en móvil físico con el development build nuevo de EAS.
 - **2c — COMPLETADO**: inventario offline (dominio TS, repositorio local y pantallas de los tres inventarios). 106 tests en verde en 10 suites, lint y `tsc` limpios; sin librerías nativas nuevas ni migraciones.
 - **2d — COMPLETADO**: motor de sincronización en la app (migración `ever_synced`, cliente/repositorio de sync, motor push → pull con reconciliación de rechazados, notificador local con debounce, disparadores y estado real del indicador). 136 tests en verde en 11 suites, lint y `tsc` limpios; sin librerías nativas nuevas.
-- **2e — SIGUIENTE**: verificación en móvil físico, cierre de Fase 2, actualización de `AGENTS.md`, commit final y etiqueta `v0.3`.
+- **2e — COMPLETADO**: verificación de cierre (emulador Android con el development build actual, backend local, dos clientes app + API; 64 tests backend y 136 app en verde; migración `0001` probada sobre base `0000`), `AGENTS.md` actualizado; commit final y etiqueta `v0.3`.
+- **Pruebas de la app:** durante el desarrollo se hacen en el emulador Android `Medium_Phone_API_37.0`; las pruebas en móvil físico se reservan para el final del desarrollo y solo cuando sean necesarias.
 
 ## Decisiones cerradas de la Fase 2
 
@@ -238,14 +239,14 @@ Sustituir la plantilla de tabs/modal de ejemplo por esta organización (`docs/02
 - **Motor:** mutex por hogar con repetición si llega un trigger durante el ciclo; push en orden contractual y sin push vacío; `APPLIED`/`REJECTED` solo si la fila sigue existiendo con la misma revisión y estado (movimientos: solo si sigue `PENDING_UPSERT`); `local_revision` a 0 y `everSynced=true` al quedar `SYNCED`; error de red/HTTP no marca filas; pull en una transacción (cambios + cursor + `lastSyncedAt`), no pisa pendientes, sí `REJECTED`/`SYNCED`, aplica `DELETE` lógico, ignora movimientos duplicados y de lote desconocido, recupera cursor inválido limpiándolo y reintentando sin `since` una vez, y descarta respuestas si el hogar desapareció. Cualquier rechazo (o `REJECTED` residual) fuerza pull completo; las filas `REJECTED` no devueltas se borran como fantasmas (lote con sus movimientos) y se muestra un aviso discreto.
 - **Notificador y disparadores:** `withLocalChangeNotifier` envuelve el store de UI (las escrituras del motor van por `SyncRepository` y no notifican); `SyncScheduler.notifyLocalChange` aplica debounce y `triggerNow` ignora si no hay red. `useSyncTriggers` (en `(app)/_layout`) dispara al entrar/cambiar de hogar, al volver a primer plano (`AppState`) y al recuperar red (`addNetworkStateListener`, con limpieza). `InventoryScreen` ofrece `RefreshControl` vía `ScreenContainer`, indicador real es/en y aviso de rechazados. `sessionStore` cancela timers y limpia el estado del motor al cerrar/expirar/limpiar sesión.
 - **Backend:** test unitario `SyncPayloadDeserializationTest` que verifica que Jackson acepta strings decimales en `quantityDelta`, `minQuantity` y `quantity` (`BigDecimal`). No hubo cambios en código de producción del backend.
-- **Tests app:** 136 en verde en 11 suites (nueva `inventory-sync.test.ts`), `npm run lint` y `npx tsc --noEmit` limpios con Node 22. Queda para 2e la prueba en móvil físico contra el backend y `mvn verify`.
+- **Tests app:** 136 en verde en 11 suites (nueva `inventory-sync.test.ts`), `npm run lint` y `npx tsc --noEmit` limpios con Node 22. Queda para 2e la prueba E2E en el emulador contra el backend y `mvn verify`.
 
 ---
 
 ## Tramo 2e — Verificación y cierre (SIGUIENTE)
 
 - Backend: `mvn verify` en verde con Docker Desktop arrancado (los tests de integración usan Testcontainers); deben pasar **64 tests** (los 63 de 2a + `SyncPayloadDeserializationTest`).
-- App: `npm run lint`, `npm run typecheck` (`npx tsc --noEmit`) y `npm test -- --ci` en verde con Node 22. Probar en el móvil físico con el **development build actual**: 2c y 2d no añadieron librerías nativas, así que solo hace falta un build nuevo de EAS si el móvil no tiene instalado el build de 2b o se añade una nativa (si hace falta reinstalar el APK actual: `adb install -r`). Backend local con `docker compose up`, `mobile/.env` apuntando a la IP de LAN y regla de firewall si aplica. Comprobar que la migración `0001` (`ever_synced`) se aplica sobre una instalación existente sin perder datos.
+- App: `npm run lint`, `npm run typecheck` (`npx tsc --noEmit`) y `npm test -- --ci` en verde con Node 22. Probar en el emulador `Medium_Phone_API_37.0` con el **development build actual**: 2c y 2d no añadieron librerías nativas, así que solo hace falta un build nuevo de EAS si el emulador no tiene instalado el build de 2b o se añade una nativa (si hace falta reinstalar el APK actual: `adb install -r`). Backend local con `docker compose up` y `mobile/.env` apuntando a `http://10.0.2.2:8080/api/v1` (sin regla de firewall). Comprobar que la migración `0001` (`ever_synced`) se aplica sobre una instalación existente sin perder datos. Las pruebas en móvil físico se reservan para el final del desarrollo.
 - Flujo manual mínimo:
   - Dos clientes en el mismo hogar: dos móviles/cuentas o móvil + curl/Swagger contra la API (no hay frontend web). Con curl/Swagger usar `GET /sync/pull` para ver lo que subió el móvil, o los endpoints REST para crear un cambio ajeno (recordar que las escrituras REST sí generan movimientos en servidor; las de sync no).
   - En modo avión: crear, editar y mover lotes; borrar un lote **que ya estuviera sincronizado** (un lote creado offline y borrado antes de sincronizar se borra solo en local y nunca llegó al servidor: es el comportamiento esperado con `everSynced`).
@@ -254,6 +255,13 @@ Sustituir la plantilla de tabs/modal de ejemplo por esta organización (`docs/02
   - Comprobar el aviso discreto de rechazados y la reconciliación, p. ej. con `PRODUCT_HAS_ACTIVE_ITEMS` al intentar borrar un producto que tiene lotes activos.
 - Criterio de "hecho": dos clientes (dos cuentas/móviles, o móvil + curl/Swagger contra la API) en el mismo hogar; el móvil en modo avión crea, edita, mueve y borra lotes; al recuperar red se sincronizan y el otro cliente los ve; un cambio ajeno aparece tras pull; nada se duplica al reintentar.
 - Actualizar `AGENTS.md` con estado y decisiones; proponer commit final y etiqueta **`v0.3`**.
+
+### Verificado en 2e
+
+- Backend: `mvn verify` con 64 tests en verde (incluido `SyncPayloadDeserializationTest`; en Windows se normalizaron los finales de línea con `mvn spotless:apply`, sin cambio de contenido).
+- App (Node 22): `npm run lint`, `npx tsc --noEmit` y `npm test -- --ci` en verde (136 tests, 11 suites).
+- E2E manual: según la política de pruebas acordada, se usó el emulador `Medium_Phone_API_37.0` con el development build de EAS del 20-dic (nativas de 2b) y el backend local en Docker. Dos usuarios en el mismo hogar (móvil + API REST). Modo avión: alta, edición, movimiento y borrado de lotes (físico si nunca se sincronizó; lógico si ya estaba en servidor) y borrado de producto. Al recuperar red: indicador `Offline · N pending → Up to date`, cambios subidos y visibles para el otro cliente, cambio ajeno incorporado tras pull, todo sin duplicaciones. Idempotencia comprobada repitiendo sincronizaciones y reenviando el mismo `sync/push`: `APPLIED` sin duplicar filas ni modificar `updatedAt`. Rechazo `PRODUCT_HAS_ACTIVE_ITEMS` con aviso discreto y reconciliación por pull completo (un sync posterior limpia el aviso). Migración `0001` aplicada sobre una base `0000` existente con datos: se conservaron las filas y el pendiente antiguo se subió correctamente.
+- Observación para fases futuras: el aviso de rechazados desaparece con el siguiente sync automático; valorar si conviene hacerlo persistente hasta que el usuario lo descarte. El alta rápida de producto + lote offline, seguida de borrar solo el lote, deja el producto como pendiente y lo sube sin lotes (coherente con las reglas actuales).
 
 ---
 

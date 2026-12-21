@@ -35,7 +35,7 @@ npm ci
 npx expo start
 ```
 
-La app se abre en el móvil con el development build instalado desde EAS; no funciona con Expo Go.
+La app se abre en el emulador (o, al final del desarrollo, en el móvil físico) con el development build instalado desde EAS; no funciona con Expo Go.
 
 ## Calidad
 
