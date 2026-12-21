@@ -2,7 +2,6 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '@/src/core/network/apiError';
 import type { Household } from '@/src/features/household/domain/household';
-import HomeScreen from '@/src/features/household/ui/HomeScreen';
 import HouseholdsScreen from '@/src/features/household/ui/HouseholdsScreen';
 import { renderWithProviders } from '../test-utils/render';
 
@@ -166,38 +165,5 @@ describe('HouseholdsScreen', () => {
     await fireEvent.press(getByTestId('households-logout'));
 
     await waitFor(() => expect(mockLogout).toHaveBeenCalled());
-  });
-});
-
-describe('HomeScreen', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockSessionState = {
-      activeHouseholdId: HOUSEHOLD.id,
-      selectHousehold: mockSelectHousehold,
-      syncActiveHousehold: mockSyncActiveHousehold,
-      logout: mockLogout,
-    };
-    mockListCachedHouseholds.mockReturnValue([HOUSEHOLD, BEACH_HOUSE]);
-    mockLogout.mockResolvedValue(undefined);
-  });
-
-  it('muestra el hogar activo y permite cambiar de hogar o cerrar sesión', async () => {
-    const { getByTestId, getByText } = await renderWithProviders(<HomeScreen />);
-
-    expect(getByTestId('home-household-name').props.children).toBe('Casa');
-
-    await fireEvent.press(getByText('Cambiar de hogar'));
-    expect(mockPush).toHaveBeenCalledWith('/households');
-
-    await fireEvent.press(getByTestId('home-logout'));
-    await waitFor(() => expect(mockLogout).toHaveBeenCalled());
-  });
-
-  it('redirige al selector si no hay hogar activo', async () => {
-    mockSessionState = { ...mockSessionState, activeHouseholdId: null };
-    const { getByText } = await renderWithProviders(<HomeScreen />);
-
-    expect(getByText('/households')).toBeTruthy();
   });
 });

@@ -8,8 +8,8 @@
 
 - **2a — COMPLETADO** (commit `8ba89ef`, 63 tests en backend con `mvn verify`). El contrato real de `/sync/pull` y `/sync/push` está más abajo y manda sobre cualquier resumen.
 - **2b — COMPLETADO**: base de la app (dependencias, SQLite + Drizzle, red/sesión, tema/i18n, pantallas de auth y hogar, gate de navegación, tests). 52 tests en verde con `npm test`, lint y `tsc` limpios; verificado en móvil físico con el development build nuevo de EAS.
-- **2c — SIGUIENTE**: inventario offline (dominio TS, repositorio local y pantallas de los tres inventarios).
-- **2d — PENDIENTE**: motor de sincronización en la app (push → pull, disparadores, indicador de estado).
+- **2c — COMPLETADO**: inventario offline (dominio TS, repositorio local y pantallas de los tres inventarios). 106 tests en verde en 10 suites, lint y `tsc` limpios; sin librerías nativas nuevas ni migraciones.
+- **2d — SIGUIENTE**: motor de sincronización en la app (push → pull, disparadores, indicador de estado).
 - **2e — PENDIENTE**: verificación en móvil físico, cierre de Fase 2, actualización de `AGENTS.md`, commit final y etiqueta `v0.3`.
 
 ## Decisiones cerradas de la Fase 2
@@ -127,7 +127,7 @@ Sustituir la plantilla de tabs/modal de ejemplo por esta organización (`docs/02
 
 ---
 
-## Tramo 2c — Inventario offline (SIGUIENTE)
+## Tramo 2c — Inventario offline (COMPLETADO)
 
 - **Dominio TS puro** en `features/inventory/domain`: tipos y enums iguales a la API (`Location`, `ItemState`, `ItemKind`, `Unit`, `ExpirySource`); casos de uso `createProduct`, `createItem`, `updateItem`, `deleteItem`, `moveItem`, `deleteProduct`; validaciones de formulario y generación de movimientos (`ADD` al crear, `ADJUST` al editar, `MOVE` al mover). Sin reglas de vida útil (Fase 3).
 - **Repositorio local** (`features/inventory/data`): escrituras en transacción SQLite que actualizan la fila y la marcan pendiente + insertan el movimiento pendiente correspondiente; lecturas filtradas por hogar y ubicación. Si se borra localmente algo que nunca se había sincronizado, se borra la fila local y no se encola DELETE; si es un lote nunca sincronizado, eliminar también sus movimientos pendientes.
@@ -159,9 +159,17 @@ Sustituir la plantilla de tabs/modal de ejemplo por esta organización (`docs/02
 - **Tests:** dominio puro exhaustivo (conversión de milésimas, validaciones, movimientos ADD/ADJUST/MOVE, reglas de borrado); pantallas con repositorio mockeado como en 2b; repositorio SQLite puede probarse con un fake/in-memory o validarse en el emulador (no añadir `better-sqlite3` ni otra nativa sin necesidad). `jest.setup.js` mockea `expo-sqlite` globalmente: si un test necesita el mock, ajustarlo en el propio test. Mantener `gcTime: 0` en el QueryClient de `test-utils/render.tsx` y cerrar/limpiar suscripciones para que Jest termine sin `--forceExit`.
 - **Entorno de prueba:** emulador `Medium_Phone_API_37.0` operativo; para usarlo poner `EXPO_PUBLIC_API_URL=http://10.0.2.2:8080/api/v1` en `mobile/.env` y arrancar Metro con `npx expo start --clear` (Node 22 vía `.nvmrc`). Instalar el APK actual con `adb install -r` y abrir la app; 2c solo cambia JS, así que no hay que recompilar EAS.
 
+### Implementado (resumen para 2d)
+
+- **Dominio TS puro** (`src/features/inventory/domain`): `types.ts` (enums + entidades + contrato `InventoryStore` + `InventoryContext`), `quantity.ts` (texto decimal ↔ milésimas con límites 9 enteros/3 decimales), `validation.ts` (formularios de producto y lote, fechas razonables, reglas INGREDIENT/PREPARED_DISH, normalización a input), `errors.ts` (`InventoryError` con clave i18next), `useCases.ts` (`createProduct`, `updateProduct`, `deleteProduct`, `createItem`, `updateItem`, `moveItem`, `deleteItem`), `queries.ts` (búsqueda/orden y estado provisional de sync) y `labels.ts`. Sin imports de React/Expo/Drizzle/core.
+- **Repositorio SQLite** (`features/inventory/data`): `inventoryStore.ts` + `mappers.ts`; lecturas filtradas por hogar/ubicación y `countPendingChanges`; cada escritura en `db.transaction` (crear/editar/mover/borrar lote, crear/editar producto, creación rápida producto+lote+movimiento). `services.ts` añade `getInventoryStore()` e `inventoryContext` (`now` ISO UTC y `newId` con `Crypto.randomUUID()`).
+- **UI** (`features/inventory/ui`): `InventoryScreen` sustituye a `HomeScreen` en `(app)/index` (hogar, indicador provisional de sync, cambio de hogar, logout, productos, tres pestañas, búsqueda, vacío, lista con caducidad); `ItemFormScreen` (`ItemNewScreen`/`ItemEditScreen`, rutas `item/new` e `item/[id]`) con producto existente/creación rápida, cantidad/unidad/estado, fechas manuales, notas/raciones de platos, mover y borrar con confirmación inline; `ProductsScreen` en `/products` con alta/edición/borrado y error legible de producto con lotes activos. Pestaña activa en `inventoryUiStore` (Zustand en memoria); tras guardar/mover/borrar se vuelve atrás y `useFocusEffect` recarga desde SQLite. Sin llamadas de red en inventario.
+- **Tests:** `inventory-domain.test.ts` (paridad de enums con el schema, cantidades, validaciones, casos de uso y reglas de borrado), `inventory-mappers.test.ts`, `inventory-screens.test.tsx` (con `test-utils/memoryInventoryStore.ts` y repositorio mockeado) y el resto de suites previas: **106 tests, 10 suites**. `npm run lint`, `npx tsc --noEmit` y `npm test -- --ci` en verde con Node 22.
+- **Decisiones/nota para 2d:** el indicador de sync cuenta filas no `SYNCED` (incluidas `REJECTED` y `PENDING_DELETE`). La regla de borrado físico se aplica a `sync_status='PENDING_UPSERT'` tal como pide el documento; una fila sincronizada editada localmente también queda `PENDING_UPSERT`, así que conviene revisar en 2d si hace falta distinguir "nunca sincronizada" de "editada pendiente de push" antes de borrarla (si no, el pull podría resucitarla).
+
 ---
 
-## Tramo 2d — Motor de sincronización (PENDIENTE)
+## Tramo 2d — Motor de sincronización (SIGUIENTE)
 
 - En `core/sync`:
   - `pull(householdId)`: llama a `/sync/pull` con el cursor guardado, aplica cambios en una transacción SQLite (upsert o borrado lógico) y actualiza el cursor. No pisa filas locales con estado pendiente; las rechazadas sí deben poder reconciliarse. Los movimientos con UUID ya existente se ignoran de forma idempotente.

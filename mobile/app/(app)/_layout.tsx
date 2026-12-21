@@ -5,6 +5,9 @@ export default function AppLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="households" />
+      <Stack.Screen name="item/new" />
+      <Stack.Screen name="item/[id]" />
+      <Stack.Screen name="products" />
     </Stack>
   );
 }

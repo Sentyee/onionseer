@@ -1,0 +1,606 @@
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Button, HelperText, Surface, Text, TextInput, useTheme } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
+
+import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
+import { useSessionStore } from '@/src/features/auth/data/sessionStore';
+import { listCachedHouseholds } from '@/src/features/household/data/householdRepository';
+import { inventoryErrorKey } from '@/src/features/inventory/domain/errors';
+import {
+  kindLabelKey,
+  locationLabelKey,
+  stateLabelKey,
+  unitLabelKey,
+} from '@/src/features/inventory/domain/labels';
+import { formatMilliToQuantity } from '@/src/features/inventory/domain/quantity';
+import {
+  ITEM_KINDS,
+  ITEM_STATES,
+  LOCATIONS,
+  UNITS,
+  type InventoryItem,
+  type ItemKind,
+  type ItemState,
+  type Location,
+  type Unit,
+} from '@/src/features/inventory/domain/types';
+import {
+  createItem,
+  deleteItem,
+  moveItem,
+  updateItem,
+} from '@/src/features/inventory/domain/useCases';
+import {
+  buildItemDetailsInput,
+  hasFormErrors,
+  validateItemForm,
+  type ItemFormField,
+  type ItemFormValues,
+} from '@/src/features/inventory/domain/validation';
+import { SelectableChip } from '@/src/features/inventory/ui/SelectableChip';
+import { useInventoryUiStore } from '@/src/features/inventory/ui/inventoryUiStore';
+import { getAppDatabase, getInventoryStore, inventoryContext } from '@/src/services';
+
+function resolveParam(value: string | string[] | undefined): string | null {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  return typeof candidate === 'string' && candidate.length > 0 ? candidate : null;
+}
+
+function buildInitialValues(item: InventoryItem | null): ItemFormValues {
+  if (!item) {
+    return {
+      kind: 'INGREDIENT',
+      productId: null,
+      newProductName: '',
+      newProductBarcode: '',
+      quantity: '',
+      unit: 'UNIT',
+      state: 'SEALED',
+      purchasedOn: '',
+      printedExpiry: '',
+      expiresOn: '',
+      recipeRef: '',
+      portions: '',
+    };
+  }
+  return {
+    kind: item.kind,
+    productId: item.productId,
+    newProductName: '',
+    newProductBarcode: '',
+    quantity: formatMilliToQuantity(item.quantityMilli),
+    unit: item.unit,
+    state: item.state,
+    purchasedOn: item.purchasedOn ?? '',
+    printedExpiry: item.printedExpiry ?? '',
+    expiresOn: item.expiresOn ?? '',
+    recipeRef: item.recipeRef ?? '',
+    portions: item.portions !== null ? String(item.portions) : '',
+  };
+}
+
+interface ItemFormProps {
+  mode: 'create' | 'edit';
+}
+
+function ItemForm({ mode }: ItemFormProps) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const theme = useTheme();
+  const params = useLocalSearchParams<{ id?: string }>();
+
+  const activeHouseholdId = useSessionStore((state) => state.activeHouseholdId);
+  const routeLocation = useInventoryUiStore((state) => state.location);
+  const setUiLocation = useInventoryUiStore((state) => state.setLocation);
+
+  const itemId = resolveParam(params.id);
+  const store = getInventoryStore();
+
+  const household = useMemo(() => {
+    if (!activeHouseholdId) {
+      return null;
+    }
+    return (
+      listCachedHouseholds(getAppDatabase()).find((item) => item.id === activeHouseholdId) ?? null
+    );
+  }, [activeHouseholdId]);
+
+  const products = useMemo(
+    () => (activeHouseholdId ? store.listProducts(activeHouseholdId) : []),
+    [activeHouseholdId, store],
+  );
+
+  const existingItem = useMemo(() => {
+    if (mode !== 'edit' || !activeHouseholdId || !itemId) {
+      return null;
+    }
+    return store.getItem(activeHouseholdId, itemId);
+  }, [mode, activeHouseholdId, itemId, store]);
+
+  const itemMissing = mode === 'edit' && (existingItem === null || existingItem.deletedAt !== null);
+  const itemLocation: Location = existingItem?.location ?? routeLocation;
+
+  const [values, setValues] = useState<ItemFormValues>(() => buildInitialValues(existingItem));
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<ItemFormField, string>>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [deletingOpen, setDeletingOpen] = useState(false);
+
+  const updateField = <K extends keyof ItemFormValues>(
+    key: K,
+    value: ItemFormValues[K],
+    errorField?: ItemFormField,
+  ) => {
+    setValues((previous) => ({ ...previous, [key]: value }));
+    if (errorField) {
+      setFieldErrors((previous) => ({ ...previous, [errorField]: undefined }));
+    }
+    setSubmitError(null);
+  };
+
+  if (!activeHouseholdId || !household) {
+    return <Redirect href="/households" />;
+  }
+
+  if (itemMissing) {
+    return (
+      <ScreenContainer>
+        <View style={styles.header}>
+          <Button testID="item-back" mode="text" onPress={() => router.back()}>
+            {t('inventory.item.back')}
+          </Button>
+          <Text variant="headlineSmall">{t('inventory.item.notFoundTitle')}</Text>
+          <Text variant="bodyMedium">{t('inventory.item.notFoundBody')}</Text>
+        </View>
+      </ScreenContainer>
+    );
+  }
+
+  const onKindChange = (kind: ItemKind) => {
+    setFieldErrors({});
+    setSubmitError(null);
+    setValues((previous) => ({
+      ...previous,
+      kind,
+      productId: kind === 'INGREDIENT' ? previous.productId : null,
+      newProductName: kind === 'INGREDIENT' ? previous.newProductName : '',
+      newProductBarcode: kind === 'INGREDIENT' ? previous.newProductBarcode : '',
+      recipeRef: kind === 'PREPARED_DISH' ? previous.recipeRef : '',
+      portions: kind === 'PREPARED_DISH' ? previous.portions : '',
+    }));
+  };
+
+  const selectProduct = (productId: string | null) => {
+    setValues((previous) => ({
+      ...previous,
+      productId,
+      newProductName: productId === null ? previous.newProductName : '',
+      newProductBarcode: productId === null ? previous.newProductBarcode : '',
+    }));
+    setFieldErrors((previous) => ({
+      ...previous,
+      product: undefined,
+      newProductName: undefined,
+      newProductBarcode: undefined,
+    }));
+    setSubmitError(null);
+  };
+
+  const onSave = () => {
+    const errors = validateItemForm(values);
+    setFieldErrors(errors);
+    if (hasFormErrors(errors)) {
+      return;
+    }
+    setSaving(true);
+    setSubmitError(null);
+    try {
+      const input = buildItemDetailsInput(values);
+      if (mode === 'create') {
+        createItem(store, inventoryContext, activeHouseholdId, routeLocation, input);
+        setUiLocation(routeLocation);
+        router.back();
+      } else if (existingItem) {
+        updateItem(store, inventoryContext, activeHouseholdId, existingItem.id, input);
+        router.back();
+      }
+    } catch (error) {
+      setSubmitError(inventoryErrorKey(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onMove = (toLocation: Location) => {
+    if (!existingItem) {
+      return;
+    }
+    try {
+      moveItem(store, inventoryContext, activeHouseholdId, existingItem.id, toLocation);
+      setMoveOpen(false);
+      setUiLocation(toLocation);
+      router.back();
+    } catch (error) {
+      setActionError(inventoryErrorKey(error));
+    }
+  };
+
+  const onDelete = () => {
+    if (!existingItem) {
+      return;
+    }
+    try {
+      deleteItem(store, inventoryContext, activeHouseholdId, existingItem.id);
+      setDeletingOpen(false);
+      setUiLocation(itemLocation);
+      router.back();
+    } catch (error) {
+      setActionError(inventoryErrorKey(error));
+    }
+  };
+
+  return (
+    <ScreenContainer>
+      <View style={styles.header}>
+        <View style={styles.headerRow}>
+          <Button testID="item-back" mode="text" onPress={() => router.back()}>
+            {t('inventory.item.back')}
+          </Button>
+          <Text variant="labelMedium">{household.name}</Text>
+        </View>
+        <Text variant="headlineSmall">
+          {mode === 'create' ? t('inventory.item.newTitle') : t('inventory.item.editTitle')}
+        </Text>
+        <Text variant="bodyMedium" testID="item-location">
+          {t('inventory.item.locationLabel')}: {t(locationLabelKey(itemLocation))}
+        </Text>
+      </View>
+
+      <Surface elevation={1} style={styles.form}>
+        <Text variant="titleSmall">{t('inventory.item.kindLabel')}</Text>
+        <View style={styles.chips}>
+          {ITEM_KINDS.map((kind) => (
+            <SelectableChip
+              key={kind}
+              testID={`item-kind-${kind}`}
+              label={t(kindLabelKey(kind))}
+              selected={values.kind === kind}
+              onPress={() => onKindChange(kind)}
+              disabled={saving}
+            />
+          ))}
+        </View>
+        {fieldErrors.kind ? (
+          <HelperText type="error" visible testID="item-kind-error">
+            {t(fieldErrors.kind)}
+          </HelperText>
+        ) : null}
+
+        {values.kind === 'INGREDIENT' ? (
+          <View style={styles.section}>
+            <Text variant="titleSmall">{t('inventory.item.productLabel')}</Text>
+            <View style={styles.chips}>
+              {products.map((product) => (
+                <SelectableChip
+                  key={product.id}
+                  testID={`item-product-${product.id}`}
+                  label={product.name}
+                  selected={values.productId === product.id}
+                  onPress={() => selectProduct(product.id)}
+                  disabled={saving}
+                />
+              ))}
+              <SelectableChip
+                testID="item-product-new"
+                label={t('inventory.item.productNew')}
+                selected={values.productId === null}
+                onPress={() => selectProduct(null)}
+                disabled={saving}
+              />
+            </View>
+            {fieldErrors.product ? (
+              <HelperText type="error" visible testID="item-product-error">
+                {t(fieldErrors.product)}
+              </HelperText>
+            ) : null}
+
+            {values.productId === null ? (
+              <View style={styles.section}>
+                <TextInput
+                  testID="item-new-product-name"
+                  mode="outlined"
+                  label={t('inventory.item.productNameLabel')}
+                  placeholder={t('inventory.item.productNamePlaceholder')}
+                  value={values.newProductName}
+                  onChangeText={(value) => updateField('newProductName', value, 'newProductName')}
+                  error={Boolean(fieldErrors.newProductName)}
+                />
+                {fieldErrors.newProductName ? (
+                  <HelperText type="error" visible testID="item-new-product-name-error">
+                    {t(fieldErrors.newProductName)}
+                  </HelperText>
+                ) : null}
+                <TextInput
+                  testID="item-new-product-barcode"
+                  mode="outlined"
+                  label={t('inventory.item.productBarcodeLabel')}
+                  value={values.newProductBarcode}
+                  onChangeText={(value) =>
+                    updateField('newProductBarcode', value, 'newProductBarcode')
+                  }
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  error={Boolean(fieldErrors.newProductBarcode)}
+                />
+                {fieldErrors.newProductBarcode ? (
+                  <HelperText type="error" visible testID="item-new-product-barcode-error">
+                    {t(fieldErrors.newProductBarcode)}
+                  </HelperText>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        ) : (
+          <View style={styles.section}>
+            <TextInput
+              testID="item-recipe-ref"
+              mode="outlined"
+              label={t('inventory.item.recipeRefLabel')}
+              placeholder={t('inventory.item.recipeRefPlaceholder')}
+              value={values.recipeRef}
+              onChangeText={(value) => updateField('recipeRef', value, 'recipeRef')}
+              error={Boolean(fieldErrors.recipeRef)}
+            />
+            {fieldErrors.recipeRef ? (
+              <HelperText type="error" visible testID="item-recipe-ref-error">
+                {t(fieldErrors.recipeRef)}
+              </HelperText>
+            ) : null}
+            <TextInput
+              testID="item-portions"
+              mode="outlined"
+              label={t('inventory.item.portionsLabel')}
+              placeholder={t('inventory.item.portionsPlaceholder')}
+              value={values.portions}
+              onChangeText={(value) => updateField('portions', value, 'portions')}
+              keyboardType="number-pad"
+              error={Boolean(fieldErrors.portions)}
+            />
+            {fieldErrors.portions ? (
+              <HelperText type="error" visible testID="item-portions-error">
+                {t(fieldErrors.portions)}
+              </HelperText>
+            ) : null}
+          </View>
+        )}
+
+        <TextInput
+          testID="item-quantity"
+          mode="outlined"
+          label={t('inventory.item.quantityLabel')}
+          placeholder={t('inventory.item.quantityPlaceholder')}
+          value={values.quantity}
+          onChangeText={(value) => updateField('quantity', value, 'quantity')}
+          keyboardType="decimal-pad"
+          error={Boolean(fieldErrors.quantity)}
+        />
+        {fieldErrors.quantity ? (
+          <HelperText type="error" visible testID="item-quantity-error">
+            {t(fieldErrors.quantity)}
+          </HelperText>
+        ) : null}
+
+        <Text variant="titleSmall">{t('inventory.item.unitLabel')}</Text>
+        <View style={styles.chips}>
+          {UNITS.map((unit: Unit) => (
+            <SelectableChip
+              key={unit}
+              testID={`item-unit-${unit}`}
+              label={t(unitLabelKey(unit))}
+              selected={values.unit === unit}
+              onPress={() => updateField('unit', unit)}
+              disabled={saving}
+            />
+          ))}
+        </View>
+        {fieldErrors.unit ? (
+          <HelperText type="error" visible>
+            {t(fieldErrors.unit)}
+          </HelperText>
+        ) : null}
+
+        <Text variant="titleSmall">{t('inventory.item.stateLabel')}</Text>
+        <View style={styles.chips}>
+          {ITEM_STATES.map((state: ItemState) => (
+            <SelectableChip
+              key={state}
+              testID={`item-state-${state}`}
+              label={t(stateLabelKey(state))}
+              selected={values.state === state}
+              onPress={() => updateField('state', state)}
+              disabled={saving}
+            />
+          ))}
+        </View>
+        {fieldErrors.state ? (
+          <HelperText type="error" visible>
+            {t(fieldErrors.state)}
+          </HelperText>
+        ) : null}
+
+        <TextInput
+          testID="item-purchased-on"
+          mode="outlined"
+          label={t('inventory.item.purchasedOnLabel')}
+          placeholder={t('inventory.item.datePlaceholder')}
+          value={values.purchasedOn}
+          onChangeText={(value) => updateField('purchasedOn', value, 'purchasedOn')}
+          autoCapitalize="none"
+          autoCorrect={false}
+          error={Boolean(fieldErrors.purchasedOn)}
+        />
+        {fieldErrors.purchasedOn ? (
+          <HelperText type="error" visible testID="item-purchased-on-error">
+            {t(fieldErrors.purchasedOn)}
+          </HelperText>
+        ) : null}
+
+        <TextInput
+          testID="item-printed-expiry"
+          mode="outlined"
+          label={t('inventory.item.printedExpiryLabel')}
+          placeholder={t('inventory.item.datePlaceholder')}
+          value={values.printedExpiry}
+          onChangeText={(value) => updateField('printedExpiry', value, 'printedExpiry')}
+          autoCapitalize="none"
+          autoCorrect={false}
+          error={Boolean(fieldErrors.printedExpiry)}
+        />
+        {fieldErrors.printedExpiry ? (
+          <HelperText type="error" visible testID="item-printed-expiry-error">
+            {t(fieldErrors.printedExpiry)}
+          </HelperText>
+        ) : null}
+
+        <TextInput
+          testID="item-expires-on"
+          mode="outlined"
+          label={t('inventory.item.expiresOnLabel')}
+          placeholder={t('inventory.item.datePlaceholder')}
+          value={values.expiresOn}
+          onChangeText={(value) => updateField('expiresOn', value, 'expiresOn')}
+          autoCapitalize="none"
+          autoCorrect={false}
+          error={Boolean(fieldErrors.expiresOn)}
+        />
+        {fieldErrors.expiresOn ? (
+          <HelperText type="error" visible testID="item-expires-on-error">
+            {t(fieldErrors.expiresOn)}
+          </HelperText>
+        ) : null}
+
+        {submitError ? (
+          <HelperText type="error" visible testID="item-submit-error">
+            {t(submitError)}
+          </HelperText>
+        ) : null}
+
+        <Button
+          testID="item-save"
+          mode="contained"
+          onPress={onSave}
+          loading={saving}
+          disabled={saving}
+        >
+          {saving ? t('inventory.item.saving') : t('inventory.item.save')}
+        </Button>
+        <Button testID="item-cancel" mode="text" onPress={() => router.back()} disabled={saving}>
+          {t('inventory.item.cancel')}
+        </Button>
+      </Surface>
+
+      {mode === 'edit' ? (
+        <Surface elevation={1} style={styles.form}>
+          <Button
+            testID="item-move"
+            mode="outlined"
+            onPress={() => {
+              setMoveOpen((open) => !open);
+              setDeletingOpen(false);
+              setActionError(null);
+            }}
+          >
+            {t('inventory.item.moveButton')}
+          </Button>
+          {moveOpen ? (
+            <View style={styles.confirm}>
+              <Text variant="titleSmall">{t('inventory.item.moveTitle')}</Text>
+              <View style={styles.chips}>
+                {LOCATIONS.filter((candidate) => candidate !== itemLocation).map((candidate) => (
+                  <Button
+                    key={candidate}
+                    testID={`move-to-${candidate}`}
+                    mode="contained-tonal"
+                    onPress={() => onMove(candidate)}
+                  >
+                    {t('inventory.item.moveTo', { location: t(locationLabelKey(candidate)) })}
+                  </Button>
+                ))}
+              </View>
+              <Button testID="cancel-move" mode="text" onPress={() => setMoveOpen(false)}>
+                {t('inventory.item.cancel')}
+              </Button>
+            </View>
+          ) : null}
+
+          <Button
+            testID="item-delete"
+            mode="outlined"
+            textColor={theme.colors.error}
+            onPress={() => {
+              setDeletingOpen((open) => !open);
+              setMoveOpen(false);
+              setActionError(null);
+            }}
+          >
+            {t('inventory.item.deleteButton')}
+          </Button>
+          {deletingOpen ? (
+            <View style={styles.confirm}>
+              <Text variant="titleSmall">{t('inventory.item.deleteConfirmTitle')}</Text>
+              <Text variant="bodyMedium">{t('inventory.item.deleteConfirmBody')}</Text>
+              <Button
+                testID="confirm-delete-item"
+                mode="contained"
+                buttonColor={theme.colors.error}
+                textColor={theme.colors.onError}
+                onPress={onDelete}
+              >
+                {t('inventory.item.confirmDelete')}
+              </Button>
+              <Button
+                testID="cancel-delete-item"
+                mode="text"
+                onPress={() => setDeletingOpen(false)}
+              >
+                {t('inventory.item.cancel')}
+              </Button>
+            </View>
+          ) : null}
+
+          {actionError ? (
+            <HelperText type="error" visible testID="item-action-error">
+              {t(actionError)}
+            </HelperText>
+          ) : null}
+        </Surface>
+      ) : null}
+    </ScreenContainer>
+  );
+}
+
+export function ItemNewScreen() {
+  return <ItemForm mode="create" />;
+}
+
+export function ItemEditScreen() {
+  return <ItemForm mode="edit" />;
+}
+
+const styles = StyleSheet.create({
+  header: { gap: 4 },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  form: { padding: 16, borderRadius: 16, gap: 10 },
+  section: { gap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  confirm: { gap: 8, paddingVertical: 4 },
+});

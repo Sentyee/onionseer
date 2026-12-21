@@ -1,1 +1,1 @@
-export { default } from '@/src/features/household/ui/HomeScreen';
+export { default } from '@/src/features/inventory/ui/InventoryScreen';

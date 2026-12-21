@@ -29,6 +29,13 @@ jest.mock('expo-sqlite', () => ({
   openDatabaseSync: jest.fn(() => ({ execSync: jest.fn() })),
 }));
 
+let mockCryptoCounter = 0;
+jest.mock('expo-crypto', () => ({
+  randomUUID: jest.fn(
+    () => `00000000-0000-4000-8000-${String(++mockCryptoCounter).padStart(12, '0')}`,
+  ),
+}));
+
 jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: jest.fn(async () => true),
   hideAsync: jest.fn(async () => true),

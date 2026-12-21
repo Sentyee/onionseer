@@ -18,6 +18,16 @@ function flattenKeys(value: unknown, prefix = ''): string[] {
   );
 }
 
+function flattenValues(value: unknown): string[] {
+  if (typeof value === 'string') {
+    return [value];
+  }
+  if (typeof value !== 'object' || value === null) {
+    return [];
+  }
+  return Object.values(value as Record<string, unknown>).flatMap(flattenValues);
+}
+
 describe('i18n', () => {
   beforeAll(() => {
     initializeI18n('es');
@@ -29,8 +39,8 @@ describe('i18n', () => {
     expect(enKeys).toEqual(esKeys);
     expect(esKeys.length).toBeGreaterThan(0);
 
-    const enTextValues = Object.values(en).flatMap((section) => Object.values(section));
-    const esTextValues = Object.values(es).flatMap((section) => Object.values(section));
+    const enTextValues = flattenValues(en);
+    const esTextValues = flattenValues(es);
     expect([...esTextValues, ...enTextValues].every((text) => text.trim().length > 0)).toBe(true);
   });
 
