@@ -9,7 +9,12 @@ import {
   getActiveHouseholdId,
   setActiveHouseholdId,
 } from '@/src/features/household/data/householdRepository';
-import { getAuthApi, getTokenManager, setSessionExpiredHandler } from '@/src/services';
+import {
+  clearSyncRuntimeForSession,
+  getAuthApi,
+  getTokenManager,
+  setSessionExpiredHandler,
+} from '@/src/services';
 
 export type SessionStatus = 'loading' | 'anonymous' | 'authenticated';
 
@@ -71,6 +76,7 @@ export const useSessionStore = create<SessionState>((set) => ({
           await manager.refresh();
         } catch (error) {
           if (error instanceof SessionExpiredError) {
+            clearSyncRuntimeForSession();
             safeClearLocalData(db);
             set({ status: 'anonymous', activeHouseholdId: null });
             return;
@@ -97,6 +103,7 @@ export const useSessionStore = create<SessionState>((set) => ({
     await manager.setTokens(pair);
     const db = getDatabase();
     // Una sesión nueva nunca debe heredar datos locales de otra cuenta.
+    clearSyncRuntimeForSession();
     clearLocalData(db);
     set({ status: 'authenticated', activeHouseholdId: null });
   },
@@ -111,6 +118,7 @@ export const useSessionStore = create<SessionState>((set) => ({
     const manager = getTokenManager();
     await manager.setTokens(pair);
     const db = getDatabase();
+    clearSyncRuntimeForSession();
     clearLocalData(db);
     set({ status: 'authenticated', activeHouseholdId: null });
   },
@@ -126,6 +134,7 @@ export const useSessionStore = create<SessionState>((set) => ({
       }
     }
     await manager.clear();
+    clearSyncRuntimeForSession();
     safeClearLocalData(getDatabase());
     set({ status: 'anonymous', activeHouseholdId: null });
   },
@@ -148,6 +157,7 @@ export const useSessionStore = create<SessionState>((set) => ({
     }
     const run = async () => {
       await getTokenManager().clear();
+      clearSyncRuntimeForSession();
       safeClearLocalData(getDatabase());
       set({ status: 'anonymous', activeHouseholdId: null });
     };

@@ -79,6 +79,7 @@ function productSeed(overrides: Partial<Product> = {}): Product {
     syncStatus: 'SYNCED',
     localRevision: 0,
     rejectedReason: null,
+    everSynced: true,
     ...overrides,
   };
 }
@@ -106,6 +107,7 @@ function itemSeed(overrides: Partial<InventoryItem> = {}): InventoryItem {
     syncStatus: 'SYNCED',
     localRevision: 0,
     rejectedReason: null,
+    everSynced: true,
     ...overrides,
   };
 }
@@ -437,6 +439,7 @@ describe('casos de uso de productos', () => {
       localRevision: 1,
       deletedAt: null,
       rejectedReason: null,
+      everSynced: false,
     });
     expect(product.id).toMatch(/^00000000-/);
     expect(product.createdAt).toBe('2026-06-15T10:00:00.000Z');
@@ -511,13 +514,29 @@ describe('casos de uso de productos', () => {
   it('borra físicamente un producto nunca sincronizado y sin lotes activos', () => {
     store.products.set(
       'product-1',
-      productSeed({ syncStatus: 'PENDING_UPSERT', localRevision: 1 }),
+      productSeed({ syncStatus: 'PENDING_UPSERT', localRevision: 1, everSynced: false }),
     );
 
     const result = deleteProduct(store, context, HOUSEHOLD, 'product-1');
 
     expect(result).toEqual({ mode: 'hard' });
     expect(store.products.has('product-1')).toBe(false);
+  });
+
+  it('borra lógicamente un producto ya sincronizado aunque se haya editado antes', () => {
+    store.products.set(
+      'product-1',
+      productSeed({ syncStatus: 'PENDING_UPSERT', localRevision: 3, everSynced: true }),
+    );
+
+    const result = deleteProduct(store, context, HOUSEHOLD, 'product-1');
+
+    expect(result.mode).toBe('soft');
+    expect(store.products.get('product-1')).toMatchObject({
+      syncStatus: 'PENDING_DELETE',
+      localRevision: 4,
+      everSynced: true,
+    });
   });
 
   it('borra lógicamente un producto ya sincronizado', () => {
@@ -607,6 +626,7 @@ describe('casos de uso de lotes', () => {
       syncStatus: 'PENDING_UPSERT',
       localRevision: 1,
       rejectedReason: null,
+      everSynced: false,
     });
     expect(result.item.locationSince).toBe(result.item.createdAt);
     expect(result.item.updatedAt).toBe(result.item.createdAt);
@@ -874,7 +894,10 @@ describe('casos de uso de lotes', () => {
   });
 
   it('borra físicamente un lote nunca sincronizado junto con sus movimientos', () => {
-    store.items.set('item-1', itemSeed({ syncStatus: 'PENDING_UPSERT', localRevision: 1 }));
+    store.items.set(
+      'item-1',
+      itemSeed({ syncStatus: 'PENDING_UPSERT', localRevision: 1, everSynced: false }),
+    );
     store.movements.set('movement-1', {
       id: 'movement-1',
       householdId: HOUSEHOLD,
@@ -895,6 +918,22 @@ describe('casos de uso de lotes', () => {
     expect(result).toEqual({ mode: 'hard' });
     expect(store.items.has('item-1')).toBe(false);
     expect(store.movements.size).toBe(0);
+  });
+
+  it('borra lógicamente un lote ya sincronizado aunque esté editado pendiente de push', () => {
+    store.items.set(
+      'item-1',
+      itemSeed({ syncStatus: 'PENDING_UPSERT', localRevision: 2, everSynced: true }),
+    );
+
+    const result = deleteItem(store, context, HOUSEHOLD, 'item-1');
+
+    expect(result.mode).toBe('soft');
+    expect(store.items.get('item-1')).toMatchObject({
+      syncStatus: 'PENDING_DELETE',
+      localRevision: 3,
+      everSynced: true,
+    });
   });
 
   it('borra lógicamente un lote ya sincronizado sin crear movimiento', () => {

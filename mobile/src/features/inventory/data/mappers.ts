@@ -27,6 +27,7 @@ export function productFromRow(row: ProductRow): Product {
     syncStatus: row.syncStatus,
     localRevision: row.localRevision,
     rejectedReason: row.rejectedReason,
+    everSynced: row.everSynced,
   };
 }
 
@@ -46,6 +47,7 @@ export function productToRow(product: Product): ProductRow {
     syncStatus: product.syncStatus,
     localRevision: product.localRevision,
     rejectedReason: product.rejectedReason,
+    everSynced: product.everSynced,
   };
 }
 
@@ -64,6 +66,7 @@ export function productUpdateSet(product: Product) {
     syncStatus: product.syncStatus,
     localRevision: product.localRevision,
     rejectedReason: product.rejectedReason,
+    everSynced: product.everSynced,
   };
 }
 
@@ -90,6 +93,7 @@ export function itemFromRow(row: ItemRow): InventoryItem {
     syncStatus: row.syncStatus,
     localRevision: row.localRevision,
     rejectedReason: row.rejectedReason,
+    everSynced: row.everSynced,
   };
 }
 
@@ -116,6 +120,7 @@ export function itemToRow(item: InventoryItem): ItemRow {
     syncStatus: item.syncStatus,
     localRevision: item.localRevision,
     rejectedReason: item.rejectedReason,
+    everSynced: item.everSynced,
   };
 }
 
@@ -141,6 +146,7 @@ export function itemUpdateSet(item: InventoryItem) {
     syncStatus: item.syncStatus,
     localRevision: item.localRevision,
     rejectedReason: item.rejectedReason,
+    everSynced: item.everSynced,
   };
 }
 

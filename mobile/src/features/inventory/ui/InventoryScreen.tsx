@@ -9,6 +9,10 @@ import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
 import { listCachedHouseholds } from '@/src/features/household/data/householdRepository';
 import {
+  deriveSyncIndicatorStatus,
+  useSyncRuntimeStore,
+} from '@/src/features/inventory/data/sync/syncStateStore';
+import {
   locationLabelKey,
   stateLabelKey,
   unitLabelKey,
@@ -18,7 +22,7 @@ import { listVisibleItems } from '@/src/features/inventory/domain/queries';
 import { LOCATIONS } from '@/src/features/inventory/domain/types';
 import { SyncIndicator } from '@/src/features/inventory/ui/SyncIndicator';
 import { useInventoryUiStore } from '@/src/features/inventory/ui/inventoryUiStore';
-import { getAppDatabase, getInventoryStore } from '@/src/services';
+import { getAppDatabase, getInventoryStore, getSyncScheduler } from '@/src/services';
 
 export default function InventoryScreen() {
   const { t } = useTranslation();
@@ -30,6 +34,10 @@ export default function InventoryScreen() {
   const logout = useSessionStore((state) => state.logout);
   const location = useInventoryUiStore((state) => state.location);
   const setLocation = useInventoryUiStore((state) => state.setLocation);
+  const runtime = useSyncRuntimeStore((state) =>
+    activeHouseholdId ? state.households[activeHouseholdId] : undefined,
+  );
+  const runtimeVersion = runtime?.version ?? 0;
 
   const [query, setQuery] = useState('');
   const [refreshToken, setRefreshToken] = useState(0);
@@ -56,20 +64,38 @@ export default function InventoryScreen() {
       return [];
     }
     void refreshToken;
+    void runtimeVersion;
     return listVisibleItems(getInventoryStore(), activeHouseholdId, location, query);
-  }, [activeHouseholdId, location, query, refreshToken]);
+  }, [activeHouseholdId, location, query, refreshToken, runtimeVersion]);
 
-  const pendingCount = useMemo(() => {
+  const counts = useMemo(() => {
     if (!activeHouseholdId) {
-      return 0;
+      return { pending: 0, rejected: 0 };
     }
     void refreshToken;
-    return getInventoryStore().countPendingChanges(activeHouseholdId);
-  }, [activeHouseholdId, refreshToken]);
+    void runtimeVersion;
+    const store = getInventoryStore();
+    return {
+      pending: store.countPendingChanges(activeHouseholdId),
+      rejected: store.countRejectedChanges(activeHouseholdId),
+    };
+  }, [activeHouseholdId, refreshToken, runtimeVersion]);
 
   if (!activeHouseholdId || !household) {
     return <Redirect href="/households" />;
   }
+
+  const phase = runtime?.phase ?? 'idle';
+  const syncStatus = deriveSyncIndicatorStatus({
+    phase,
+    pendingCount: counts.pending,
+    isOnline,
+  });
+  const showRejectedNotice = runtime?.rejectionNotice === true || counts.rejected > 0;
+
+  const onRefresh = () => {
+    void getSyncScheduler().triggerNow(activeHouseholdId);
+  };
 
   const onLogout = async () => {
     setLoggingOut(true);
@@ -85,7 +111,11 @@ export default function InventoryScreen() {
   const trimmedQuery = query.trim();
 
   return (
-    <ScreenContainer>
+    <ScreenContainer
+      testID="inventory-scroll"
+      refreshing={phase === 'syncing'}
+      onRefresh={onRefresh}
+    >
       <View style={styles.header}>
         <View style={styles.headerRow}>
           <View style={styles.headerText}>
@@ -104,7 +134,17 @@ export default function InventoryScreen() {
             {t('home.changeHousehold')}
           </Button>
         </View>
-        <SyncIndicator pendingCount={pendingCount} isOnline={isOnline} />
+        <SyncIndicator status={syncStatus} pendingCount={counts.pending} />
+        {showRejectedNotice ? (
+          <Surface
+            elevation={0}
+            style={[styles.notice, { backgroundColor: theme.colors.errorContainer }]}
+          >
+            <Text variant="bodySmall" testID="sync-rejected-notice">
+              {t('inventory.sync.rejectedNotice')}
+            </Text>
+          </Surface>
+        ) : null}
       </View>
 
       <View style={styles.actionsRow}>
@@ -238,6 +278,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headerText: { flexShrink: 1, gap: 2 },
+  notice: { padding: 10, borderRadius: 12 },
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import type { AppDatabase } from '@/src/core/database/client';
 import { inventoryItems, inventoryMovements, products } from '@/src/core/database/schema';
@@ -87,13 +87,21 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
       const pendingProducts = db
         .select({ id: products.id })
         .from(products)
-        .where(and(eq(products.householdId, householdId), ne(products.syncStatus, 'SYNCED')))
+        .where(
+          and(
+            eq(products.householdId, householdId),
+            inArray(products.syncStatus, ['PENDING_UPSERT', 'PENDING_DELETE']),
+          ),
+        )
         .all().length;
       const pendingItems = db
         .select({ id: inventoryItems.id })
         .from(inventoryItems)
         .where(
-          and(eq(inventoryItems.householdId, householdId), ne(inventoryItems.syncStatus, 'SYNCED')),
+          and(
+            eq(inventoryItems.householdId, householdId),
+            inArray(inventoryItems.syncStatus, ['PENDING_UPSERT', 'PENDING_DELETE']),
+          ),
         )
         .all().length;
       const pendingMovements = db
@@ -102,11 +110,40 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
         .where(
           and(
             eq(inventoryMovements.householdId, householdId),
-            ne(inventoryMovements.syncStatus, 'SYNCED'),
+            eq(inventoryMovements.syncStatus, 'PENDING_UPSERT'),
           ),
         )
         .all().length;
       return pendingProducts + pendingItems + pendingMovements;
+    },
+
+    countRejectedChanges(householdId) {
+      const rejectedProducts = db
+        .select({ id: products.id })
+        .from(products)
+        .where(and(eq(products.householdId, householdId), eq(products.syncStatus, 'REJECTED')))
+        .all().length;
+      const rejectedItems = db
+        .select({ id: inventoryItems.id })
+        .from(inventoryItems)
+        .where(
+          and(
+            eq(inventoryItems.householdId, householdId),
+            eq(inventoryItems.syncStatus, 'REJECTED'),
+          ),
+        )
+        .all().length;
+      const rejectedMovements = db
+        .select({ id: inventoryMovements.id })
+        .from(inventoryMovements)
+        .where(
+          and(
+            eq(inventoryMovements.householdId, householdId),
+            eq(inventoryMovements.syncStatus, 'REJECTED'),
+          ),
+        )
+        .all().length;
+      return rejectedProducts + rejectedItems + rejectedMovements;
     },
 
     saveProduct(product: Product) {

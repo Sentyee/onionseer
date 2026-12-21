@@ -4,11 +4,19 @@ import { getDatabase, type AppDatabase } from '@/src/core/database/client';
 import { getCurrentLanguage } from '@/src/core/i18n';
 import { ApiClient } from '@/src/core/network/apiClient';
 import { getApiBaseUrl } from '@/src/core/network/config';
+import { isOnlineNow } from '@/src/core/network/connectivity';
 import { SecureTokenStorage } from '@/src/core/network/tokenStorage';
 import { TokenManager } from '@/src/core/network/tokenManager';
 import { createAuthApi, type AuthApi } from '@/src/features/auth/data/authApi';
 import { createHouseholdApi, type HouseholdApi } from '@/src/features/household/data/householdApi';
 import { createSqliteInventoryStore } from '@/src/features/inventory/data/inventoryStore';
+import { withLocalChangeNotifier } from '@/src/features/inventory/data/localChangeNotifier';
+import { createSyncApi } from '@/src/features/inventory/data/sync/syncApi';
+import { SyncEngine } from '@/src/features/inventory/data/sync/syncEngine';
+import { createSqliteSyncRepository } from '@/src/features/inventory/data/sync/syncRepository';
+import { SyncScheduler } from '@/src/features/inventory/data/sync/syncScheduler';
+import { useSyncRuntimeStore } from '@/src/features/inventory/data/sync/syncStateStore';
+import type { SyncApi, SyncRepository } from '@/src/features/inventory/data/sync/syncTypes';
 import type { InventoryContext, InventoryStore } from '@/src/features/inventory/domain/types';
 
 /**
@@ -21,6 +29,10 @@ let apiClient: ApiClient | null = null;
 let authApi: AuthApi | null = null;
 let householdApi: HouseholdApi | null = null;
 let inventoryStore: InventoryStore | null = null;
+let syncApi: SyncApi | null = null;
+let syncRepository: SyncRepository | null = null;
+let syncEngine: SyncEngine | null = null;
+let syncScheduler: SyncScheduler | null = null;
 let sessionExpiredHandler: (() => void) | null = null;
 
 /** Reloj y generador de UUID reales para los casos de uso de inventario. */
@@ -74,9 +86,57 @@ export function getAppDatabase(): AppDatabase {
 /** Repositorio local de inventario (SQLite). Las pantallas nunca lo usan con red. */
 export function getInventoryStore(): InventoryStore {
   if (!inventoryStore) {
-    inventoryStore = createSqliteInventoryStore(getDatabase());
+    inventoryStore = withLocalChangeNotifier(
+      createSqliteInventoryStore(getDatabase()),
+      (householdId) => getSyncScheduler().notifyLocalChange(householdId),
+    );
   }
   return inventoryStore;
+}
+
+export function getSyncApi(): SyncApi {
+  if (!syncApi) {
+    syncApi = createSyncApi(getApiClient());
+  }
+  return syncApi;
+}
+
+export function getSyncRepository(): SyncRepository {
+  if (!syncRepository) {
+    syncRepository = createSqliteSyncRepository(getDatabase());
+  }
+  return syncRepository;
+}
+
+export function getSyncEngine(): SyncEngine {
+  if (!syncEngine) {
+    syncEngine = new SyncEngine({
+      repository: getSyncRepository(),
+      api: getSyncApi(),
+      now: () => inventoryContext.now(),
+    });
+  }
+  return syncEngine;
+}
+
+export function getSyncScheduler(): SyncScheduler {
+  if (!syncScheduler) {
+    syncScheduler = new SyncScheduler({
+      engine: getSyncEngine(),
+      isOnline: isOnlineNow,
+    });
+  }
+  return syncScheduler;
+}
+
+/**
+ * Al cerrar/expirar sesión o limpiar datos locales se cancelan los timers
+ * pendientes y se olvida el estado visible del motor. Cualquier petición en
+ * vuelo descartará su respuesta al comprobar que el hogar ya no existe.
+ */
+export function clearSyncRuntimeForSession(): void {
+  syncScheduler?.cancelAll();
+  useSyncRuntimeStore.getState().reset();
 }
 
 /** La sesión registra aquí qué hacer cuando el servidor invalida el refresh. */
@@ -86,10 +146,16 @@ export function setSessionExpiredHandler(handler: (() => void) | null): void {
 
 /** Solo para tests: descarta las instancias singleton. */
 export function resetServicesForTests(): void {
+  syncScheduler?.cancelAll();
   tokenManager = null;
   apiClient = null;
   authApi = null;
   householdApi = null;
   inventoryStore = null;
+  syncApi = null;
+  syncRepository = null;
+  syncEngine = null;
+  syncScheduler = null;
   sessionExpiredHandler = null;
+  useSyncRuntimeStore.getState().reset();
 }

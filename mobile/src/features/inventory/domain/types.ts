@@ -54,6 +54,8 @@ export interface Product {
   syncStatus: SyncStatus;
   localRevision: number;
   rejectedReason: string | null;
+  /** true si el servidor ya conoce la fila (sirve para decidir borrado físico o lógico). */
+  everSynced: boolean;
 }
 
 export interface InventoryItem {
@@ -78,6 +80,7 @@ export interface InventoryItem {
   syncStatus: SyncStatus;
   localRevision: number;
   rejectedReason: string | null;
+  everSynced: boolean;
 }
 
 export interface InventoryMovement {
@@ -148,7 +151,9 @@ export interface InventoryStore {
   listItems(householdId: string, location: Location): InventoryItem[];
   getItem(householdId: string, itemId: string): InventoryItem | null;
   countActiveItems(householdId: string, productId: string): number;
+  /** Cambios pendientes de enviar (PENDING_UPSERT / PENDING_DELETE); no incluye REJECTED. */
   countPendingChanges(householdId: string): number;
+  countRejectedChanges(householdId: string): number;
 
   saveProduct(product: Product): void;
   saveItem(item: InventoryItem, movement: InventoryMovement | null): void;

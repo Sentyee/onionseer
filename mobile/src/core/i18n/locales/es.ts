@@ -82,6 +82,10 @@ export const es = {
       pendingOne: '1 cambio pendiente',
       pendingMany: '{{count}} cambios pendientes',
       upToDate: 'Al día',
+      syncing: 'Sincronizando…',
+      error: 'No se pudo sincronizar',
+      rejectedNotice:
+        'Algunos cambios no se pudieron sincronizar y se restauró el estado del servidor.',
     },
     units: {
       UNIT: 'ud',
@@ -196,6 +200,7 @@ export const es = {
     duplicate_email: 'Ya existe una cuenta con ese correo.',
     invalid_invitation: 'El código de invitación no es válido o ha caducado.',
     already_member: 'Ya perteneces a ese hogar.',
+    invalid_cursor: 'El cursor de sincronización no es válido.',
     validation: 'Revisa los campos del formulario.',
     not_found: 'No se encontró el recurso.',
     forbidden: 'No tienes permiso para hacer esa acción.',

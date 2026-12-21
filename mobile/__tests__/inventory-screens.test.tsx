@@ -1,6 +1,7 @@
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 
 import type { Household } from '@/src/features/household/domain/household';
+import { useSyncRuntimeStore } from '@/src/features/inventory/data/sync/syncStateStore';
 import type {
   InventoryItem,
   InventoryMovement,
@@ -44,9 +45,12 @@ jest.mock('expo-router', () => {
 const mockStore = new MemoryInventoryStore();
 const mockContext = createTestContext();
 
+const mockTriggerNow = jest.fn(async () => undefined);
+
 jest.mock('@/src/services', () => ({
   getAppDatabase: () => ({}),
   getInventoryStore: () => mockStore,
+  getSyncScheduler: () => ({ triggerNow: mockTriggerNow }),
   get inventoryContext() {
     return mockContext;
   },
@@ -89,6 +93,7 @@ function seedProduct(overrides: Partial<Product> = {}): Product {
     syncStatus: 'SYNCED',
     localRevision: 0,
     rejectedReason: null,
+    everSynced: true,
     ...overrides,
   };
 }
@@ -116,6 +121,7 @@ function seedItem(overrides: Partial<InventoryItem> = {}): InventoryItem {
     syncStatus: 'SYNCED',
     localRevision: 0,
     rejectedReason: null,
+    everSynced: true,
     ...overrides,
   };
 }
@@ -149,6 +155,7 @@ beforeEach(() => {
   mockUseIsOnline.mockReturnValue(true);
   mockSearchParams = {};
   useInventoryUiStore.setState({ location: 'PANTRY' });
+  useSyncRuntimeStore.getState().reset();
 });
 
 describe('InventoryScreen', () => {
@@ -265,6 +272,67 @@ describe('InventoryScreen', () => {
     mockUseIsOnline.mockReturnValue(false);
     const { getByTestId } = await renderWithProviders(<InventoryScreen />);
     expect(getByTestId('sync-indicator').props.children).toBe('Sin conexión');
+  });
+
+  it('muestra el estado real del motor, el aviso de rechazados y permite refrescar', async () => {
+    mockStore.products.set(
+      'pRejected',
+      seedProduct({ id: 'pRejected', syncStatus: 'REJECTED', rejectedReason: 'NOT_FOUND' }),
+    );
+    useSyncRuntimeStore.setState({
+      households: {
+        [HOUSEHOLD.id]: {
+          householdId: HOUSEHOLD.id,
+          phase: 'syncing',
+          pendingCount: 1,
+          rejectedCount: 0,
+          rejectionNotice: false,
+          lastSyncedAt: null,
+          version: 1,
+        },
+      },
+    });
+    mockStore.items.set(
+      'i1',
+      seedItem({ id: 'i1', syncStatus: 'PENDING_UPSERT', localRevision: 1 }),
+    );
+
+    const { getByTestId, getByText } = await renderWithProviders(<InventoryScreen />);
+    expect(getByTestId('sync-indicator').props.children).toBe('Sincronizando…');
+    expect(getByTestId('sync-rejected-notice')).toBeTruthy();
+    expect(getByText(/no se pudieron sincronizar/)).toBeTruthy();
+
+    const scroll = getByTestId('inventory-scroll');
+    await act(async () => {
+      scroll.props.refreshControl.props.onRefresh();
+    });
+    expect(mockTriggerNow).toHaveBeenCalledWith(HOUSEHOLD.id);
+
+    useSyncRuntimeStore.setState({
+      households: {
+        [HOUSEHOLD.id]: {
+          householdId: HOUSEHOLD.id,
+          phase: 'error',
+          pendingCount: 1,
+          rejectedCount: 1,
+          rejectionNotice: false,
+          lastSyncedAt: null,
+          version: 2,
+        },
+      },
+    });
+    const failed = await renderWithProviders(<InventoryScreen />);
+    expect(failed.getByTestId('sync-indicator').props.children).toBe('No se pudo sincronizar');
+  });
+
+  it('los rechazados no cuentan como pendientes infinitos', async () => {
+    mockStore.products.set(
+      'pRejected',
+      seedProduct({ id: 'pRejected', syncStatus: 'REJECTED', rejectedReason: 'NOT_FOUND' }),
+    );
+    const { getByTestId } = await renderWithProviders(<InventoryScreen />);
+    expect(getByTestId('sync-indicator').props.children).toBe('Al día');
+    expect(getByTestId('sync-rejected-notice')).toBeTruthy();
   });
 
   it('redirige al selector si no hay hogar activo', async () => {
@@ -486,7 +554,10 @@ describe('ItemFormScreen (edición)', () => {
   });
 
   it('borra físicamente un lote nunca sincronizado y sus movimientos', async () => {
-    mockStore.items.set('i1', seedItem({ syncStatus: 'PENDING_UPSERT', localRevision: 1 }));
+    mockStore.items.set(
+      'i1',
+      seedItem({ syncStatus: 'PENDING_UPSERT', localRevision: 1, everSynced: false }),
+    );
     mockStore.movements.set('m1', seedMovement());
     mockSearchParams = { id: 'i1' };
     const { getByTestId } = await renderWithProviders(<ItemEditScreen />);

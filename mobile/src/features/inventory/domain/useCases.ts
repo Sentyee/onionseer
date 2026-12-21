@@ -89,6 +89,7 @@ function buildNewProduct(
     syncStatus: 'PENDING_UPSERT',
     localRevision: 1,
     rejectedReason: null,
+    everSynced: false,
   };
 }
 
@@ -309,9 +310,10 @@ export function deleteProduct(
     throw new InventoryError('product_has_active_items');
   }
 
-  // Según el contrato de 2c, una fila PENDING_UPSERT aún no existe en el servidor:
-  // se borra físicamente para no encolar un DELETE innecesario.
-  if (existing.syncStatus === 'PENDING_UPSERT') {
+  // Solo se borra físicamente si el servidor nunca ha conocido la fila. Una
+  // fila ya sincronizada y editada (PENDING_UPSERT) debe enviar DELETE o el
+  // pull posterior la resucitaría.
+  if (!existing.everSynced) {
     store.deleteProductHard(householdId, productId);
     return { mode: 'hard' };
   }
@@ -365,6 +367,7 @@ export function createItem(
     syncStatus: 'PENDING_UPSERT',
     localRevision: 1,
     rejectedReason: null,
+    everSynced: false,
   };
   const movement = buildMovement(context, {
     householdId,
@@ -493,7 +496,7 @@ export function deleteItem(
     throw new InventoryError('item_not_found');
   }
 
-  if (existing.syncStatus === 'PENDING_UPSERT') {
+  if (!existing.everSynced) {
     // Nunca llegó al servidor: se borra físicamente (y con él sus movimientos pendientes).
     store.deleteItemHard(householdId, itemId);
     return { mode: 'hard' };

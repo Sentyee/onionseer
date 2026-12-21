@@ -9,8 +9,8 @@
 - **2a — COMPLETADO** (commit `8ba89ef`, 63 tests en backend con `mvn verify`). El contrato real de `/sync/pull` y `/sync/push` está más abajo y manda sobre cualquier resumen.
 - **2b — COMPLETADO**: base de la app (dependencias, SQLite + Drizzle, red/sesión, tema/i18n, pantallas de auth y hogar, gate de navegación, tests). 52 tests en verde con `npm test`, lint y `tsc` limpios; verificado en móvil físico con el development build nuevo de EAS.
 - **2c — COMPLETADO**: inventario offline (dominio TS, repositorio local y pantallas de los tres inventarios). 106 tests en verde en 10 suites, lint y `tsc` limpios; sin librerías nativas nuevas ni migraciones.
-- **2d — SIGUIENTE**: motor de sincronización en la app (push → pull, disparadores, indicador de estado).
-- **2e — PENDIENTE**: verificación en móvil físico, cierre de Fase 2, actualización de `AGENTS.md`, commit final y etiqueta `v0.3`.
+- **2d — COMPLETADO**: motor de sincronización en la app (migración `ever_synced`, cliente/repositorio de sync, motor push → pull con reconciliación de rechazados, notificador local con debounce, disparadores y estado real del indicador). 136 tests en verde en 11 suites, lint y `tsc` limpios; sin librerías nativas nuevas.
+- **2e — SIGUIENTE**: verificación en móvil físico, cierre de Fase 2, actualización de `AGENTS.md`, commit final y etiqueta `v0.3`.
 
 ## Decisiones cerradas de la Fase 2
 
@@ -169,22 +169,80 @@ Sustituir la plantilla de tabs/modal de ejemplo por esta organización (`docs/02
 
 ---
 
-## Tramo 2d — Motor de sincronización (SIGUIENTE)
+## Tramo 2d — Motor de sincronización (COMPLETADO)
 
-- En `core/sync`:
-  - `pull(householdId)`: llama a `/sync/pull` con el cursor guardado, aplica cambios en una transacción SQLite (upsert o borrado lógico) y actualiza el cursor. No pisa filas locales con estado pendiente; las rechazadas sí deben poder reconciliarse. Los movimientos con UUID ya existente se ignoran de forma idempotente.
-  - `push(householdId)`: recoge cambios pendientes ordenados (productos upsert → lotes upsert → movimientos → borrados de lotes → borrados de productos), los envía y procesa resultados. Solo marca `synced` si la fila no ha vuelto a cambiar mientras la petición estaba en vuelo (usar una revisión/versión local por fila).
-  - Rechazados: se marcan para no reintentar y el pull siguiente reconcilia; mostrar aviso discreto si afecta a algo visible.
-  - Tras push correcto, pull para traer cambios de otros dispositivos.
-  - Mutex para que solo haya una sincronización por hogar a la vez.
-- **Disparadores:** al iniciar sesión/entrar al hogar, al volver a primer plano (`AppState`), al recuperar conectividad, tras cambios locales (con debounce) y con gesto manual de refresco. Sin background task ni WebSockets.
-- **Indicador de estado:** sincronizado / cambios pendientes / sin conexión / error, basado en SQLite y el estado del motor.
-- Tests unitarios con repositorio en memoria: orden de push, cursor, idempotencia, edición durante push en vuelo, rechazo + pull de reconciliación, borrado local de fila nunca sincronizada.
-- Consume el contrato ya implementado en 2a (ver arriba): `reason` como códigos, UPSERT que revive filas borradas, DELETE idempotente, movimientos append-only.
+> Plan revisado tras 2c. El contrato real de 2a está verificado contra `SyncService` y los DTOs del backend; lo que sigue manda sobre resúmenes anteriores.
+
+### Decisiones y ajustes previos obligatorios
+
+- **Corregir la regla de borrado “nunca sincronizado” antes del motor.** En 2c se usa `sync_status='PENDING_UPSERT'` como sinónimo de “nunca sincronizado”, pero una fila ya sincronizada que se edita también pasa a `PENDING_UPSERT`. Si se borra antes del push se borraría físicamente sin enviar `DELETE` y el pull posterior podría resucitarla.
+  - Añadir una migración Drizzle (0001) con una marca de fila conocida por el servidor en `products` e `inventory_items` (p. ej. `ever_synced`/`server_synced`, boolean/integer, default `false`).
+  - `deleteItem`/`deleteProduct` harán borrado físico solo si la fila **nunca ha estado** en el servidor; si ya se sincronizó alguna vez, siempre `deleted_at=now` + `sync_status='PENDING_DELETE'` + `local_revision++`.
+  - El motor marcará `ever_synced=true` al aplicar un pull o confirmar un push `APPLIED`; las filas locales creadas en 2c quedan con `false` por defecto. Actualizar domain/types, mappers, store SQLite, `MemoryInventoryStore` y tests.
+- **Capas:** `core/` no importa `features/` (regla de 2b). El motor de sync de inventario vivirá en `features/inventory/data/sync/` (cliente de sync, repositorio SQLite de sync, motor y estado), con `services.ts` como raíz de composición. `core/sync` no se usa para lógica que dependa de tipos/mappers de inventario.
+- **Contrato de repositorio de sync:** ampliar el contrato local (o crear `SyncRepository` aparte implementado sobre Drizzle y sobre `MemoryInventoryStore`) con:
+  - lectura de pendientes en orden de push y con snapshot de `local_revision`;
+  - lectura/escritura del cursor y `lastSyncedAt` de `sync_state` por hogar;
+  - aplicación de pull en una única transacción SQLite (cambios + cursor);
+  - marcado de resultados de push comprobando que la fila sigue existiendo y con la misma revisión;
+  - consulta de filas rechazadas y limpieza de fantasmas tras el pull completo.
+- **Conversión de cantidades en la frontera de sync (milésimas ↔ decimal):**
+  - El dominio local usa `*Milli`; el backend usa `BigDecimal` (`quantity`, `quantityDelta`, `minQuantity`).
+  - Hace falta un conversor con signo/cero/null para `quantityDelta` (negativo en `CONSUME`/`DISCARD`, `0` permitido en `ADJUST`, `null` en `MOVE`/`OPEN`/`THAW`); el `parseQuantityToMilli` actual solo acepta positivos.
+  - En push enviar decimal exacto (preferible string decimal; verificar con un test que Jackson lo deserializa a `BigDecimal`, o número seguro) y en pull convertir número/string JSON pasando por texto, sin pasar por coma flotante intermedia.
+  - Mapeo exacto verificado: producto push `catalogFoodId, name, barcode, defaultUnit, isPriority, minQuantity`; lote push `productId, kind, quantity, unit, location, state, purchasedOn, printedExpiry, expiresOn, expirySource, recipeRef, portions`; movimiento push `itemId, type, quantityDelta, fromLocation, toLocation, reason`; producto/lote pull incluyen `deletedAt`; movimiento pull incluye `id, itemId, userId, type, quantityDelta, fromLocation, toLocation, reason, createdAt`. En `DELETE` el payload puede ir `null` (el backend no lo lee).
+  - `ProductResponse.minQuantity` y demás decimales llegan como número JSON; los `Instant` como ISO UTC y las fechas como `YYYY-MM-DD`.
+- **Separar escrituras locales de las del motor:** las pantallas de 2c llaman a los casos de uso sobre `getInventoryStore()`; no hay evento para el debounce. Añadir un notificador de cambios locales en el store (se dispara en escrituras de UI, con `householdId`) que alimente el scheduler. Las escrituras del motor (pull/push) deben escribir directamente en SQLite sin notificar, sin incrementar `local_revision` y dejando `SYNCED` + `rejectedReason=null`; si no, se genera un bucle pull → save → sync.
+- **`local_revision`:**
+  - se resetea a `0` al quedar una fila `SYNCED` (push `APPLIED` o pull aplicado);
+  - en push se guarda la revisión enviada; un `APPLIED` solo marca `SYNCED` si la fila sigue existiendo con la misma revisión y estado pendiente;
+  - un `REJECTED` solo se aplica si la revisión no cambió mientras la petición estaba en vuelo; si cambió, la fila sigue pendiente para el siguiente push;
+  - para movimientos (sin `local_revision`), marcar `SYNCED`/`REJECTED` solo si sigue `PENDING_UPSERT`.
+
+### Funcionamiento del motor
+
+- **`push(householdId)`:** recoge pendientes en orden: productos upsert → lotes upsert → movimientos `PENDING_UPSERT` → borrados de lotes → borrados de productos. Envía `{ changes: [...] }` a `POST /households/{hid}/sync/push`. Correlaciona `results` por orden y valida `entity`/`id`; un error HTTP/red/timeout **no** marca rechazados ni toca estados. No hace push si no hay pendientes.
+- **`pull(householdId)`:** llama a `GET /households/{hid}/sync/pull` con `since` solo si hay cursor guardado (omitirlo en pull completo; `encodeURIComponent` del cursor). Aplica todos los cambios en una transacción SQLite y actualiza cursor/`lastSyncedAt` en la misma transacción.
+  - No pisa filas `PENDING_UPSERT`/`PENDING_DELETE`; sí puede sobrescribir `REJECTED` y `SYNCED`.
+  - `DELETE` de producto/lote se aplica como borrado lógico local conservando la fila (payload completo con `deletedAt`), no como borrado físico.
+  - Movimientos con UUID ya existente se ignoran idempotentemente; si un movimiento llega para un lote que no existe localmente, se salta sin romper el pull.
+  - El servidor devuelve filas en el límite del cursor (`>=` + filtro estricto), así que aplicar cambios debe ser idempotente.
+  - Si el cursor guardado es inválido (400 del backend), limpiar el cursor y reintentar una vez como pull completo.
+  - Si el hogar/sesión desaparece durante la petición (logout/expiración), descartar la respuesta sin escribir ni resucitar datos.
+- **Orden del ciclo:** push (si hay pendientes) y después pull para traer cambios propios confirmados y de otros dispositivos. Mutex por hogar: una sola sincronización por hogar a la vez. Si llega un trigger mientras hay una sincronización en curso, marcar una pasada pendiente para repetirla al terminar (no perder el cambio).
+- **Rechazados (`REJECTED`):** no se reintentan en el siguiente push. Como el pull incremental no devuelve filas del servidor que no cambiaron, **ante cualquier resultado `REJECTED` hay que forzar un pull completo** (vaciar cursor o llamar sin `since`):
+  - las filas `REJECTED` que devuelve el servidor se sobrescriben con el estado del servidor y pasan a `SYNCED`;
+  - las filas `REJECTED` locales que el servidor no devuelve en el pull completo son fantasmas que el servidor no conoce: borrarlas en local (producto/lote y, en cascada, sus movimientos pendientes; movimientos rechazados sueltos también), y mostrar el aviso discreto correspondiente si afecta a algo visible;
+  - caso típico: `PRODUCT_HAS_ACTIVE_ITEMS` al borrar un producto → el pull completo devuelve el producto activo y restaura su estado local.
+- **Indicador de estado:** basado en SQLite + estado del motor: `sincronizado / cambios pendientes / sin conexión / sincronizando / error`. Los `REJECTED` no cuentan como pendientes infinitos; si quedan, mostrar aviso discreto. `lastSyncedAt` solo se actualiza al completar el ciclo con éxito.
+- **Disparadores:** al iniciar sesión/entrar o cambiar de hogar (estado de `useSessionStore`), al volver a primer plano (`AppState`), al recuperar conectividad (`expo-network` listener, limpiando la suscripción), tras cambios locales con debounce, y con gesto manual de refresco (añadir `RefreshControl`/propiedad de refresco a `ScreenContainer` o botón equivalente en `InventoryScreen`). Sin background task ni WebSockets. Evitar suscripciones duplicadas por Fast Refresh/montajes.
+
+### Tests de 2d
+
+- Con `MemoryInventoryStore` ampliado (cursor, pendientes, rechazados, `everSynced`) y reloj/IDs deterministas:
+  - orden de push (productos → lotes → movimientos → borrados de lotes → borrados de productos) y omisión de push vacío;
+  - pull inicial, incremental, idempotencia en el límite del cursor, `DELETE` lógico, movimientos duplicados y movimiento de lote desconocido;
+  - cursor/`lastSyncedAt` actualizados en la misma transacción y recuperación de cursor inválido;
+  - edición durante push en vuelo (no marcar `SYNCED`), resultado `REJECTED` con revisión cambiada y reset de `local_revision`;
+  - rechazo → pull completo que reconcilia una fila existente y limpia una fantasma; `PRODUCT_HAS_ACTIVE_ITEMS` restaurando el producto;
+  - borrado local de fila nunca sincronizada (borrado físico) vs. fila ya sincronizada editada y borrada (borrado lógico con `DELETE` en push);
+  - conversión decimal firmada/cero/null (incluido `minQuantity`, `quantity`, `quantityDelta`);
+  - mutex por hogar, trigger durante sync que programa segunda pasada, debounce del notificador local y que las escrituras de pull no disparan sync;
+  - estado del indicador y aviso de rechazados; logout/sesión caducada durante sync sin escribir datos.
+- Consume el contrato ya implementado en 2a (ver arriba): `reason` como códigos, UPSERT que revive filas borradas, DELETE idempotente, movimientos append-only y errores de validación por cambio.
+
+### Implementado (resumen para 2e)
+
+- **Esquema/dominio:** migración Drizzle `0001_lame_silver_sable.sql` con `ever_synced` (boolean, default `false`) en `products` e `inventory_items`; `Product`/`InventoryItem` añaden `everSynced`; `deleteProduct`/`deleteItem` hacen borrado físico solo si `!everSynced` y lógico (`PENDING_DELETE`) si ya se sincronizó. `countPendingChanges` cuenta solo `PENDING_UPSERT`/`PENDING_DELETE` (sin `REJECTED`) y se añade `countRejectedChanges`.
+- **Módulo `features/inventory/data/sync/`:** `syncTypes.ts` (contratos), `wire.ts` (decimales con signo/cero/null por texto, mapeo exacto de payloads y parseo validado de pull/push), `syncApi.ts` (rutas, `encodeURIComponent` del `since`, 400 → `invalid_cursor`), `syncRepository.ts` (Drizzle; `SyncRepository`), `syncEngine.ts`, `syncStateStore.ts` (Zustand + `deriveSyncIndicatorStatus`) y `syncScheduler.ts` (debounce configurable). `MemoryInventoryStore` implementa también `SyncRepository` (cursor, pendientes, rechazados, fantasmas).
+- **Motor:** mutex por hogar con repetición si llega un trigger durante el ciclo; push en orden contractual y sin push vacío; `APPLIED`/`REJECTED` solo si la fila sigue existiendo con la misma revisión y estado (movimientos: solo si sigue `PENDING_UPSERT`); `local_revision` a 0 y `everSynced=true` al quedar `SYNCED`; error de red/HTTP no marca filas; pull en una transacción (cambios + cursor + `lastSyncedAt`), no pisa pendientes, sí `REJECTED`/`SYNCED`, aplica `DELETE` lógico, ignora movimientos duplicados y de lote desconocido, recupera cursor inválido limpiándolo y reintentando sin `since` una vez, y descarta respuestas si el hogar desapareció. Cualquier rechazo (o `REJECTED` residual) fuerza pull completo; las filas `REJECTED` no devueltas se borran como fantasmas (lote con sus movimientos) y se muestra un aviso discreto.
+- **Notificador y disparadores:** `withLocalChangeNotifier` envuelve el store de UI (las escrituras del motor van por `SyncRepository` y no notifican); `SyncScheduler.notifyLocalChange` aplica debounce y `triggerNow` ignora si no hay red. `useSyncTriggers` (en `(app)/_layout`) dispara al entrar/cambiar de hogar, al volver a primer plano (`AppState`) y al recuperar red (`addNetworkStateListener`, con limpieza). `InventoryScreen` ofrece `RefreshControl` vía `ScreenContainer`, indicador real es/en y aviso de rechazados. `sessionStore` cancela timers y limpia el estado del motor al cerrar/expirar/limpiar sesión.
+- **Backend:** test unitario `SyncPayloadDeserializationTest` que verifica que Jackson acepta strings decimales en `quantityDelta`, `minQuantity` y `quantity` (`BigDecimal`). No hubo cambios en código de producción del backend.
+- **Tests app:** 136 en verde en 11 suites (nueva `inventory-sync.test.ts`), `npm run lint` y `npx tsc --noEmit` limpios con Node 22. Queda para 2e la prueba en móvil físico contra el backend y `mvn verify`.
 
 ---
 
-## Tramo 2e — Verificación y cierre (PENDIENTE)
+## Tramo 2e — Verificación y cierre (SIGUIENTE)
 
 - Backend: `mvn verify` en verde con los tests de sync.
 - App: `npm run lint`, `npx tsc --noEmit`, `npm test` en verde; probar el flujo completo en el móvil físico con el development build nuevo contra el backend local (`docker compose up` + IP de LAN).

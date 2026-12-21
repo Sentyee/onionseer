@@ -98,6 +98,9 @@ export const products = sqliteTable(
     syncStatus: text('sync_status', { enum: SYNC_STATUSES }).notNull().default('SYNCED'),
     localRevision: integer('local_revision').notNull().default(0),
     rejectedReason: text('rejected_reason'),
+    // true si el servidor ya conoce esta fila (pull aplicado o push APPLIED).
+    // Solo las filas nunca sincronizadas se borran físicamente en local.
+    everSynced: integer('ever_synced', { mode: 'boolean' }).notNull().default(false),
   },
   (table) => [
     index('idx_products_household_updated').on(table.householdId, table.updatedAt),
@@ -138,6 +141,7 @@ export const inventoryItems = sqliteTable(
     syncStatus: text('sync_status', { enum: SYNC_STATUSES }).notNull().default('SYNCED'),
     localRevision: integer('local_revision').notNull().default(0),
     rejectedReason: text('rejected_reason'),
+    everSynced: integer('ever_synced', { mode: 'boolean' }).notNull().default(false),
   },
   (table) => [
     index('idx_items_household_updated').on(table.householdId, table.updatedAt),

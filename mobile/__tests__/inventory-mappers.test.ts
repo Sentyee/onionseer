@@ -31,6 +31,7 @@ const PRODUCT: Product = {
   syncStatus: 'PENDING_UPSERT',
   localRevision: 2,
   rejectedReason: null,
+  everSynced: true,
 };
 
 const ITEM: InventoryItem = {
@@ -55,6 +56,7 @@ const ITEM: InventoryItem = {
   syncStatus: 'PENDING_DELETE',
   localRevision: 3,
   rejectedReason: 'NOT_FOUND',
+  everSynced: true,
 };
 
 const MOVEMENT: InventoryMovement = {

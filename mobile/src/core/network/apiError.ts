@@ -3,6 +3,7 @@ export type ApiErrorCode =
   | 'duplicate_email'
   | 'invalid_invitation'
   | 'already_member'
+  | 'invalid_cursor'
   | 'validation'
   | 'not_found'
   | 'forbidden'

@@ -84,6 +84,9 @@ export const en: TranslationResources = {
       pendingOne: '1 pending change',
       pendingMany: '{{count}} pending changes',
       upToDate: 'Up to date',
+      syncing: 'Syncing…',
+      error: 'Could not sync',
+      rejectedNotice: 'Some changes could not be synced; the server state was restored.',
     },
     units: {
       UNIT: 'unit',
@@ -198,6 +201,7 @@ export const en: TranslationResources = {
     duplicate_email: 'An account with that email already exists.',
     invalid_invitation: 'The invitation code is invalid or has expired.',
     already_member: 'You already belong to that household.',
+    invalid_cursor: 'The sync cursor is not valid.',
     validation: 'Check the form fields.',
     not_found: 'The resource was not found.',
     forbidden: 'You do not have permission to do that.',

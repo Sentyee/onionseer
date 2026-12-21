@@ -2,21 +2,20 @@ import { StyleSheet } from 'react-native';
 import { Surface, Text, useTheme } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
+import type { SyncIndicatorStatus } from '@/src/features/inventory/data/sync/syncStateStore';
+
 interface SyncIndicatorProps {
+  status: SyncIndicatorStatus;
   pendingCount: number;
-  isOnline: boolean;
 }
 
-/**
- * Indicador provisional de sincronización de 2c basado solo en SQLite y
- * conectividad. En 2d se sustituirá por el estado real del motor de sync.
- */
-export function SyncIndicator({ pendingCount, isOnline }: SyncIndicatorProps) {
+/** Indicador del estado real del motor de sincronización y de SQLite. */
+export function SyncIndicator({ status, pendingCount }: SyncIndicatorProps) {
   const { t } = useTranslation();
   const theme = useTheme();
 
   let text: string;
-  if (!isOnline) {
+  if (status === 'offline') {
     if (pendingCount === 0) {
       text = t('inventory.sync.offline');
     } else if (pendingCount === 1) {
@@ -24,12 +23,17 @@ export function SyncIndicator({ pendingCount, isOnline }: SyncIndicatorProps) {
     } else {
       text = t('inventory.sync.offlinePendingMany', { count: pendingCount });
     }
-  } else if (pendingCount === 0) {
-    text = t('inventory.sync.upToDate');
-  } else if (pendingCount === 1) {
-    text = t('inventory.sync.pendingOne');
+  } else if (status === 'syncing') {
+    text = t('inventory.sync.syncing');
+  } else if (status === 'error') {
+    text = t('inventory.sync.error');
+  } else if (status === 'pending') {
+    text =
+      pendingCount === 1
+        ? t('inventory.sync.pendingOne')
+        : t('inventory.sync.pendingMany', { count: pendingCount });
   } else {
-    text = t('inventory.sync.pendingMany', { count: pendingCount });
+    text = t('inventory.sync.upToDate');
   }
 
   return (
