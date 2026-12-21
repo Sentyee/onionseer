@@ -244,9 +244,15 @@ Sustituir la plantilla de tabs/modal de ejemplo por esta organización (`docs/02
 
 ## Tramo 2e — Verificación y cierre (SIGUIENTE)
 
-- Backend: `mvn verify` en verde con los tests de sync.
-- App: `npm run lint`, `npx tsc --noEmit`, `npm test` en verde; probar el flujo completo en el móvil físico con el development build nuevo contra el backend local (`docker compose up` + IP de LAN).
-- Criterio de "hecho": dos clientes (dos cuentas/móviles, o móvil + navegador/curl contra la API) en el mismo hogar; el móvil en modo avión crea, edita, mueve y borra lotes; al recuperar red se sincronizan y el otro cliente los ve; un cambio ajeno aparece tras pull; nada se duplica al reintentar.
+- Backend: `mvn verify` en verde con Docker Desktop arrancado (los tests de integración usan Testcontainers); deben pasar **64 tests** (los 63 de 2a + `SyncPayloadDeserializationTest`).
+- App: `npm run lint`, `npm run typecheck` (`npx tsc --noEmit`) y `npm test -- --ci` en verde con Node 22. Probar en el móvil físico con el **development build actual**: 2c y 2d no añadieron librerías nativas, así que solo hace falta un build nuevo de EAS si el móvil no tiene instalado el build de 2b o se añade una nativa (si hace falta reinstalar el APK actual: `adb install -r`). Backend local con `docker compose up`, `mobile/.env` apuntando a la IP de LAN y regla de firewall si aplica. Comprobar que la migración `0001` (`ever_synced`) se aplica sobre una instalación existente sin perder datos.
+- Flujo manual mínimo:
+  - Dos clientes en el mismo hogar: dos móviles/cuentas o móvil + curl/Swagger contra la API (no hay frontend web). Con curl/Swagger usar `GET /sync/pull` para ver lo que subió el móvil, o los endpoints REST para crear un cambio ajeno (recordar que las escrituras REST sí generan movimientos en servidor; las de sync no).
+  - En modo avión: crear, editar y mover lotes; borrar un lote **que ya estuviera sincronizado** (un lote creado offline y borrado antes de sincronizar se borra solo en local y nunca llegó al servidor: es el comportamiento esperado con `everSynced`).
+  - Al recuperar red: el indicador pasa por sincronizando → al día; los cambios aparecen en el otro cliente y un cambio ajeno aparece tras pull (pull-to-refresh o volver a primer plano).
+  - Idempotencia: repetir sync/push o cortar la red a mitad y reintentar; nada se duplica (los movimientos conservan su UUID y los upserts son idempotentes).
+  - Comprobar el aviso discreto de rechazados y la reconciliación, p. ej. con `PRODUCT_HAS_ACTIVE_ITEMS` al intentar borrar un producto que tiene lotes activos.
+- Criterio de "hecho": dos clientes (dos cuentas/móviles, o móvil + curl/Swagger contra la API) en el mismo hogar; el móvil en modo avión crea, edita, mueve y borra lotes; al recuperar red se sincronizan y el otro cliente los ve; un cambio ajeno aparece tras pull; nada se duplica al reintentar.
 - Actualizar `AGENTS.md` con estado y decisiones; proponer commit final y etiqueta **`v0.3`**.
 
 ---
