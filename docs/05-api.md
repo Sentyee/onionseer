@@ -23,8 +23,10 @@
 | POST | `/auth/password/forgot` y `/reset` | Recuperar contraseña |
 | GET/PATCH | `/users/me` | Perfil |
 | PUT | `/users/me/dietary-profile` | Dieta y alergias |
-| POST/DELETE | `/users/me/devices` | Token FCM del móvil |
+| POST/DELETE | `/users/me/devices` | Upsert/baja del token FCM del móvil con `{fcmToken}` (idempotente, solo del usuario autenticado) |
 | DELETE | `/users/me` | Borrar cuenta y datos |
+
+La recuperación de contraseña (`/auth/password/forgot` y `/reset`) queda fuera de la Fase 3 y pospuesta a la Fase 9; requiere un proveedor de email que no está en el stack actual.
 
 ### Hogares
 | Método | Ruta | Descripción |
@@ -36,11 +38,11 @@
 | POST | `/households/{hid}/invitations` | Generar código (ADMIN) |
 | POST | `/households/join` | Unirse con código |
 
-### Catálogo (solo lectura)
+### Catálogo (solo lectura, requiere sesión)
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/catalog/foods?q=` | Autocompletado |
-| GET | `/catalog/shelf-life-rules?since=` | Reglas de vida útil (se sincronizan a la app) |
+| GET | `/catalog/foods?q=` | Listado completo/autocompletado (≈200 alimentos; `q` opcional; sin paginación) |
+| GET | `/catalog/shelf-life-rules?since=` | Reglas de vida útil (se sincronizan a la app; `since` opcional con instante ISO para cambios) |
 | GET | `/barcodes/{code}` | Open Food Facts vía backend, con caché |
 
 ### Inventario (rutas bajo `/households/{hid}`)
@@ -56,6 +58,8 @@
 | POST | `/items/{id}/consume` | Consumir una cantidad |
 | POST | `/items/{id}/discard` | Tirar una cantidad, con motivo |
 | GET | `/items/{id}/movements` | Historial del lote |
+
+En la Fase 3 el lote y el sync añaden `openedAt`/`thawedAt` opcionales (instantes UTC) y `PUT /items/{id}` + sync/pull los devuelven; `POST /items/{id}/open` y `/thaw` fijan su timestamp con la hora del servidor. La caducidad la sigue calculando el cliente; el servidor solo valida que sea razonable.
 
 ### Lista de la compra (bajo `/households/{hid}`)
 | Método | Ruta | Descripción |
@@ -95,8 +99,10 @@ La imagen del ticket nunca sale del móvil.
 ### Notificaciones y estadísticas
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET/PUT | `/households/{hid}/notification-preferences` | Umbral de días y resumen diario |
+| GET/PUT | `/households/{hid}/notification-preferences` | Preferencias del usuario autenticado en el hogar: `daysBeforeDefault` (1..30, por defecto 3), `dailySummary` (por defecto `false`) y `summaryTime` (`HH:mm`, por defecto `09:00`) |
 | GET | `/households/{hid}/stats/waste?from=&to=` | Consumido frente a tirado y valor estimado |
+
+El job diario del servidor usa la zona horaria del hogar, envía alertas de caducidad próxima (`EXPIRING`) a los miembros con token registrado según su umbral y, si está activo, un resumen diario por usuario a su `summaryTime`; la deduplicación se guarda en `notification_log`.
 
 ## Sincronización
 | Método | Ruta | Descripción |

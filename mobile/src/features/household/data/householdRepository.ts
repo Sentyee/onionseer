@@ -150,7 +150,7 @@ export function clearActiveHousehold(db: AppDatabase): void {
   db.delete(appSettings).where(eq(appSettings.key, ACTIVE_HOUSEHOLD_KEY)).run();
 }
 
-/** Borra todos los datos locales del usuario (logout o sesión caducada). */
+/** Borra los datos locales del usuario (logout o sesión caducada). El catálogo global de solo lectura se conserva. */
 export function clearLocalData(db: AppDatabase): void {
   db.transaction((tx) => {
     tx.delete(appSettings).run();

@@ -8,6 +8,10 @@ import { isOnlineNow } from '@/src/core/network/connectivity';
 import { SecureTokenStorage } from '@/src/core/network/tokenStorage';
 import { TokenManager } from '@/src/core/network/tokenManager';
 import { createAuthApi, type AuthApi } from '@/src/features/auth/data/authApi';
+import { createCatalogApi, type CatalogApi } from '@/src/features/catalog/data/catalogApi';
+import { createSqliteCatalogRepository } from '@/src/features/catalog/data/catalogRepository';
+import { CatalogSyncService } from '@/src/features/catalog/data/catalogSyncService';
+import type { CatalogRepository } from '@/src/features/catalog/domain/catalogRepository';
 import { createHouseholdApi, type HouseholdApi } from '@/src/features/household/data/householdApi';
 import { createSqliteInventoryStore } from '@/src/features/inventory/data/inventoryStore';
 import { withLocalChangeNotifier } from '@/src/features/inventory/data/localChangeNotifier';
@@ -33,6 +37,9 @@ let syncApi: SyncApi | null = null;
 let syncRepository: SyncRepository | null = null;
 let syncEngine: SyncEngine | null = null;
 let syncScheduler: SyncScheduler | null = null;
+let catalogApi: CatalogApi | null = null;
+let catalogRepository: CatalogRepository | null = null;
+let catalogSyncService: CatalogSyncService | null = null;
 let sessionExpiredHandler: (() => void) | null = null;
 
 /** Reloj y generador de UUID reales para los casos de uso de inventario. */
@@ -77,6 +84,31 @@ export function getHouseholdApi(): HouseholdApi {
     householdApi = createHouseholdApi(getApiClient());
   }
   return householdApi;
+}
+
+export function getCatalogApi(): CatalogApi {
+  if (!catalogApi) {
+    catalogApi = createCatalogApi(getApiClient());
+  }
+  return catalogApi;
+}
+
+export function getCatalogRepository(): CatalogRepository {
+  if (!catalogRepository) {
+    catalogRepository = createSqliteCatalogRepository(getDatabase());
+  }
+  return catalogRepository;
+}
+
+export function getCatalogSyncService(): CatalogSyncService {
+  if (!catalogSyncService) {
+    catalogSyncService = new CatalogSyncService({
+      api: getCatalogApi(),
+      repository: getCatalogRepository(),
+      isOnline: isOnlineNow,
+    });
+  }
+  return catalogSyncService;
 }
 
 export function getAppDatabase(): AppDatabase {
@@ -151,6 +183,9 @@ export function resetServicesForTests(): void {
   apiClient = null;
   authApi = null;
   householdApi = null;
+  catalogApi = null;
+  catalogRepository = null;
+  catalogSyncService = null;
   inventoryStore = null;
   syncApi = null;
   syncRepository = null;

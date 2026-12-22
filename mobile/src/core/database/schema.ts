@@ -48,6 +48,19 @@ export type MovementType = (typeof MOVEMENT_TYPES)[number];
 export const HOUSEHOLD_ROLES = ['ADMIN', 'MEMBER'] as const;
 export type HouseholdRole = (typeof HOUSEHOLD_ROLES)[number];
 
+export const FOOD_GROUPS = [
+  'FRUTA',
+  'VERDURA',
+  'PROTEINA',
+  'CEREAL',
+  'LEGUMBRE',
+  'LACTEO',
+  'GRASA',
+  'PLATO_PREPARADO',
+  'OTROS',
+] as const;
+export type FoodGroup = (typeof FOOD_GROUPS)[number];
+
 // Caché de los hogares del usuario (no viajan por /sync; se refrescan por REST).
 export const households = sqliteTable(
   'households',
@@ -208,6 +221,68 @@ export const inventoryMovements = sqliteTable(
   ],
 );
 
+// Catálogo global de solo lectura: se sincroniza por REST, no viaja en el
+// pull/push de ningún hogar. El upsert es idempotente por UUID.
+export const foodCatalog = sqliteTable(
+  'food_catalog',
+  {
+    id: text('id').primaryKey(),
+    nameEs: text('name_es').notNull(),
+    nameEn: text('name_en').notNull(),
+    foodGroup: text('food_group', { enum: FOOD_GROUPS }).notNull(),
+    defaultUnit: text('default_unit', { enum: UNITS }).notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  () => [
+    check(
+      'ck_food_catalog_group',
+      sql`food_group IN ('FRUTA', 'VERDURA', 'PROTEINA', 'CEREAL', 'LEGUMBRE', 'LACTEO', 'GRASA', 'PLATO_PREPARADO', 'OTROS')`,
+    ),
+    check('ck_food_catalog_unit', sql`default_unit IN ('UNIT', 'G', 'KG', 'ML', 'L')`),
+  ],
+);
+
+export const shelfLifeRules = sqliteTable(
+  'shelf_life_rules',
+  {
+    id: text('id').primaryKey(),
+    foodId: text('food_id').references(() => foodCatalog.id, { onDelete: 'cascade' }),
+    foodGroup: text('food_group', { enum: FOOD_GROUPS }),
+    location: text('location', { enum: LOCATIONS }),
+    state: text('state', { enum: ITEM_STATES }).notNull(),
+    days: integer('days').notNull(),
+    notesEs: text('notes_es'),
+    notesEn: text('notes_en'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_shelf_life_rules_updated').on(table.updatedAt),
+    check('ck_shelf_life_rules_scope', sql`(food_id IS NOT NULL) <> (food_group IS NOT NULL)`),
+    check(
+      'ck_shelf_life_rules_group',
+      sql`food_group IS NULL OR food_group IN ('FRUTA', 'VERDURA', 'PROTEINA', 'CEREAL', 'LEGUMBRE', 'LACTEO', 'GRASA', 'PLATO_PREPARADO', 'OTROS')`,
+    ),
+    check(
+      'ck_shelf_life_rules_location',
+      sql`location IS NULL OR location IN ('PANTRY', 'FRIDGE', 'FREEZER')`,
+    ),
+    check('ck_shelf_life_rules_state', sql`state IN ('SEALED', 'OPENED', 'THAWED')`),
+    check(
+      'ck_shelf_life_rules_location_state',
+      sql`(state = 'THAWED' AND location IS NULL) OR (state IN ('SEALED', 'OPENED') AND location IS NOT NULL)`,
+    ),
+    check('ck_shelf_life_rules_days', sql`days > 0`),
+  ],
+);
+
+// Metadatos de la última sincronización global del catálogo (fila única).
+export const catalogSyncState = sqliteTable('catalog_sync_state', {
+  id: text('id').primaryKey(),
+  lastSyncedAt: text('last_synced_at'),
+});
+
 export const databaseSchema = {
   households,
   appSettings,
@@ -215,4 +290,7 @@ export const databaseSchema = {
   products,
   inventoryItems,
   inventoryMovements,
+  foodCatalog,
+  shelfLifeRules,
+  catalogSyncState,
 };

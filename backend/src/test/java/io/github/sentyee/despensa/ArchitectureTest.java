@@ -15,4 +15,15 @@ class ArchitectureTest {
         .resideInAPackage("io.github.sentyee.despensa")
         .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
   }
+
+  @Test
+  void inventoryDoesNotAccessCatalogRepositoriesDirectly() {
+    ArchRuleDefinition.noClasses()
+        .that()
+        .resideInAPackage("..inventory..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAPackage("..catalog.repository..")
+        .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
+  }
 }

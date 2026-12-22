@@ -15,6 +15,13 @@
       "when": 1797891408631,
       "tag": "0001_lame_silver_sable",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797966616962,
+      "tag": "0002_catalog_tables",
+      "breakpoints": true
     }
   ]
 }

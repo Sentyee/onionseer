@@ -43,4 +43,28 @@ public class FoodCatalog {
   public UUID getId() {
     return id;
   }
+
+  public String getNameEs() {
+    return nameEs;
+  }
+
+  public String getNameEn() {
+    return nameEn;
+  }
+
+  public String getFoodGroup() {
+    return foodGroup;
+  }
+
+  public String getDefaultUnit() {
+    return defaultUnit;
+  }
+
+  public Instant getCreatedAt() {
+    return createdAt;
+  }
+
+  public Instant getUpdatedAt() {
+    return updatedAt;
+  }
 }

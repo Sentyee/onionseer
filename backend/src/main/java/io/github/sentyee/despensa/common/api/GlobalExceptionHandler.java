@@ -4,6 +4,7 @@ import io.github.sentyee.despensa.common.domain.AlreadyMemberException;
 import io.github.sentyee.despensa.common.domain.DuplicateEmailException;
 import io.github.sentyee.despensa.common.domain.ForbiddenOperationException;
 import io.github.sentyee.despensa.common.domain.InsufficientQuantityException;
+import io.github.sentyee.despensa.common.domain.InvalidCatalogQueryException;
 import io.github.sentyee.despensa.common.domain.InvalidCredentialsException;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
 import io.github.sentyee.despensa.common.domain.InvalidInvitationException;
@@ -82,6 +83,11 @@ public class GlobalExceptionHandler {
             ? "error.invalid.invitation"
             : "error.invalid.timezone";
     return problem(HttpStatus.BAD_REQUEST, code, locale);
+  }
+
+  @ExceptionHandler(InvalidCatalogQueryException.class)
+  ProblemDetail handleInvalidCatalogQuery(Locale locale) {
+    return problem(HttpStatus.BAD_REQUEST, "error.invalid.catalog.query", locale);
   }
 
   @ExceptionHandler(InvalidInventoryDataException.class)

@@ -32,6 +32,7 @@ Login, selección de hogar, pantallas de los tres inventarios con alta, edición
 
 ## Fase 3 — Caducidad inteligente y notificaciones
 Catálogo inicial de ~200 alimentos con reglas de vida útil, módulo de caducidad en TypeScript puro con tests exhaustivos, estados abierto y descongelado, platos preparados, job diario del servidor y envío por FCM con preferencias.
+**Plan por tramos (3a–3c), decisiones y alcance:** `docs/09-fase-3-tramos.md`.
 **Hecho cuando:** mover la calabaza al congelador cambia su fecha correctamente y la notificación llega a todos los miembros.
 
 ## Fase 4 — Lista de la compra y prioritarios

@@ -7,7 +7,7 @@
 - **Notificaciones:** Firebase Cloud Messaging.
 - **Infra local:** Docker Compose (backend + PostgreSQL). CI: GitHub Actions.
 - **Plataforma:** solo Android. **Autenticación:** email y contraseña (BCrypt), sin login social.
-- **Servicios externos** (siempre tras una interfaz propia): API de recetas (Spoonacular o Edamam, a decidir en la Fase 6), Open Food Facts, FCM.
+- **Servicios externos** (siempre tras una interfaz propia): API de recetas (Spoonacular o Edamam, a decidir en la Fase 6), Open Food Facts y FCM (interfaz `PushSender` con implementación Firebase y una falsa/no-op para tests y desarrollo local).
 
 ## Estructura del repositorio (monorepo)
 ```
@@ -57,8 +57,8 @@ mobile/src/
 
 ## Sincronización offline-first
 - Pull/push por deltas, sin WebSockets. Cada entidad sincronizada lleva `updated_at` y `deleted_at`.
-- Tras un cambio, el servidor envía un aviso FCM silencioso a los demás móviles del hogar, que hacen pull. También se hace pull al abrir la app o volver a primer plano.
-- La subida en segundo plano (expo-background-task) es de mejor esfuerzo: el diseño no debe depender de que se ejecute en un momento exacto.
+- La app hace pull al abrir, volver a primer plano, recuperar red o pulsar refrescar. El aviso FCM silencioso tras un cambio para que los demás móviles hagan pull está previsto, pero se evaluará en la Fase 3 según el soporte real de Expo SDK 58/Android para ejecutar código en segundo plano; no es requisito del MVP y, si no es fiable, se pospone y el pull sigue siendo explícito.
+- La subida en segundo plano (`expo-background-task`) es de mejor esfuerzo: el diseño no debe depender de que se ejecute en un momento exacto. Las notificaciones de caducidad las envía el servidor (job programado), no el móvil.
 - Conflictos: gana la última modificación según el orden de llegada al servidor.
 
 ## Seguridad

@@ -26,15 +26,15 @@ Las alergias se guardan por usuario; al recomendar recetas se usa la UNIÓN de l
 | Tabla | Campos principales |
 |---|---|
 | `food_catalog` | name_es, name_en, food_group, default_unit |
-| `shelf_life_rules` | food_id o food_group, location, state, days, notes |
+| `shelf_life_rules` | food_id o food_group (exactamente uno), location (NULL solo en THAWED), state (SEALED/OPENED/THAWED), days (>0), notes_es/notes_en |
 
-`food_group`: FRUTA, VERDURA, PROTEINA, CEREAL, LEGUMBRE, LACTEO, GRASA, PLATO_PREPARADO, OTROS.
+`food_group`: FRUTA, VERDURA, PROTEINA, CEREAL, LEGUMBRE, LACTEO, GRASA, PLATO_PREPARADO, OTROS. El seed inicial de ~200 alimentos y las reglas llegan en la Fase 3; las reglas se buscan primero por alimento y después por grupo, con la combinación exacta de ubicación y estado (`THAWED` sin ubicación). No puede haber reglas duplicadas para el mismo ámbito/ubicación/estado. Ver `docs/04-caducidad.md` y `docs/09-fase-3-tramos.md`.
 
 ## Inventario (sincronizado)
 | Tabla | Campos principales |
 |---|---|
 | `products` | catalog_food_id (opcional), name, barcode (opcional), default_unit, is_priority, min_quantity |
-| `inventory_items` | product_id, kind, quantity, unit, location, state, purchased_on, printed_expiry, location_since, expires_on, expiry_source, recipe_ref, portions |
+| `inventory_items` | product_id, kind, quantity, unit, location, state, purchased_on, printed_expiry, location_since, expires_on, expiry_source, opened_at (Fase 3), thawed_at (Fase 3), recipe_ref, portions |
 | `inventory_movements` | item_id, user_id, type, quantity_delta, from_location, to_location, reason, created_at |
 
 Valores: `location` PANTRY|FRIDGE|FREEZER; `state` SEALED|OPENED|THAWED; `kind` INGREDIENT|PREPARED_DISH; `expiry_source` PRINTED|RULE|USER; `movement.type` ADD|CONSUME|DISCARD|MOVE|OPEN|THAW|ADJUST. Los movimientos solo se insertan, nunca se editan.
@@ -66,7 +66,9 @@ Sin duplicados: índice único parcial `UNIQUE (product_id) WHERE status = 'PEND
 | Tabla | Campos principales |
 |---|---|
 | `recipe_cache` | provider, external_id, locale, payload (JSONB), fetched_at |
-| `notification_preferences` | user_id, household_id, days_before_default, daily_summary, summary_time |
-| `notification_log` | item_id, kind, sent_on (único por lote, tipo y día; evita avisos duplicados) |
+| `notification_preferences` | user_id + household_id (PK), days_before_default (por defecto 3), daily_summary (por defecto false), summary_time (por defecto 09:00) |
+| `notification_log` | user_id, household_id, item_id (NULL para resumen diario), kind (EXPIRING/DAILY_SUMMARY), sent_on (fecha local del hogar), created_at; unicidad por usuario/lote/tipo/día y por usuario/tipo/día para el resumen |
+
+Las notificaciones de caducidad se envían por usuario destinatario (cada miembro tiene su umbral); el resumen diario es opcional y por usuario. El job del servidor usa la zona horaria del hogar y `notification_log` evita avisos duplicados ante reintentos. Ver `docs/09-fase-3-tramos.md`.
 
 Los objetivos nutricionales por grupo de alimentos son configuración del backend, no tabla.
