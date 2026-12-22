@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
+import { suggestFoodForProductName } from '@/src/features/catalog/domain/foodSuggestion';
 import { listCachedHouseholds } from '@/src/features/household/data/householdRepository';
 import { inventoryErrorKey } from '@/src/features/inventory/domain/errors';
 import { unitLabelKey } from '@/src/features/inventory/domain/labels';
@@ -23,8 +24,14 @@ import {
   type ProductFormField,
   type ProductFormValues,
 } from '@/src/features/inventory/domain/validation';
+import { CatalogFoodPicker } from '@/src/features/inventory/ui/CatalogFoodPicker';
 import { SelectableChip } from '@/src/features/inventory/ui/SelectableChip';
-import { getAppDatabase, getInventoryStore, inventoryContext } from '@/src/services';
+import {
+  getAppDatabase,
+  getCatalogRepository,
+  getInventoryStore,
+  inventoryContext,
+} from '@/src/services';
 
 export default function ProductsScreen() {
   const { t } = useTranslation();
@@ -40,6 +47,8 @@ export default function ProductsScreen() {
   const [name, setName] = useState('');
   const [barcode, setBarcode] = useState('');
   const [unit, setUnit] = useState<Unit>('UNIT');
+  const [catalogFoodId, setCatalogFoodId] = useState<string | null>(null);
+  const [catalogMode, setCatalogMode] = useState<'auto' | 'manual'>('auto');
   const [formErrors, setFormErrors] = useState<FormErrors<ProductFormField>>({});
   const [pageError, setPageError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -74,6 +83,8 @@ export default function ProductsScreen() {
     setName('');
     setBarcode('');
     setUnit('UNIT');
+    setCatalogFoodId(null);
+    setCatalogMode('auto');
     setFormErrors({});
   };
 
@@ -91,12 +102,29 @@ export default function ProductsScreen() {
     setName(product.name);
     setBarcode(product.barcode ?? '');
     setUnit(product.defaultUnit);
+    setCatalogFoodId(product.catalogFoodId);
+    setCatalogMode(product.catalogFoodId ? 'manual' : 'auto');
     setFormErrors({});
     setFormOpen(true);
   };
 
+  const onNameChange = (value: string) => {
+    setName(value);
+    setFormErrors((previous) => ({ ...previous, name: undefined }));
+    setPageError(null);
+    if (catalogMode === 'auto') {
+      const suggestion = suggestFoodForProductName(getCatalogRepository().listFoods(), value);
+      setCatalogFoodId(suggestion?.id ?? null);
+    }
+  };
+
   const onSave = () => {
-    const values: ProductFormValues = { name, barcode, defaultUnit: unit };
+    const values: ProductFormValues = {
+      name,
+      barcode,
+      defaultUnit: unit,
+      catalogFoodId,
+    };
     const errors = validateProductForm(values);
     setFormErrors(errors);
     if (hasFormErrors(errors)) {
@@ -171,11 +199,7 @@ export default function ProductsScreen() {
             label={t('inventory.products.nameLabel')}
             placeholder={t('inventory.products.namePlaceholder')}
             value={name}
-            onChangeText={(value) => {
-              setName(value);
-              setFormErrors((previous) => ({ ...previous, name: undefined }));
-              setPageError(null);
-            }}
+            onChangeText={onNameChange}
             error={Boolean(formErrors.name)}
           />
           {formErrors.name ? (
@@ -183,6 +207,21 @@ export default function ProductsScreen() {
               {t(formErrors.name)}
             </HelperText>
           ) : null}
+
+          <CatalogFoodPicker
+            testIDPrefix="product"
+            selectedFoodId={catalogFoodId}
+            mode={catalogMode}
+            onSelect={(food) => {
+              setCatalogFoodId(food.id);
+              setCatalogMode('manual');
+            }}
+            onClear={() => {
+              setCatalogFoodId(null);
+              setCatalogMode('manual');
+            }}
+            disabled={saving}
+          />
 
           <TextInput
             testID="product-barcode"

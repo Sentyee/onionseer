@@ -2,7 +2,7 @@
 
 > Documento de orientación para las sesiones que trabajen en la Fase 3. Resume alcance, decisiones cerradas y criterios de cada tramo. El criterio de "hecho" de la fase está en `docs/07-fases.md`; las reglas de cálculo, en `docs/04-caducidad.md`.
 >
-> **Estado:** tramo **3a** completado (catálogo + reglas en backend y caché SQLite en la app, con tests en verde). Tramos **3b** y **3c** pendientes; no se ha escrito código de ellos ni se ha hecho commit de este documento.
+> **Estado:** tramos **3a** y **3b** completados (catálogo/reglas y caché SQLite; motor de caducidad TS puro, timestamps `opened_at`/`thawed_at` en backend/SQLite/sync, acciones abrir/descongelar/mover y selector de alimento con sugerencia editable). Tramo **3c** pendiente; sin código de 3c ni commit de este documento. La comprobación manual en emulador de 3b se hará junto con la verificación de 3c y su nuevo development build.
 
 ## Estado y decisión de tramos
 
@@ -131,7 +131,7 @@ Estas decisiones completan `docs/04-caducidad.md` y fijan la frontera entre domi
 - Recepción: handler en primer plano para mostrar la notificación; al tocar, abrir la app (opcionalmente navegar al hogar/inventario). Verificar en la documentación oficial de Expo SDK 58 qué soporte real hay de mensajes silenciosos en segundo plano antes de prometer sincronización instantánea.
 - Pruebas en emulador; las pruebas en móvil físico siguen reservadas para el final del desarrollo. Si el emulador no permite verificar la entrega FCM real con Google Play Services, se documenta como verificación manual diferida y se aceptan los tests con `PushSender` falso + prueba de token real si es posible.
 
-**Hecho cuando:** backend y app en verde; en integración con `PushSender` falso, un lote dentro del umbral genera una notificación a todos los miembros con token registrado, sin duplicarse al repetir el tick, respetando umbral, resumen y zona horaria; la app registra/da de baja el token y guarda preferencias; el development build nuevo arranca en el emulador; la entrega real FCM se comprueba en emulador si el entorno lo permite (o queda anotada como prueba manual diferida de acuerdo con la política de dispositivos).
+**Hecho cuando:** backend y app en verde; en integración con `PushSender` falso, un lote dentro del umbral genera una notificación a todos los miembros con token registrado, sin duplicarse al repetir el tick, respetando umbral, resumen y zona horaria; la app registra/da de baja el token y guarda preferencias; el development build nuevo arranca en el emulador; la entrega real FCM se comprueba en emulador si el entorno lo permite (o queda anotada como prueba manual diferida de acuerdo con la política de dispositivos). Incluir en esta verificación manual en emulador la comprobación de 3b: sugerencia editable de alimento, mover calabaza al congelador con recálculo, abrir/descongelar y marcas de caducidad.
 
 ## Riesgos y verificaciones antes de implementar
 

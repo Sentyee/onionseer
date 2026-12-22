@@ -75,6 +75,24 @@ export const es = {
     expiresOn: 'Caduca: {{date}}',
     noExpiry: 'Sin caducidad',
     portionsShort: '{{count}} raciones',
+    expiry: {
+      inDays: 'Caduca en {{days}} días',
+      inOneDay: 'Caduca en 1 día',
+      today: 'Caduca hoy',
+      expired: 'Caducado',
+      expiredOneDay: 'Caducado hace 1 día',
+      expiredDays: 'Caducado hace {{days}} días',
+    },
+    catalog: {
+      label: 'Alimento del catálogo (opcional)',
+      searchPlaceholder: 'Buscar alimento…',
+      suggested: 'Sugerido automáticamente',
+      manual: 'Elegido manualmente',
+      noCatalog: 'Sin catálogo (producto personalizado)',
+      clear: 'Quitar del catálogo',
+      noMatches: 'Sin coincidencias en el catálogo.',
+      empty: 'El catálogo aún no está sincronizado; se guardará como producto personalizado.',
+    },
     sync: {
       offline: 'Sin conexión',
       offlinePendingOne: 'Sin conexión · 1 pendiente',
@@ -122,6 +140,24 @@ export const es = {
       printedExpiryLabel: 'Caducidad impresa (opcional)',
       expiresOnLabel: 'Caducidad (opcional)',
       datePlaceholder: 'AAAA-MM-DD',
+      expiryOriginLabel: 'Origen de la caducidad',
+      expirySource: {
+        PRINTED: 'Fecha impresa',
+        RULE: 'Regla de vida útil',
+        USER: 'Fecha manual',
+      },
+      expiryMissingRule:
+        'No hay regla para este alimento, estado y ubicación. Indica la fecha manualmente.',
+      expiryMissingTimestamp:
+        'Falta la fecha de apertura o descongelación. Indica la fecha manualmente.',
+      expiryRecalculate: 'Recalcular automáticamente',
+      openButton: 'Abrir lote',
+      thawButton: 'Descongelar',
+      thawedNotice: 'Descongelado: consúmelo en 1-2 días y no lo recongeles sin cocinar.',
+      moveToFridge: 'Mover a Nevera',
+      refreezeWarning: 'No recongeles sin cocinar.',
+      foodSafety:
+        'Las duraciones son estimaciones. Comprueba aspecto y olor antes de consumir, sobre todo en platos preparados, abiertos o descongelados.',
       recipeRefLabel: 'Notas o receta (opcional)',
       recipeRefPlaceholder: 'p. ej. Lentejas',
       portionsLabel: 'Raciones (opcional)',
@@ -189,6 +225,7 @@ export const es = {
       itemNotFound: 'No se encontró el lote.',
       productHasActiveItems: 'No se puede borrar el producto porque tiene lotes activos.',
       sameLocation: 'El lote ya está en esa ubicación.',
+      invalidStateTransition: 'Esta acción no se puede hacer en el estado actual del lote.',
     },
   },
   errors: {

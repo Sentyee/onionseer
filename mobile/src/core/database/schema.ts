@@ -144,6 +144,8 @@ export const inventoryItems = sqliteTable(
     purchasedOn: text('purchased_on'),
     printedExpiry: text('printed_expiry'),
     locationSince: text('location_since').notNull(),
+    openedAt: text('opened_at'),
+    thawedAt: text('thawed_at'),
     expiresOn: text('expires_on'),
     expirySource: text('expiry_source', { enum: EXPIRY_SOURCES }),
     recipeRef: text('recipe_ref'),

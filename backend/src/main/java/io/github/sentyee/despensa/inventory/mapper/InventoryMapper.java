@@ -40,6 +40,8 @@ public class InventoryMapper {
         item.getLocationSince(),
         item.getExpiresOn(),
         item.getExpirySource(),
+        item.getOpenedAt(),
+        item.getThawedAt(),
         item.getRecipeRef(),
         item.getPortions(),
         item.getCreatedAt(),

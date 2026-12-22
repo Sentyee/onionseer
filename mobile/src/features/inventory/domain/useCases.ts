@@ -1,4 +1,5 @@
 import { InventoryError } from './errors';
+import { calculateExpiry } from './expiry/expiry';
 import { MAX_QUANTITY_MILLI, isValidQuantityMilli } from './quantity';
 import {
   isItemKind,
@@ -7,12 +8,16 @@ import {
   isUnit,
   type DeleteItemResult,
   type DeleteProductResult,
+  type ExpiryCatalogLookup,
+  type ExpirySource,
   type InventoryContext,
   type InventoryItem,
   type InventoryMovement,
   type InventoryStore,
   type ItemDetailsInput,
+  type ItemKind,
   type ItemMutationResult,
+  type ItemState,
   type Location,
   type MovementType,
   type Product,
@@ -35,7 +40,10 @@ function trimToNull(value: string | null | undefined): string | null {
 function normalizeProductFields(
   input: ProductInput,
   existing?: Product,
-): Pick<Product, 'name' | 'barcode' | 'defaultUnit' | 'isPriority' | 'minQuantityMilli'> {
+): Pick<
+  Product,
+  'name' | 'barcode' | 'defaultUnit' | 'catalogFoodId' | 'isPriority' | 'minQuantityMilli'
+> {
   const name = input.name.trim();
   const nameError = validateProductName(name);
   if (nameError) {
@@ -51,6 +59,10 @@ function normalizeProductFields(
   if (!isUnit(input.defaultUnit)) {
     throw validationError('inventory.validation.unitInvalid');
   }
+  const catalogFoodId =
+    input.catalogFoodId !== undefined
+      ? trimToNull(input.catalogFoodId)
+      : (existing?.catalogFoodId ?? null);
 
   const isPriority = input.isPriority ?? existing?.isPriority ?? false;
   const minQuantityMilli =
@@ -68,7 +80,14 @@ function normalizeProductFields(
     throw validationError('inventory.validation.minQuantityInvalid');
   }
 
-  return { name, barcode, defaultUnit: input.defaultUnit, isPriority, minQuantityMilli };
+  return {
+    name,
+    barcode,
+    defaultUnit: input.defaultUnit,
+    catalogFoodId,
+    isPriority,
+    minQuantityMilli,
+  };
 }
 
 function buildNewProduct(
@@ -81,7 +100,6 @@ function buildNewProduct(
   return {
     id: context.newId(),
     householdId,
-    catalogFoodId: null,
     ...fields,
     createdAt: now,
     updatedAt: now,
@@ -259,6 +277,60 @@ function todayFromNow(now: string): string {
   return now.slice(0, 10);
 }
 
+const EMPTY_EXPIRY_CATALOG: ExpiryCatalogLookup = {
+  getFood: () => null,
+  listRules: () => [],
+};
+
+interface AutoExpiryFields {
+  kind: ItemKind;
+  state: ItemState;
+  location: Location;
+  catalogFoodId: string | null;
+  purchasedOn: string | null;
+  printedExpiry: string | null;
+  createdAt: string;
+  locationSince: string;
+  openedAt: string | null;
+  thawedAt: string | null;
+}
+
+function calculatedExpiry(
+  context: InventoryContext,
+  householdId: string,
+  fields: AutoExpiryFields,
+): { expiresOn: string | null; expirySource: ExpirySource | null } {
+  const calculation = calculateExpiry(
+    fields,
+    context.catalog ?? EMPTY_EXPIRY_CATALOG,
+    context.timezoneFor?.(householdId) ?? 'UTC',
+  );
+  return calculation.status === 'calculated'
+    ? { expiresOn: calculation.expiresOn, expirySource: calculation.expirySource }
+    : { expiresOn: null, expirySource: null };
+}
+
+function manualExpiry(expiresOn: string | null): {
+  expiresOn: string | null;
+  expirySource: ExpirySource | null;
+} {
+  return expiresOn === null
+    ? { expiresOn: null, expirySource: null }
+    : { expiresOn, expirySource: 'USER' };
+}
+
+function resolveCatalogFoodId(
+  store: InventoryStore,
+  householdId: string,
+  kind: ItemKind,
+  productId: string | null,
+): string | null {
+  if (kind !== 'INGREDIENT' || productId === null) {
+    return null;
+  }
+  return store.getProduct(householdId, productId)?.catalogFoodId ?? null;
+}
+
 export function createProduct(
   store: InventoryStore,
   context: InventoryContext,
@@ -344,6 +416,23 @@ export function createItem(
   const now = context.now();
   const details = normalizeItemDetails(input, todayFromNow(now));
   const selection = resolveItemProduct(store, context, householdId, input, details, now);
+  const openedAt = details.state === 'OPENED' ? now : null;
+  const thawedAt = details.state === 'THAWED' ? now : null;
+  const expiryEdited = input.expiryEdited ?? details.expiresOn !== null;
+  const expiry = expiryEdited
+    ? manualExpiry(details.expiresOn)
+    : calculatedExpiry(context, householdId, {
+        kind: details.kind,
+        state: details.state,
+        location,
+        catalogFoodId: selection.product?.catalogFoodId ?? null,
+        purchasedOn: details.purchasedOn,
+        printedExpiry: details.printedExpiry,
+        createdAt: now,
+        locationSince: now,
+        openedAt,
+        thawedAt,
+      });
 
   const item: InventoryItem = {
     id: context.newId(),
@@ -357,8 +446,10 @@ export function createItem(
     purchasedOn: details.purchasedOn,
     printedExpiry: details.printedExpiry,
     locationSince: now,
-    expiresOn: details.expiresOn,
-    expirySource: details.expiresOn === null ? null : 'USER',
+    openedAt,
+    thawedAt,
+    expiresOn: expiry.expiresOn,
+    expirySource: expiry.expirySource,
     recipeRef: details.recipeRef,
     portions: details.portions,
     createdAt: now,
@@ -402,6 +493,32 @@ export function updateItem(
   const now = context.now();
   const details = normalizeItemDetails(input, todayFromNow(now));
   const selection = resolveItemProduct(store, context, householdId, input, details, now);
+  const openedAt =
+    details.state === 'OPENED' && existing.state !== 'OPENED' && existing.openedAt === null
+      ? now
+      : existing.openedAt;
+  const thawedAt =
+    details.state === 'THAWED' && existing.state !== 'THAWED' && existing.thawedAt === null
+      ? now
+      : existing.thawedAt;
+  const expiryEdited = input.expiryEdited ?? details.expiresOn !== null;
+  const expiry = expiryEdited
+    ? manualExpiry(details.expiresOn)
+    : existing.expirySource === 'USER'
+      ? { expiresOn: existing.expiresOn, expirySource: existing.expirySource }
+      : calculatedExpiry(context, householdId, {
+          kind: details.kind,
+          state: details.state,
+          // La edición no cambia la ubicación ni su fecha: para eso está moveItem.
+          location: existing.location,
+          catalogFoodId: selection.product?.catalogFoodId ?? null,
+          purchasedOn: details.purchasedOn,
+          printedExpiry: details.printedExpiry,
+          createdAt: existing.createdAt,
+          locationSince: existing.locationSince,
+          openedAt,
+          thawedAt,
+        });
 
   const item: InventoryItem = {
     ...existing,
@@ -412,8 +529,10 @@ export function updateItem(
     state: details.state,
     purchasedOn: details.purchasedOn,
     printedExpiry: details.printedExpiry,
-    expiresOn: details.expiresOn,
-    expirySource: details.expiresOn === null ? null : 'USER',
+    openedAt,
+    thawedAt,
+    expiresOn: expiry.expiresOn,
+    expirySource: expiry.expirySource,
     recipeRef: details.recipeRef,
     portions: details.portions,
     updatedAt: now,
@@ -461,11 +580,32 @@ export function moveItem(
     throw new InventoryError('same_location');
   }
   const now = context.now();
-  // La caducidad no se recalcula en 2c: las reglas de vida útil son de la Fase 3.
+  const expiry =
+    existing.state === 'THAWED'
+      ? { expiresOn: existing.expiresOn, expirySource: existing.expirySource }
+      : calculatedExpiry(context, householdId, {
+          kind: existing.kind,
+          state: existing.state,
+          location: toLocation,
+          catalogFoodId: resolveCatalogFoodId(
+            store,
+            householdId,
+            existing.kind,
+            existing.productId,
+          ),
+          purchasedOn: existing.purchasedOn,
+          printedExpiry: existing.printedExpiry,
+          createdAt: existing.createdAt,
+          locationSince: now,
+          openedAt: existing.openedAt,
+          thawedAt: existing.thawedAt,
+        });
   const item: InventoryItem = {
     ...existing,
     location: toLocation,
     locationSince: now,
+    expiresOn: expiry.expiresOn,
+    expirySource: expiry.expirySource,
     updatedAt: now,
     syncStatus: 'PENDING_UPSERT',
     localRevision: existing.localRevision + 1,
@@ -478,6 +618,118 @@ export function moveItem(
     quantityDeltaMilli: null,
     fromLocation: existing.location,
     toLocation,
+    reason: null,
+    now,
+  });
+  store.saveItem(item, movement);
+  return { item, movement, product: null };
+}
+
+/**
+ * Abrir un lote: solo desde SEALED. Fija `opened_at = ahora` y recalcula la
+ * caducidad con la regla de abierto (o la impresa si gana). La ubicación no
+ * cambia. La UI solo ofrece abrir en Despensa/Nevera; el dominio es determinista
+ * también en congelador por si llega un estado así desde la sincronización.
+ */
+export function openItem(
+  store: InventoryStore,
+  context: InventoryContext,
+  householdId: string,
+  itemId: string,
+): ItemMutationResult {
+  const existing = store.getItem(householdId, itemId);
+  if (!existing || existing.deletedAt !== null) {
+    throw new InventoryError('item_not_found');
+  }
+  if (existing.state !== 'SEALED') {
+    throw new InventoryError('invalid_state_transition', 'inventory.errors.invalidStateTransition');
+  }
+  const now = context.now();
+  const expiry = calculatedExpiry(context, householdId, {
+    kind: existing.kind,
+    state: 'OPENED',
+    location: existing.location,
+    catalogFoodId: resolveCatalogFoodId(store, householdId, existing.kind, existing.productId),
+    purchasedOn: existing.purchasedOn,
+    printedExpiry: existing.printedExpiry,
+    createdAt: existing.createdAt,
+    locationSince: existing.locationSince,
+    openedAt: now,
+    thawedAt: existing.thawedAt,
+  });
+  const item: InventoryItem = {
+    ...existing,
+    state: 'OPENED',
+    openedAt: now,
+    expiresOn: expiry.expiresOn,
+    expirySource: expiry.expirySource,
+    updatedAt: now,
+    syncStatus: 'PENDING_UPSERT',
+    localRevision: existing.localRevision + 1,
+    rejectedReason: null,
+  };
+  const movement = buildMovement(context, {
+    householdId,
+    itemId: item.id,
+    type: 'OPEN',
+    quantityDeltaMilli: null,
+    fromLocation: null,
+    toLocation: null,
+    reason: null,
+    now,
+  });
+  store.saveItem(item, movement);
+  return { item, movement, product: null };
+}
+
+/**
+ * Descongelar un lote: solo desde el congelador y si no está ya THAWED. Fija
+ * `thawed_at = ahora`, conserva la ubicación y aplica la regla de descongelado.
+ */
+export function thawItem(
+  store: InventoryStore,
+  context: InventoryContext,
+  householdId: string,
+  itemId: string,
+): ItemMutationResult {
+  const existing = store.getItem(householdId, itemId);
+  if (!existing || existing.deletedAt !== null) {
+    throw new InventoryError('item_not_found');
+  }
+  if (existing.location !== 'FREEZER' || existing.state === 'THAWED') {
+    throw new InventoryError('invalid_state_transition', 'inventory.errors.invalidStateTransition');
+  }
+  const now = context.now();
+  const expiry = calculatedExpiry(context, householdId, {
+    kind: existing.kind,
+    state: 'THAWED',
+    location: existing.location,
+    catalogFoodId: resolveCatalogFoodId(store, householdId, existing.kind, existing.productId),
+    purchasedOn: existing.purchasedOn,
+    printedExpiry: existing.printedExpiry,
+    createdAt: existing.createdAt,
+    locationSince: existing.locationSince,
+    openedAt: existing.openedAt,
+    thawedAt: now,
+  });
+  const item: InventoryItem = {
+    ...existing,
+    state: 'THAWED',
+    thawedAt: now,
+    expiresOn: expiry.expiresOn,
+    expirySource: expiry.expirySource,
+    updatedAt: now,
+    syncStatus: 'PENDING_UPSERT',
+    localRevision: existing.localRevision + 1,
+    rejectedReason: null,
+  };
+  const movement = buildMovement(context, {
+    householdId,
+    itemId: item.id,
+    type: 'THAW',
+    quantityDeltaMilli: null,
+    fromLocation: null,
+    toLocation: null,
     reason: null,
     now,
   });

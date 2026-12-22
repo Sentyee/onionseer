@@ -78,6 +78,8 @@ function makeItem(overrides: Partial<InventoryItem> = {}): InventoryItem {
     purchasedOn: null,
     printedExpiry: null,
     locationSince: '2026-01-02T10:00:00.000Z',
+    openedAt: null,
+    thawedAt: null,
     expiresOn: null,
     expirySource: null,
     recipeRef: null,
@@ -139,6 +141,8 @@ function remoteItem(overrides: Partial<RemoteItem> = {}): RemoteItem {
     purchasedOn: null,
     printedExpiry: null,
     locationSince: '2026-01-02T10:00:00.000Z',
+    openedAt: null,
+    thawedAt: null,
     expiresOn: null,
     expirySource: null,
     recipeRef: null,
@@ -311,6 +315,8 @@ describe('conversión decimal y contrato wire de sincronización', () => {
       quantityMilli: 1250,
       expiresOn: '2026-12-31',
       expirySource: 'USER',
+      openedAt: '2026-06-02T11:00:00.000Z',
+      thawedAt: '2026-06-03T11:00:00.000Z',
     });
     const itemPush = toPushChange({
       entity: 'inventory_item',
@@ -330,6 +336,8 @@ describe('conversión decimal y contrato wire de sincronización', () => {
       printedExpiry: null,
       expiresOn: '2026-12-31',
       expirySource: 'USER',
+      openedAt: '2026-06-02T11:00:00.000Z',
+      thawedAt: '2026-06-03T11:00:00.000Z',
       recipeRef: null,
       portions: null,
     });
@@ -414,6 +422,8 @@ describe('conversión decimal y contrato wire de sincronización', () => {
             purchasedOn: null,
             printedExpiry: null,
             locationSince: '2026-01-02T10:00:00Z',
+            openedAt: '2026-01-03T08:00:00Z',
+            thawedAt: null,
             expiresOn: null,
             expirySource: null,
             recipeRef: null,
@@ -451,7 +461,7 @@ describe('conversión decimal y contrato wire de sincronización', () => {
     });
     expect(parsed.changes[1]).toMatchObject({
       entity: 'inventory_item',
-      item: { quantityMilli: 2500 },
+      item: { quantityMilli: 2500, openedAt: '2026-01-03T08:00:00Z', thawedAt: null },
     });
     expect(parsed.changes[2]).toMatchObject({
       entity: 'inventory_movement',
@@ -489,11 +499,9 @@ describe('conversión decimal y contrato wire de sincronización', () => {
     });
 
     await api.pull('hh', 'a b+/?=');
-    expect(request).toHaveBeenNthCalledWith(
-      2,
-      '/households/hh/sync/pull?since=a%20b%2B%2F%3F%3D',
-      { statusCodes: { 400: 'invalid_cursor' } },
-    );
+    expect(request).toHaveBeenNthCalledWith(2, '/households/hh/sync/pull?since=a%20b%2B%2F%3F%3D', {
+      statusCodes: { 400: 'invalid_cursor' },
+    });
 
     const changes = [
       { entity: 'product' as const, id: 'p1', operation: 'DELETE' as const, payload: null },
@@ -512,7 +520,13 @@ describe('repositorio de sincronización en memoria y aplicación de pull', () =
     store.addHousehold(HOUSEHOLD);
     const changes: PullChange[] = [
       productChange(remoteProduct({ minQuantityMilli: 1500, isPriority: true })),
-      itemChange(remoteItem({ quantityMilli: 2500 })),
+      itemChange(
+        remoteItem({
+          quantityMilli: 2500,
+          openedAt: '2026-01-03T08:00:00.000Z',
+          thawedAt: '2026-01-04T08:00:00.000Z',
+        }),
+      ),
       itemChange(
         remoteItem({
           id: 'i2',
@@ -544,6 +558,8 @@ describe('repositorio de sincronización en memoria y aplicación de pull', () =
     });
     expect(store.items.get('i1')).toMatchObject({
       quantityMilli: 2500,
+      openedAt: '2026-01-03T08:00:00.000Z',
+      thawedAt: '2026-01-04T08:00:00.000Z',
       syncStatus: 'SYNCED',
       localRevision: 0,
       everSynced: true,
@@ -577,7 +593,12 @@ describe('repositorio de sincronización en memoria y aplicación de pull', () =
     store.addHousehold(HOUSEHOLD);
     store.products.set(
       'pPending',
-      makeProduct({ id: 'pPending', name: 'Local', syncStatus: 'PENDING_UPSERT', localRevision: 4 }),
+      makeProduct({
+        id: 'pPending',
+        name: 'Local',
+        syncStatus: 'PENDING_UPSERT',
+        localRevision: 4,
+      }),
     );
     store.products.set(
       'pRejected',
@@ -620,7 +641,10 @@ describe('repositorio de sincronización en memoria y aplicación de pull', () =
 describe('motor de sincronización: ciclo push → pull', () => {
   it('envía los pendientes en el orden contractual y marca APPLIED con revisión a 0', async () => {
     const { store, pull, push, engine } = setupEngine();
-    store.products.set('pUpsert', makeProduct({ id: 'pUpsert', updatedAt: '2026-01-01T00:00:00Z' }));
+    store.products.set(
+      'pUpsert',
+      makeProduct({ id: 'pUpsert', updatedAt: '2026-01-01T00:00:00Z' }),
+    );
     store.products.set(
       'pDelete',
       makeProduct({
@@ -752,7 +776,10 @@ describe('motor de sincronización: ciclo push → pull', () => {
   it('no marca SYNCED si la fila se edita mientras el push está en vuelo', async () => {
     const store = new MemoryInventoryStore();
     store.addHousehold(HOUSEHOLD);
-    store.products.set('p1', makeProduct({ syncStatus: 'SYNCED', localRevision: 0, everSynced: true }));
+    store.products.set(
+      'p1',
+      makeProduct({ syncStatus: 'SYNCED', localRevision: 0, everSynced: true }),
+    );
     store.items.set('i1', makeItem({ localRevision: 1, everSynced: false }));
     const pendingPush = deferred<PushResult[]>();
     const pull = jest.fn(async () => ({ changes: [], nextCursor: 'c1' }));
@@ -805,9 +832,7 @@ describe('motor de sincronización: ciclo push → pull', () => {
     updateProduct(store, context, HOUSEHOLD, 'p1', { name: 'Leche nueva', defaultUnit: 'L' });
     expect(store.products.get('p1')?.localRevision).toBe(2);
 
-    pendingPush.resolve([
-      { entity: 'product', id: 'p1', status: 'REJECTED', reason: 'NOT_FOUND' },
-    ]);
+    pendingPush.resolve([{ entity: 'product', id: 'p1', status: 'REJECTED', reason: 'NOT_FOUND' }]);
     await syncPromise;
 
     expect(pull).toHaveBeenCalledWith(HOUSEHOLD, null);
@@ -928,10 +953,7 @@ describe('motor de sincronización: ciclo push → pull', () => {
       'p1',
       makeProduct({ syncStatus: 'SYNCED', localRevision: 0, everSynced: true }),
     );
-    store.items.set(
-      'i1',
-      makeItem({ syncStatus: 'SYNCED', localRevision: 0, everSynced: true }),
-    );
+    store.items.set('i1', makeItem({ syncStatus: 'SYNCED', localRevision: 0, everSynced: true }));
     const context = createTestContext();
     updateItem(store, context, HOUSEHOLD, 'i1', ITEM_INPUT);
     expect(store.items.get('i1')).toMatchObject({
@@ -989,7 +1011,9 @@ describe('motor de sincronización: ciclo push → pull', () => {
   it('un resultado desalineado del push no marca filas', async () => {
     const { store, push, engine } = setupEngine();
     store.products.set('p1', makeProduct());
-    push.mockResolvedValueOnce([{ entity: 'product', id: 'otro', status: 'APPLIED', reason: null }]);
+    push.mockResolvedValueOnce([
+      { entity: 'product', id: 'otro', status: 'APPLIED', reason: null },
+    ]);
 
     await expect(engine.sync(HOUSEHOLD)).rejects.toThrow();
     expect(store.products.get('p1')?.syncStatus).toBe('PENDING_UPSERT');
@@ -998,7 +1022,7 @@ describe('motor de sincronización: ciclo push → pull', () => {
   it('serializa por hogar y programa una segunda pasada si llega otro disparo durante el sync', async () => {
     const store = new MemoryInventoryStore();
     store.addHousehold(HOUSEHOLD);
-    const pendingPulls: Array<ReturnType<typeof deferred<PullResponse>>> = [];
+    const pendingPulls: ReturnType<typeof deferred<PullResponse>>[] = [];
     const pull = jest.fn((_householdId: string, _since: string | null) => {
       const pending = deferred<PullResponse>();
       pendingPulls.push(pending);
@@ -1162,21 +1186,21 @@ describe('notificador local, debounce y estado del indicador', () => {
   });
 
   it('deriva los cinco estados del indicador', () => {
-    expect(
-      deriveSyncIndicatorStatus({ phase: 'idle', pendingCount: 0, isOnline: true }),
-    ).toBe('synced');
-    expect(
-      deriveSyncIndicatorStatus({ phase: 'idle', pendingCount: 2, isOnline: true }),
-    ).toBe('pending');
-    expect(
-      deriveSyncIndicatorStatus({ phase: 'syncing', pendingCount: 0, isOnline: true }),
-    ).toBe('syncing');
-    expect(
-      deriveSyncIndicatorStatus({ phase: 'error', pendingCount: 0, isOnline: true }),
-    ).toBe('error');
-    expect(
-      deriveSyncIndicatorStatus({ phase: 'syncing', pendingCount: 2, isOnline: false }),
-    ).toBe('offline');
+    expect(deriveSyncIndicatorStatus({ phase: 'idle', pendingCount: 0, isOnline: true })).toBe(
+      'synced',
+    );
+    expect(deriveSyncIndicatorStatus({ phase: 'idle', pendingCount: 2, isOnline: true })).toBe(
+      'pending',
+    );
+    expect(deriveSyncIndicatorStatus({ phase: 'syncing', pendingCount: 0, isOnline: true })).toBe(
+      'syncing',
+    );
+    expect(deriveSyncIndicatorStatus({ phase: 'error', pendingCount: 0, isOnline: true })).toBe(
+      'error',
+    );
+    expect(deriveSyncIndicatorStatus({ phase: 'syncing', pendingCount: 2, isOnline: false })).toBe(
+      'offline',
+    );
   });
 
   it('cuenta pendientes sin incluir REJECTED y los rechazados por separado', () => {

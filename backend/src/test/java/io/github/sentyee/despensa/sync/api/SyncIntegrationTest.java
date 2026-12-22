@@ -193,6 +193,8 @@ class SyncIntegrationTest extends InventoryTestSupport {
     Map<String, Object> itemPayload = ingredientBody(productId, "1.5", "FRIDGE");
     itemPayload.put("createdAt", "2000-01-01T00:00:00Z");
     itemPayload.put("updatedAt", "2000-01-01T00:00:00Z");
+    itemPayload.put("openedAt", "2026-05-01T08:00:00Z");
+    itemPayload.put("thawedAt", "2026-05-02T09:30:00Z");
     Map<String, Object> movementPayload =
         movementPayload(itemId, "ADD", "1.5", null, "FRIDGE", null);
     movementPayload.put("createdAt", "2000-01-01T00:00:00Z");
@@ -236,6 +238,10 @@ class SyncIntegrationTest extends InventoryTestSupport {
     assertThat(pulledProduct.get("payload").get("createdAt").asText()).doesNotStartWith("2000");
     assertThat(pulledProduct.get("payload").get("updatedAt").asText()).doesNotStartWith("2000");
     assertThat(pulledItem.get("payload").get("createdAt").asText()).doesNotStartWith("2000");
+    assertThat(pulledItem.get("payload").get("openedAt").asText())
+        .isEqualTo("2026-05-01T08:00:00Z");
+    assertThat(pulledItem.get("payload").get("thawedAt").asText())
+        .isEqualTo("2026-05-02T09:30:00Z");
     assertThat(pulledMovement.get("payload").get("createdAt").asText()).doesNotStartWith("2000");
     assertThat(pulledMovement.get("payload").get("userId").asText()).isEqualTo(ana.id().toString());
 

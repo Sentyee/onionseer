@@ -6,8 +6,15 @@ import { useTranslation } from 'react-i18next';
 
 import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
+import type { FoodCatalogEntry } from '@/src/features/catalog/domain/catalog';
+import { suggestFoodForProductName } from '@/src/features/catalog/domain/foodSuggestion';
 import { listCachedHouseholds } from '@/src/features/household/data/householdRepository';
 import { inventoryErrorKey } from '@/src/features/inventory/domain/errors';
+import {
+  calculateExpiry,
+  describeExpiry,
+  type ExpiryCalculation,
+} from '@/src/features/inventory/domain/expiry/expiry';
 import {
   kindLabelKey,
   locationLabelKey,
@@ -20,6 +27,7 @@ import {
   ITEM_STATES,
   LOCATIONS,
   UNITS,
+  type ExpirySource,
   type InventoryItem,
   type ItemKind,
   type ItemState,
@@ -30,6 +38,8 @@ import {
   createItem,
   deleteItem,
   moveItem,
+  openItem,
+  thawItem,
   updateItem,
 } from '@/src/features/inventory/domain/useCases';
 import {
@@ -39,9 +49,16 @@ import {
   type ItemFormField,
   type ItemFormValues,
 } from '@/src/features/inventory/domain/validation';
+import { CatalogFoodPicker } from '@/src/features/inventory/ui/CatalogFoodPicker';
 import { SelectableChip } from '@/src/features/inventory/ui/SelectableChip';
+import { expiryBadgeText, expirySourceLabelKey } from '@/src/features/inventory/ui/expiryLabels';
 import { useInventoryUiStore } from '@/src/features/inventory/ui/inventoryUiStore';
-import { getAppDatabase, getInventoryStore, inventoryContext } from '@/src/services';
+import {
+  getAppDatabase,
+  getCatalogRepository,
+  getInventoryStore,
+  inventoryContext,
+} from '@/src/services';
 
 function resolveParam(value: string | string[] | undefined): string | null {
   const candidate = Array.isArray(value) ? value[0] : value;
@@ -55,6 +72,7 @@ function buildInitialValues(item: InventoryItem | null): ItemFormValues {
       productId: null,
       newProductName: '',
       newProductBarcode: '',
+      newProductCatalogFoodId: null,
       quantity: '',
       unit: 'UNIT',
       state: 'SEALED',
@@ -70,6 +88,7 @@ function buildInitialValues(item: InventoryItem | null): ItemFormValues {
     productId: item.productId,
     newProductName: '',
     newProductBarcode: '',
+    newProductCatalogFoodId: null,
     quantity: formatMilliToQuantity(item.quantityMilli),
     unit: item.unit,
     state: item.state,
@@ -112,17 +131,23 @@ function ItemForm({ mode }: ItemFormProps) {
     [activeHouseholdId, store],
   );
 
+  const [itemVersion, setItemVersion] = useState(0);
   const existingItem = useMemo(() => {
+    void itemVersion;
     if (mode !== 'edit' || !activeHouseholdId || !itemId) {
       return null;
     }
     return store.getItem(activeHouseholdId, itemId);
-  }, [mode, activeHouseholdId, itemId, store]);
+  }, [mode, activeHouseholdId, itemId, store, itemVersion]);
 
   const itemMissing = mode === 'edit' && (existingItem === null || existingItem.deletedAt !== null);
   const itemLocation: Location = existingItem?.location ?? routeLocation;
 
   const [values, setValues] = useState<ItemFormValues>(() => buildInitialValues(existingItem));
+  const [expiryTouched, setExpiryTouched] = useState<boolean>(
+    () => existingItem?.expirySource === 'USER',
+  );
+  const [newCatalogMode, setNewCatalogMode] = useState<'auto' | 'manual'>('auto');
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<ItemFormField, string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -160,6 +185,65 @@ function ItemForm({ mode }: ItemFormProps) {
     );
   }
 
+  const nowIso = inventoryContext.now();
+  const previewExpiry: ExpiryCalculation = (() => {
+    let catalogFoodId: string | null = null;
+    if (values.kind === 'INGREDIENT') {
+      if (values.productId !== null) {
+        catalogFoodId =
+          products.find((product) => product.id === values.productId)?.catalogFoodId ?? null;
+      } else {
+        catalogFoodId = values.newProductCatalogFoodId ?? null;
+      }
+    }
+    const state = values.state;
+    const openedAt = existingItem
+      ? (existingItem.openedAt ??
+        (existingItem.state !== 'OPENED' && state === 'OPENED' ? nowIso : null))
+      : state === 'OPENED'
+        ? nowIso
+        : null;
+    const thawedAt = existingItem
+      ? (existingItem.thawedAt ??
+        (existingItem.state !== 'THAWED' && state === 'THAWED' ? nowIso : null))
+      : state === 'THAWED'
+        ? nowIso
+        : null;
+    return calculateExpiry(
+      {
+        kind: values.kind,
+        state,
+        location: itemLocation,
+        catalogFoodId,
+        purchasedOn: values.purchasedOn.trim() || null,
+        printedExpiry: values.printedExpiry.trim() || null,
+        createdAt: existingItem?.createdAt ?? nowIso,
+        locationSince: existingItem?.locationSince ?? nowIso,
+        openedAt,
+        thawedAt,
+      },
+      getCatalogRepository(),
+      household.timezone,
+    );
+  })();
+
+  const effectiveExpiresOn = expiryTouched
+    ? values.expiresOn
+    : previewExpiry.status === 'calculated'
+      ? previewExpiry.expiresOn
+      : '';
+  const effectiveExpirySource: ExpirySource | null = expiryTouched
+    ? values.expiresOn.trim().length > 0
+      ? 'USER'
+      : null
+    : previewExpiry.status === 'calculated'
+      ? previewExpiry.expirySource
+      : null;
+  const showMissingExpiry = !expiryTouched && previewExpiry.status === 'missing';
+  const existingBadge = existingItem
+    ? expiryBadgeText(t, describeExpiry(existingItem.expiresOn, nowIso, household.timezone))
+    : null;
+
   const onKindChange = (kind: ItemKind) => {
     setFieldErrors({});
     setSubmitError(null);
@@ -169,6 +253,7 @@ function ItemForm({ mode }: ItemFormProps) {
       productId: kind === 'INGREDIENT' ? previous.productId : null,
       newProductName: kind === 'INGREDIENT' ? previous.newProductName : '',
       newProductBarcode: kind === 'INGREDIENT' ? previous.newProductBarcode : '',
+      newProductCatalogFoodId: kind === 'INGREDIENT' ? previous.newProductCatalogFoodId : null,
       recipeRef: kind === 'PREPARED_DISH' ? previous.recipeRef : '',
       portions: kind === 'PREPARED_DISH' ? previous.portions : '',
     }));
@@ -180,6 +265,7 @@ function ItemForm({ mode }: ItemFormProps) {
       productId,
       newProductName: productId === null ? previous.newProductName : '',
       newProductBarcode: productId === null ? previous.newProductBarcode : '',
+      newProductCatalogFoodId: productId === null ? previous.newProductCatalogFoodId : null,
     }));
     setFieldErrors((previous) => ({
       ...previous,
@@ -190,8 +276,32 @@ function ItemForm({ mode }: ItemFormProps) {
     setSubmitError(null);
   };
 
+  const onNewProductNameChange = (value: string) => {
+    setValues((previous) => {
+      let catalogFoodId = previous.newProductCatalogFoodId ?? null;
+      if (newCatalogMode === 'auto') {
+        const suggestion = suggestFoodForProductName(getCatalogRepository().listFoods(), value);
+        catalogFoodId = suggestion?.id ?? null;
+      }
+      return { ...previous, newProductName: value, newProductCatalogFoodId: catalogFoodId };
+    });
+    setFieldErrors((previous) => ({ ...previous, newProductName: undefined }));
+    setSubmitError(null);
+  };
+
+  const selectNewProductFood = (food: FoodCatalogEntry) => {
+    setNewCatalogMode('manual');
+    setValues((previous) => ({ ...previous, newProductCatalogFoodId: food.id }));
+  };
+
+  const clearNewProductFood = () => {
+    setNewCatalogMode('manual');
+    setValues((previous) => ({ ...previous, newProductCatalogFoodId: null }));
+  };
+
   const onSave = () => {
-    const errors = validateItemForm(values);
+    const valuesToValidate: ItemFormValues = { ...values, expiresOn: effectiveExpiresOn };
+    const errors = validateItemForm(valuesToValidate);
     setFieldErrors(errors);
     if (hasFormErrors(errors)) {
       return;
@@ -199,7 +309,7 @@ function ItemForm({ mode }: ItemFormProps) {
     setSaving(true);
     setSubmitError(null);
     try {
-      const input = buildItemDetailsInput(values);
+      const input = buildItemDetailsInput(valuesToValidate, { expiryEdited: expiryTouched });
       if (mode === 'create') {
         createItem(store, inventoryContext, activeHouseholdId, routeLocation, input);
         setUiLocation(routeLocation);
@@ -229,6 +339,44 @@ function ItemForm({ mode }: ItemFormProps) {
     }
   };
 
+  const onOpenItem = () => {
+    if (!existingItem) {
+      return;
+    }
+    try {
+      const result = openItem(store, inventoryContext, activeHouseholdId, existingItem.id);
+      setItemVersion((value) => value + 1);
+      setValues((previous) => ({
+        ...previous,
+        state: result.item.state,
+        expiresOn: result.item.expiresOn ?? '',
+      }));
+      setExpiryTouched(result.item.expirySource === 'USER');
+      setActionError(null);
+    } catch (error) {
+      setActionError(inventoryErrorKey(error));
+    }
+  };
+
+  const onThawItem = () => {
+    if (!existingItem) {
+      return;
+    }
+    try {
+      const result = thawItem(store, inventoryContext, activeHouseholdId, existingItem.id);
+      setItemVersion((value) => value + 1);
+      setValues((previous) => ({
+        ...previous,
+        state: result.item.state,
+        expiresOn: result.item.expiresOn ?? '',
+      }));
+      setExpiryTouched(result.item.expirySource === 'USER');
+      setActionError(null);
+    } catch (error) {
+      setActionError(inventoryErrorKey(error));
+    }
+  };
+
   const onDelete = () => {
     if (!existingItem) {
       return;
@@ -242,6 +390,8 @@ function ItemForm({ mode }: ItemFormProps) {
       setActionError(inventoryErrorKey(error));
     }
   };
+
+  const canShowOrigin = effectiveExpirySource !== null;
 
   return (
     <ScreenContainer>
@@ -258,6 +408,11 @@ function ItemForm({ mode }: ItemFormProps) {
         <Text variant="bodyMedium" testID="item-location">
           {t('inventory.item.locationLabel')}: {t(locationLabelKey(itemLocation))}
         </Text>
+        {existingItem ? (
+          <Text testID="item-expiry-badge" variant="labelMedium">
+            {existingBadge ?? t('inventory.noExpiry')}
+          </Text>
+        ) : null}
       </View>
 
       <Surface elevation={1} style={styles.form}>
@@ -316,7 +471,7 @@ function ItemForm({ mode }: ItemFormProps) {
                   label={t('inventory.item.productNameLabel')}
                   placeholder={t('inventory.item.productNamePlaceholder')}
                   value={values.newProductName}
-                  onChangeText={(value) => updateField('newProductName', value, 'newProductName')}
+                  onChangeText={onNewProductNameChange}
                   error={Boolean(fieldErrors.newProductName)}
                 />
                 {fieldErrors.newProductName ? (
@@ -324,6 +479,14 @@ function ItemForm({ mode }: ItemFormProps) {
                     {t(fieldErrors.newProductName)}
                   </HelperText>
                 ) : null}
+                <CatalogFoodPicker
+                  testIDPrefix="item-new-product"
+                  selectedFoodId={values.newProductCatalogFoodId ?? null}
+                  mode={newCatalogMode}
+                  onSelect={selectNewProductFood}
+                  onClear={clearNewProductFood}
+                  disabled={saving}
+                />
                 <TextInput
                   testID="item-new-product-barcode"
                   mode="outlined"
@@ -471,8 +634,11 @@ function ItemForm({ mode }: ItemFormProps) {
           mode="outlined"
           label={t('inventory.item.expiresOnLabel')}
           placeholder={t('inventory.item.datePlaceholder')}
-          value={values.expiresOn}
-          onChangeText={(value) => updateField('expiresOn', value, 'expiresOn')}
+          value={effectiveExpiresOn}
+          onChangeText={(value) => {
+            setExpiryTouched(true);
+            updateField('expiresOn', value, 'expiresOn');
+          }}
           autoCapitalize="none"
           autoCorrect={false}
           error={Boolean(fieldErrors.expiresOn)}
@@ -482,6 +648,39 @@ function ItemForm({ mode }: ItemFormProps) {
             {t(fieldErrors.expiresOn)}
           </HelperText>
         ) : null}
+        {canShowOrigin ? (
+          <Text testID="item-expiry-origin" variant="bodySmall">
+            {t('inventory.item.expiryOriginLabel')}:{' '}
+            {t(expirySourceLabelKey(effectiveExpirySource))}
+          </Text>
+        ) : null}
+        {showMissingExpiry ? (
+          <HelperText type="error" visible testID="item-expiry-missing">
+            {t(
+              previewExpiry.status === 'missing' && previewExpiry.reason === 'missing_timestamp'
+                ? 'inventory.item.expiryMissingTimestamp'
+                : 'inventory.item.expiryMissingRule',
+            )}
+          </HelperText>
+        ) : null}
+        {expiryTouched && (mode === 'create' || existingItem?.expirySource !== 'USER') ? (
+          <Button
+            testID="item-expiry-recalculate"
+            mode="text"
+            compact
+            onPress={() => {
+              setExpiryTouched(false);
+              updateField('expiresOn', '');
+            }}
+            disabled={saving}
+          >
+            {t('inventory.item.expiryRecalculate')}
+          </Button>
+        ) : null}
+
+        <Text testID="item-food-safety" variant="bodySmall" style={styles.muted}>
+          {t('inventory.item.foodSafety')}
+        </Text>
 
         {submitError ? (
           <HelperText type="error" visible testID="item-submit-error">
@@ -505,6 +704,41 @@ function ItemForm({ mode }: ItemFormProps) {
 
       {mode === 'edit' ? (
         <Surface elevation={1} style={styles.form}>
+          {existingItem && existingItem.state === 'THAWED' ? (
+            <Surface
+              elevation={0}
+              testID="item-thawed-notice"
+              style={[styles.notice, { backgroundColor: theme.colors.secondaryContainer }]}
+            >
+              <Text variant="bodyMedium">{t('inventory.item.thawedNotice')}</Text>
+              {existingItem.location === 'FREEZER' ? (
+                <Button
+                  testID="item-move-fridge"
+                  mode="contained-tonal"
+                  onPress={() => onMove('FRIDGE')}
+                >
+                  {t('inventory.item.moveToFridge')}
+                </Button>
+              ) : null}
+            </Surface>
+          ) : null}
+
+          {existingItem &&
+          existingItem.state === 'SEALED' &&
+          existingItem.location !== 'FREEZER' ? (
+            <Button testID="item-open" mode="outlined" onPress={onOpenItem}>
+              {t('inventory.item.openButton')}
+            </Button>
+          ) : null}
+
+          {existingItem &&
+          existingItem.location === 'FREEZER' &&
+          existingItem.state !== 'THAWED' ? (
+            <Button testID="item-thaw" mode="outlined" onPress={onThawItem}>
+              {t('inventory.item.thawButton')}
+            </Button>
+          ) : null}
+
           <Button
             testID="item-move"
             mode="outlined"
@@ -519,6 +753,11 @@ function ItemForm({ mode }: ItemFormProps) {
           {moveOpen ? (
             <View style={styles.confirm}>
               <Text variant="titleSmall">{t('inventory.item.moveTitle')}</Text>
+              {existingItem?.state === 'THAWED' ? (
+                <Text testID="item-refreeze-warning" variant="bodySmall">
+                  {t('inventory.item.refreezeWarning')}
+                </Text>
+              ) : null}
               <View style={styles.chips}>
                 {LOCATIONS.filter((candidate) => candidate !== itemLocation).map((candidate) => (
                   <Button
@@ -603,4 +842,6 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   confirm: { gap: 8, paddingVertical: 4 },
+  notice: { padding: 12, borderRadius: 12, gap: 8 },
+  muted: { opacity: 0.75 },
 });

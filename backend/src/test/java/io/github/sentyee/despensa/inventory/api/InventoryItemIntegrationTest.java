@@ -35,6 +35,8 @@ class InventoryItemIntegrationTest extends InventoryTestSupport {
     body.put("purchasedOn", "2026-01-01");
     body.put("expiresOn", "2026-01-10");
     body.put("expirySource", "RULE");
+    body.put("openedAt", "2026-01-02T08:30:00Z");
+    body.put("thawedAt", "2026-01-03T09:00:00Z");
 
     MvcResult createdResult =
         putJson(itemsUrl(casa.id(), itemId), ana, body).andExpect(status().isOk()).andReturn();
@@ -49,6 +51,8 @@ class InventoryItemIntegrationTest extends InventoryTestSupport {
     assertThat(created.purchasedOn()).isEqualTo(LocalDate.parse("2026-01-01"));
     assertThat(created.expiresOn()).isEqualTo(LocalDate.parse("2026-01-10"));
     assertThat(created.expirySource()).isEqualTo(ExpirySource.RULE);
+    assertThat(created.openedAt()).isEqualTo(java.time.Instant.parse("2026-01-02T08:30:00Z"));
+    assertThat(created.thawedAt()).isEqualTo(java.time.Instant.parse("2026-01-03T09:00:00Z"));
     assertThat(created.locationSince()).isNotNull();
     assertThat(created.createdAt()).isNotNull();
     assertThat(created.deletedAt()).isNull();
@@ -167,6 +171,17 @@ class InventoryItemIntegrationTest extends InventoryTestSupport {
     tooFar.put("expiresOn", LocalDate.now().plusYears(51).toString());
     tooFar.put("expirySource", "USER");
     putJson(itemsUrl(casa.id(), UUID.randomUUID()), ana, tooFar).andExpect(status().isBadRequest());
+
+    // Instantes de apertura/descongelación fuera de rango: 400.
+    Map<String, Object> oldOpenedAt = ingredientBody(product.id(), "1", "PANTRY");
+    oldOpenedAt.put("openedAt", "1999-12-31T23:59:59Z");
+    putJson(itemsUrl(casa.id(), UUID.randomUUID()), ana, oldOpenedAt)
+        .andExpect(status().isBadRequest());
+    Map<String, Object> farThawedAt = ingredientBody(product.id(), "1", "PANTRY");
+    farThawedAt.put(
+        "thawedAt", java.time.Instant.now().plusSeconds(60L * 60 * 24 * 365 * 51).toString());
+    putJson(itemsUrl(casa.id(), UUID.randomUUID()), ana, farThawedAt)
+        .andExpect(status().isBadRequest());
 
     // recipeRef y portions no aplican a ingredientes.
     Map<String, Object> ingredientWithRecipe = ingredientBody(product.id(), "1", "PANTRY");

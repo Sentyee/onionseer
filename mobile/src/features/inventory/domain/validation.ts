@@ -77,6 +77,7 @@ export interface ProductFormValues {
   name: string;
   barcode: string;
   defaultUnit: Unit;
+  catalogFoodId?: string | null;
 }
 
 export type ProductFormField = 'name' | 'barcode' | 'defaultUnit';
@@ -104,6 +105,7 @@ export function normalizeProductForm(values: ProductFormValues): ProductInput {
     name: values.name.trim(),
     barcode: barcode.length === 0 ? null : barcode,
     defaultUnit: values.defaultUnit,
+    catalogFoodId: emptyToNull(values.catalogFoodId ?? ''),
   };
 }
 
@@ -113,6 +115,8 @@ export interface ItemFormValues {
   productId: string | null;
   newProductName: string;
   newProductBarcode: string;
+  /** Alimento del catálogo elegido/sugerido para el producto nuevo. */
+  newProductCatalogFoodId?: string | null;
   quantity: string;
   unit: Unit;
   state: ItemState;
@@ -243,7 +247,10 @@ function emptyToNull(value: string): string | null {
  * Convierte un formulario ya validado en el input de dominio.
  * La caducidad manual siempre se guarda con fuente USER (si hay fecha).
  */
-export function buildItemDetailsInput(values: ItemFormValues): ItemDetailsInput {
+export function buildItemDetailsInput(
+  values: ItemFormValues,
+  options?: { expiryEdited?: boolean },
+): ItemDetailsInput {
   const quantityMilli = parseQuantityToMilli(values.quantity);
   if (quantityMilli === null) {
     throw new Error('Cantidad no válida');
@@ -265,6 +272,7 @@ export function buildItemDetailsInput(values: ItemFormValues): ItemDetailsInput 
       purchasedOn,
       printedExpiry,
       expiresOn,
+      expiryEdited: options?.expiryEdited ?? true,
       recipeRef: emptyToNull(values.recipeRef),
       portions: portionsText === null ? null : Number(portionsText),
     };
@@ -281,6 +289,7 @@ export function buildItemDetailsInput(values: ItemFormValues): ItemDetailsInput 
             name: newProductName ?? '',
             barcode: emptyToNull(values.newProductBarcode),
             defaultUnit: values.unit,
+            catalogFoodId: emptyToNull(values.newProductCatalogFoodId ?? ''),
             isPriority: false,
             minQuantityMilli: null,
           },
@@ -290,6 +299,7 @@ export function buildItemDetailsInput(values: ItemFormValues): ItemDetailsInput 
     purchasedOn,
     printedExpiry,
     expiresOn,
+    expiryEdited: options?.expiryEdited ?? true,
     recipeRef: null,
     portions: null,
   };

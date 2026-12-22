@@ -67,6 +67,8 @@ class InventoryActionIntegrationTest extends InventoryTestSupport {
     assertThat(opened.state()).isEqualTo(ItemState.OPENED);
     assertThat(opened.expiresOn()).isEqualTo(LocalDate.parse("2026-01-20"));
     assertThat(opened.expirySource()).isEqualTo(ExpirySource.USER);
+    assertThat(opened.openedAt()).isNotNull();
+    assertThat(opened.thawedAt()).isNull();
     postJson(itemsUrl(casa.id(), itemId) + "/open", ana, Map.of()).andExpect(status().isConflict());
 
     // No se descongela algo que está en la nevera.
@@ -83,6 +85,8 @@ class InventoryActionIntegrationTest extends InventoryTestSupport {
     assertThat(thawed.state()).isEqualTo(ItemState.THAWED);
     assertThat(thawed.location()).isEqualTo(Location.FREEZER);
     assertThat(thawed.expiresOn()).isEqualTo(LocalDate.parse("2026-01-20"));
+    assertThat(thawed.openedAt()).isEqualTo(opened.openedAt());
+    assertThat(thawed.thawedAt()).isNotNull();
     postNoBody(itemsUrl(casa.id(), itemId) + "/thaw", ana).andExpect(status().isConflict());
 
     JsonNode movements = getTree(itemsUrl(casa.id(), itemId) + "/movements", ana);

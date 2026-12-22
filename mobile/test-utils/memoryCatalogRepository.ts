@@ -33,6 +33,10 @@ export class MemoryCatalogRepository implements CatalogRepository {
     return [...this.foods.values()].sort((left, right) => left.nameEs.localeCompare(right.nameEs));
   }
 
+  getFood(foodId: string): FoodCatalogEntry | null {
+    return this.foods.get(foodId) ?? null;
+  }
+
   searchFoods(query: string): FoodCatalogEntry[] {
     return searchFoodCatalog(this.listFoods(), query);
   }

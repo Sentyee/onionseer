@@ -13,6 +13,7 @@ import { createSqliteCatalogRepository } from '@/src/features/catalog/data/catal
 import { CatalogSyncService } from '@/src/features/catalog/data/catalogSyncService';
 import type { CatalogRepository } from '@/src/features/catalog/domain/catalogRepository';
 import { createHouseholdApi, type HouseholdApi } from '@/src/features/household/data/householdApi';
+import { listCachedHouseholds } from '@/src/features/household/data/householdRepository';
 import { createSqliteInventoryStore } from '@/src/features/inventory/data/inventoryStore';
 import { withLocalChangeNotifier } from '@/src/features/inventory/data/localChangeNotifier';
 import { createSyncApi } from '@/src/features/inventory/data/sync/syncApi';
@@ -42,10 +43,26 @@ let catalogRepository: CatalogRepository | null = null;
 let catalogSyncService: CatalogSyncService | null = null;
 let sessionExpiredHandler: (() => void) | null = null;
 
-/** Reloj y generador de UUID reales para los casos de uso de inventario. */
+function householdTimezone(householdId: string): string {
+  try {
+    return (
+      listCachedHouseholds(getDatabase()).find((household) => household.id === householdId)
+        ?.timezone ?? 'UTC'
+    );
+  } catch {
+    return 'UTC';
+  }
+}
+
+/** Reloj, UUID y acceso al catálogo/zona del hogar para los casos de uso de inventario. */
 export const inventoryContext: InventoryContext = {
   now: () => new Date().toISOString(),
   newId: () => Crypto.randomUUID(),
+  catalog: {
+    getFood: (foodId) => getCatalogRepository().getFood(foodId),
+    listRules: () => getCatalogRepository().listRules(),
+  },
+  timezoneFor: householdTimezone,
 };
 
 export function getTokenManager(): TokenManager {

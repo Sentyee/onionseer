@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -34,5 +35,7 @@ public record UpsertItemRequest(
     LocalDate printedExpiry,
     LocalDate expiresOn,
     ExpirySource expirySource,
+    Instant openedAt,
+    Instant thawedAt,
     @Size(max = 255) String recipeRef,
     @Min(1) Integer portions) {}

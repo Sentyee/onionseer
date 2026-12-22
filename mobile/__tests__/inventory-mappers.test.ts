@@ -46,6 +46,8 @@ const ITEM: InventoryItem = {
   purchasedOn: '2026-06-01',
   printedExpiry: '2026-12-01',
   locationSince: '2026-06-02T10:00:00.000Z',
+  openedAt: '2026-06-02T11:00:00.000Z',
+  thawedAt: null,
   expiresOn: '2026-12-31',
   expirySource: 'USER',
   recipeRef: null,

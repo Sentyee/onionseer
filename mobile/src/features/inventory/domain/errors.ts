@@ -3,7 +3,8 @@ export type InventoryErrorCode =
   | 'product_not_found'
   | 'item_not_found'
   | 'product_has_active_items'
-  | 'same_location';
+  | 'same_location'
+  | 'invalid_state_transition';
 
 const DEFAULT_KEYS: Record<InventoryErrorCode, string> = {
   validation: 'inventory.errors.validation',
@@ -11,6 +12,7 @@ const DEFAULT_KEYS: Record<InventoryErrorCode, string> = {
   item_not_found: 'inventory.errors.itemNotFound',
   product_has_active_items: 'inventory.errors.productHasActiveItems',
   same_location: 'inventory.errors.sameLocation',
+  invalid_state_transition: 'inventory.errors.invalidStateTransition',
 };
 
 /** Error de dominio con un código estable y una clave i18next traducible. */

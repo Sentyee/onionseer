@@ -53,6 +53,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class InventoryItemService {
 
   private static final LocalDate MIN_REASONABLE_DATE = LocalDate.of(2000, 1, 1);
+  private static final Instant MIN_REASONABLE_INSTANT =
+      LocalDate.of(2000, 1, 1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
   private static final int MAX_FUTURE_YEARS = 50;
 
   private final InventoryItemRepository itemRepository;
@@ -168,7 +170,7 @@ public class InventoryItemService {
       Instant now,
       boolean allowRevive,
       boolean recordMovements) {
-    validateItemRequest(householdId, request);
+    validateItemRequest(householdId, request, now);
     String recipeRef = normalize(request.recipeRef());
 
     InventoryItem existing = itemRepository.findById(itemId).orElse(null);
@@ -203,6 +205,8 @@ public class InventoryItemService {
           request.printedExpiry(),
           request.expiresOn(),
           request.expirySource(),
+          request.openedAt(),
+          request.thawedAt(),
           recipeRef,
           request.portions(),
           locationSince,
@@ -237,6 +241,8 @@ public class InventoryItemService {
             request.printedExpiry(),
             request.expiresOn(),
             request.expirySource(),
+            request.openedAt(),
+            request.thawedAt(),
             recipeRef,
             request.portions(),
             userId,
@@ -303,6 +309,7 @@ public class InventoryItemService {
     ExpirySource expirySource = request == null ? null : request.expirySource();
     validateExpiry(expiresOn, expirySource, item.getPurchasedOn());
     item.changeState(ItemState.OPENED, userId, now);
+    item.markOpened(now, userId, now);
     if (expiresOn != null) {
       item.changeExpiry(expiresOn, expirySource, userId, now);
     }
@@ -326,6 +333,7 @@ public class InventoryItemService {
     ExpirySource expirySource = request == null ? null : request.expirySource();
     validateExpiry(expiresOn, expirySource, item.getPurchasedOn());
     item.changeState(ItemState.THAWED, userId, now);
+    item.markThawed(now, userId, now);
     if (expiresOn != null) {
       item.changeExpiry(expiresOn, expirySource, userId, now);
     }
@@ -415,7 +423,7 @@ public class InventoryItemService {
     }
   }
 
-  private void validateItemRequest(UUID householdId, UpsertItemRequest request) {
+  private void validateItemRequest(UUID householdId, UpsertItemRequest request, Instant now) {
     if (request.quantity() == null || request.quantity().compareTo(BigDecimal.ZERO) <= 0) {
       throw new InvalidInventoryDataException();
     }
@@ -437,6 +445,22 @@ public class InventoryItemService {
       throw new InvalidInventoryDataException();
     }
     validateExpiry(request.expiresOn(), request.expirySource(), request.purchasedOn());
+    validateReasonableInstant(request.openedAt(), now);
+    validateReasonableInstant(request.thawedAt(), now);
+  }
+
+  /**
+   * Valida los instantes de apertura/descongelación calculados por el cliente: mismo rango de
+   * cordura que las fechas (2000..hoy + 50 años). Son opcionales (filas antiguas sin timestamp).
+   */
+  private void validateReasonableInstant(Instant value, Instant now) {
+    if (value == null) {
+      return;
+    }
+    Instant max = now.atOffset(java.time.ZoneOffset.UTC).plusYears(MAX_FUTURE_YEARS).toInstant();
+    if (value.isBefore(MIN_REASONABLE_INSTANT) || value.isAfter(max)) {
+      throw new InvalidInventoryDataException();
+    }
   }
 
   /**
@@ -472,6 +496,8 @@ public class InventoryItemService {
         && Objects.equals(item.getPrintedExpiry(), request.printedExpiry())
         && Objects.equals(item.getExpiresOn(), request.expiresOn())
         && item.getExpirySource() == request.expirySource()
+        && Objects.equals(item.getOpenedAt(), request.openedAt())
+        && Objects.equals(item.getThawedAt(), request.thawedAt())
         && Objects.equals(item.getRecipeRef(), recipeRef)
         && Objects.equals(item.getPortions(), request.portions());
   }

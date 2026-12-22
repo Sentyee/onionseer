@@ -11,8 +11,20 @@ import InventoryScreen from '@/src/features/inventory/ui/InventoryScreen';
 import { ItemEditScreen, ItemNewScreen } from '@/src/features/inventory/ui/ItemFormScreen';
 import ProductsScreen from '@/src/features/inventory/ui/ProductsScreen';
 import { useInventoryUiStore } from '@/src/features/inventory/ui/inventoryUiStore';
+import type { FoodCatalogEntry, ShelfLifeRule } from '@/src/features/catalog/domain/catalog';
+import { MemoryCatalogRepository } from '../test-utils/memoryCatalogRepository';
 import { MemoryInventoryStore, createTestContext } from '../test-utils/memoryInventoryStore';
 import { renderWithProviders } from '../test-utils/render';
+
+function textOf(element: { props: { children?: unknown } }): string {
+  const children = element.props.children;
+  if (Array.isArray(children)) {
+    return children
+      .map((child) => (typeof child === 'string' || typeof child === 'number' ? String(child) : ''))
+      .join('');
+  }
+  return typeof children === 'string' || typeof children === 'number' ? String(children) : '';
+}
 
 const HOUSEHOLD: Household = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -43,12 +55,57 @@ jest.mock('expo-router', () => {
 });
 
 const mockStore = new MemoryInventoryStore();
-const mockContext = createTestContext();
+const mockCatalog = new MemoryCatalogRepository();
+const mockContext = {
+  ...createTestContext(),
+  catalog: mockCatalog,
+  timezoneFor: () => HOUSEHOLD.timezone,
+};
+
+const LECHE_FOOD: FoodCatalogEntry = {
+  id: 'food-leche',
+  nameEs: 'Leche',
+  nameEn: 'Milk',
+  foodGroup: 'LACTEO',
+  defaultUnit: 'L',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+const CALABAZA_FOOD: FoodCatalogEntry = {
+  id: 'food-calabaza',
+  nameEs: 'Calabaza',
+  nameEn: 'Pumpkin',
+  foodGroup: 'VERDURA',
+  defaultUnit: 'KG',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+function rule(
+  id: string,
+  scope: { foodId?: string; foodGroup?: ShelfLifeRule['foodGroup'] },
+  location: ShelfLifeRule['location'],
+  state: ShelfLifeRule['state'],
+  days: number,
+): ShelfLifeRule {
+  return {
+    id,
+    foodId: scope.foodId ?? null,
+    foodGroup: scope.foodGroup ?? null,
+    location,
+    state,
+    days,
+    notesEs: null,
+    notesEn: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
 
 const mockTriggerNow = jest.fn(async () => undefined);
 
 jest.mock('@/src/services', () => ({
   getAppDatabase: () => ({}),
+  getCatalogRepository: () => mockCatalog,
   getInventoryStore: () => mockStore,
   getSyncScheduler: () => ({ triggerNow: mockTriggerNow }),
   get inventoryContext() {
@@ -111,6 +168,8 @@ function seedItem(overrides: Partial<InventoryItem> = {}): InventoryItem {
     purchasedOn: null,
     printedExpiry: null,
     locationSince: '2026-06-02T10:00:00.000Z',
+    openedAt: null,
+    thawedAt: null,
     expiresOn: '2026-07-01',
     expirySource: 'USER',
     recipeRef: null,
@@ -148,6 +207,20 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockStore.clear();
   mockStore.products.set('p1', seedProduct());
+  mockCatalog.foods.clear();
+  mockCatalog.rules.clear();
+  mockCatalog.applySync(
+    [LECHE_FOOD, CALABAZA_FOOD],
+    [
+      rule('r-leche-pantry', { foodId: LECHE_FOOD.id }, 'PANTRY', 'SEALED', 7),
+      rule('r-leche-fridge-opened', { foodId: LECHE_FOOD.id }, 'FRIDGE', 'OPENED', 3),
+      rule('r-calabaza-pantry', { foodId: CALABAZA_FOOD.id }, 'PANTRY', 'SEALED', 90),
+      rule('r-calabaza-fridge-open', { foodId: CALABAZA_FOOD.id }, 'FRIDGE', 'OPENED', 5),
+      rule('r-calabaza-freezer', { foodId: CALABAZA_FOOD.id }, 'FREEZER', 'SEALED', 300),
+      rule('r-calabaza-thawed', { foodId: CALABAZA_FOOD.id }, null, 'THAWED', 2),
+    ],
+    '2026-01-01T00:00:00.000Z',
+  );
   mockHouseholds = [HOUSEHOLD];
   mockListCachedHouseholds.mockImplementation(() => mockHouseholds);
   mockSessionState = { activeHouseholdId: HOUSEHOLD.id, logout: mockLogout };
@@ -335,6 +408,32 @@ describe('InventoryScreen', () => {
     expect(getByTestId('sync-rejected-notice')).toBeTruthy();
   });
 
+  it('muestra la marca visual de caducidad según el día local del hogar', async () => {
+    mockStore.items.set(
+      'soon',
+      seedItem({ id: 'soon', location: 'PANTRY', expiresOn: '2026-06-20', expirySource: 'USER' }),
+    );
+    mockStore.items.set(
+      'today',
+      seedItem({ id: 'today', location: 'PANTRY', expiresOn: '2026-06-15', expirySource: 'USER' }),
+    );
+    mockStore.items.set(
+      'expired',
+      seedItem({
+        id: 'expired',
+        location: 'PANTRY',
+        expiresOn: '2026-06-14',
+        expirySource: 'USER',
+      }),
+    );
+
+    const { getByTestId } = await renderWithProviders(<InventoryScreen />);
+
+    expect(textOf(getByTestId('expiry-badge-soon'))).toBe('Caduca en 5 días');
+    expect(textOf(getByTestId('expiry-badge-today'))).toBe('Caduca hoy');
+    expect(textOf(getByTestId('expiry-badge-expired'))).toBe('Caducado hace 1 día');
+  });
+
   it('redirige al selector si no hay hogar activo', async () => {
     mockSessionState = { activeHouseholdId: null, logout: mockLogout };
     const { getByText } = await renderWithProviders(<InventoryScreen />);
@@ -469,6 +568,98 @@ describe('ItemFormScreen (alta)', () => {
     expect(getByText('Usa una fecha válida con formato AAAA-MM-DD.')).toBeTruthy();
     expect(mockStore.items.size).toBe(0);
   });
+
+  it('calcula la fecha con regla, la marca como manual al editarla y avisa si falta regla', async () => {
+    mockStore.products.set(
+      'pCal',
+      seedProduct({
+        id: 'pCal',
+        name: 'Calabaza',
+        catalogFoodId: CALABAZA_FOOD.id,
+        defaultUnit: 'KG',
+      }),
+    );
+    useInventoryUiStore.setState({ location: 'PANTRY' });
+    const { getByTestId, queryByTestId } = await renderWithProviders(<ItemNewScreen />);
+
+    await fireEvent.press(getByTestId('item-product-pCal'));
+    await fireEvent.changeText(getByTestId('item-quantity'), '1');
+
+    expect(getByTestId('item-expires-on').props.value).toBe('2026-09-13');
+    expect(textOf(getByTestId('item-expiry-origin'))).toBe(
+      'Origen de la caducidad: Regla de vida útil',
+    );
+    expect(queryByTestId('item-expiry-missing')).toBeNull();
+
+    await fireEvent.changeText(getByTestId('item-expires-on'), '2026-07-01');
+    expect(textOf(getByTestId('item-expiry-origin'))).toBe('Origen de la caducidad: Fecha manual');
+    await fireEvent.press(getByTestId('item-save'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    const saved = [...mockStore.items.values()][0];
+    expect(saved).toMatchObject({
+      productId: 'pCal',
+      expiresOn: '2026-07-01',
+      expirySource: 'USER',
+    });
+
+    // Sin coincidencia de catálogo ni regla: aviso visible y fecha vacía.
+    mockStore.items.clear();
+    mockStore.products.clear();
+    mockBack.mockClear();
+    const second = await renderWithProviders(<ItemNewScreen />);
+    await fireEvent.changeText(second.getByTestId('item-new-product-name'), 'Producto raro');
+    await fireEvent.changeText(second.getByTestId('item-quantity'), '1');
+    expect(second.getByTestId('item-expiry-missing')).toBeTruthy();
+    expect(second.getByTestId('item-expires-on').props.value).toBe('');
+    await fireEvent.press(second.getByTestId('item-save'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect([...mockStore.items.values()][0]).toMatchObject({
+      expiresOn: null,
+      expirySource: null,
+    });
+  });
+
+  it('sugiere el alimento al crear producto rápido y no pisa la elección manual', async () => {
+    mockStore.items.clear();
+    mockStore.products.clear();
+    useInventoryUiStore.setState({ location: 'PANTRY' });
+    const { getByTestId } = await renderWithProviders(<ItemNewScreen />);
+
+    await fireEvent.changeText(getByTestId('item-new-product-name'), 'Calabaza de mi huerto');
+    expect(textOf(getByTestId('item-new-product-catalog-selected'))).toBe(
+      'Calabaza · Sugerido automáticamente',
+    );
+
+    await fireEvent.changeText(getByTestId('item-new-product-catalog-search'), 'leche');
+    await fireEvent.press(getByTestId(`item-new-product-catalog-option-${LECHE_FOOD.id}`));
+    expect(textOf(getByTestId('item-new-product-catalog-selected'))).toBe(
+      'Leche · Elegido manualmente',
+    );
+    await fireEvent.changeText(getByTestId('item-new-product-name'), 'Calabaza de mi huerto');
+    expect(textOf(getByTestId('item-new-product-catalog-selected'))).toBe(
+      'Leche · Elegido manualmente',
+    );
+
+    await fireEvent.press(getByTestId('item-new-product-catalog-clear'));
+    expect(textOf(getByTestId('item-new-product-catalog-selected'))).toBe(
+      'Sin catálogo (producto personalizado)',
+    );
+    await fireEvent.changeText(getByTestId('item-new-product-name'), 'Calabaza');
+    expect(textOf(getByTestId('item-new-product-catalog-selected'))).toBe(
+      'Sin catálogo (producto personalizado)',
+    );
+
+    await fireEvent.changeText(getByTestId('item-quantity'), '1');
+    await fireEvent.press(getByTestId('item-save'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    const product = [...mockStore.products.values()][0];
+    expect(product.catalogFoodId).toBeNull();
+  });
+
+  it('muestra la seguridad alimentaria en el formulario', async () => {
+    const { getByTestId } = await renderWithProviders(<ItemNewScreen />);
+    expect(textOf(getByTestId('item-food-safety'))).toContain('estimaciones');
+  });
 });
 
 describe('ItemFormScreen (edición)', () => {
@@ -503,7 +694,7 @@ describe('ItemFormScreen (edición)', () => {
     });
   });
 
-  it('mueve el lote a otra ubicación sin recalcular la caducidad', async () => {
+  it('mueve el lote a otra ubicación y recalcula la caducidad', async () => {
     mockStore.items.set('i1', seedItem());
     mockSearchParams = { id: 'i1' };
     const { getByTestId } = await renderWithProviders(<ItemEditScreen />);
@@ -516,8 +707,8 @@ describe('ItemFormScreen (edición)', () => {
     const item = mockStore.items.get('i1');
     expect(item).toMatchObject({
       location: 'FREEZER',
-      expiresOn: '2026-07-01',
-      expirySource: 'USER',
+      expiresOn: null,
+      expirySource: null,
       syncStatus: 'PENDING_UPSERT',
       localRevision: 1,
     });
@@ -578,9 +769,171 @@ describe('ItemFormScreen (edición)', () => {
     await fireEvent.press(getByTestId('item-back'));
     expect(mockBack).toHaveBeenCalled();
   });
+
+  it('muestra la marca de caducidad en el detalle', async () => {
+    mockStore.items.set('i1', seedItem({ expiresOn: '2026-06-20', expirySource: 'USER' }));
+    mockSearchParams = { id: 'i1' };
+    const { getByTestId } = await renderWithProviders(<ItemEditScreen />);
+    expect(textOf(getByTestId('item-expiry-badge'))).toBe('Caduca en 5 días');
+  });
+
+  it('abre un lote SEALED de nevera y fija opened_at con movimiento OPEN', async () => {
+    mockStore.products.set(
+      'pCal',
+      seedProduct({
+        id: 'pCal',
+        name: 'Calabaza',
+        catalogFoodId: CALABAZA_FOOD.id,
+        defaultUnit: 'KG',
+      }),
+    );
+    mockStore.items.set(
+      'i1',
+      seedItem({
+        id: 'i1',
+        productId: 'pCal',
+        unit: 'KG',
+        location: 'FRIDGE',
+        state: 'SEALED',
+        expiresOn: null,
+        expirySource: null,
+        openedAt: null,
+      }),
+    );
+    mockSearchParams = { id: 'i1' };
+    const { getByTestId, queryByTestId } = await renderWithProviders(<ItemEditScreen />);
+
+    expect(queryByTestId('item-thaw')).toBeNull();
+    await fireEvent.press(getByTestId('item-open'));
+
+    const item = mockStore.items.get('i1');
+    expect(item).toMatchObject({
+      state: 'OPENED',
+      expiresOn: '2026-06-20',
+      expirySource: 'RULE',
+      syncStatus: 'PENDING_UPSERT',
+    });
+    expect(item?.openedAt).not.toBeNull();
+    expect([...mockStore.movements.values()][0]).toMatchObject({
+      type: 'OPEN',
+      quantityDeltaMilli: null,
+    });
+    expect(queryByTestId('item-open')).toBeNull();
+  });
+
+  it('descongela desde el congelador, muestra el aviso y permite moverlo a nevera conservando la fecha', async () => {
+    mockStore.products.set(
+      'pCal',
+      seedProduct({
+        id: 'pCal',
+        name: 'Calabaza',
+        catalogFoodId: CALABAZA_FOOD.id,
+        defaultUnit: 'KG',
+      }),
+    );
+    mockStore.items.set(
+      'i1',
+      seedItem({
+        id: 'i1',
+        productId: 'pCal',
+        unit: 'KG',
+        location: 'FREEZER',
+        state: 'SEALED',
+        expiresOn: '2027-04-11',
+        expirySource: 'RULE',
+        openedAt: null,
+        thawedAt: null,
+      }),
+    );
+    mockSearchParams = { id: 'i1' };
+    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(<ItemEditScreen />);
+
+    expect(queryByTestId('item-open')).toBeNull();
+    await fireEvent.press(getByTestId('item-thaw'));
+
+    expect(mockStore.items.get('i1')).toMatchObject({
+      state: 'THAWED',
+      location: 'FREEZER',
+      expiresOn: '2026-06-17',
+      expirySource: 'RULE',
+    });
+    expect(mockStore.items.get('i1')?.thawedAt).not.toBeNull();
+    expect([...mockStore.movements.values()][0]).toMatchObject({ type: 'THAW' });
+    expect(getByTestId('item-thawed-notice')).toBeTruthy();
+    expect(getByText(/no lo recongeles/)).toBeTruthy();
+    expect(queryByTestId('item-thaw')).toBeNull();
+
+    await fireEvent.press(getByTestId('item-move-fridge'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockStore.items.get('i1')).toMatchObject({
+      state: 'THAWED',
+      location: 'FRIDGE',
+      expiresOn: '2026-06-17',
+      expirySource: 'RULE',
+    });
+    expect([...mockStore.movements.values()].some((movement) => movement.type === 'MOVE')).toBe(
+      true,
+    );
+  });
 });
 
 describe('ProductsScreen', () => {
+  it('sugiere Leche al escribir el nombre, la marca como automática y guarda el vínculo', async () => {
+    mockStore.products.clear();
+    const { getByTestId } = await renderWithProviders(<ProductsScreen />);
+
+    await fireEvent.press(getByTestId('products-new'));
+    await fireEvent.changeText(getByTestId('product-name'), 'Leche Pascual desnatada');
+    expect(textOf(getByTestId('product-catalog-selected'))).toBe(
+      'Leche · Sugerido automáticamente',
+    );
+    await fireEvent.press(getByTestId('product-save'));
+    await waitFor(() => expect(mockStore.products.size).toBe(1));
+    expect([...mockStore.products.values()][0].catalogFoodId).toBe(LECHE_FOOD.id);
+  });
+
+  it('permite cambiar o quitar el alimento y no vuelve a pisar la elección manual', async () => {
+    mockStore.products.clear();
+    const { getByTestId } = await renderWithProviders(<ProductsScreen />);
+
+    await fireEvent.press(getByTestId('products-new'));
+    await fireEvent.changeText(getByTestId('product-name'), 'Leche Pascual desnatada');
+    expect(textOf(getByTestId('product-catalog-selected'))).toBe(
+      'Leche · Sugerido automáticamente',
+    );
+
+    await fireEvent.changeText(getByTestId('product-catalog-search'), 'cala');
+    await fireEvent.press(getByTestId(`product-catalog-option-${CALABAZA_FOOD.id}`));
+    expect(textOf(getByTestId('product-catalog-selected'))).toBe('Calabaza · Elegido manualmente');
+    await fireEvent.changeText(getByTestId('product-name'), 'Leche entera');
+    expect(textOf(getByTestId('product-catalog-selected'))).toBe('Calabaza · Elegido manualmente');
+
+    await fireEvent.press(getByTestId('product-catalog-clear'));
+    expect(textOf(getByTestId('product-catalog-selected'))).toBe(
+      'Sin catálogo (producto personalizado)',
+    );
+    await fireEvent.changeText(getByTestId('product-name'), 'Calabaza de mi huerto');
+    expect(textOf(getByTestId('product-catalog-selected'))).toBe(
+      'Sin catálogo (producto personalizado)',
+    );
+    await fireEvent.press(getByTestId('product-save'));
+    await waitFor(() => expect(mockStore.products.size).toBe(1));
+    expect([...mockStore.products.values()][0].catalogFoodId).toBeNull();
+  });
+
+  it('al editar un producto con catálogo no sobrescribe el vínculo al cambiar el nombre', async () => {
+    mockStore.products.set('p1', seedProduct({ catalogFoodId: LECHE_FOOD.id, name: 'Leche' }));
+    const { getByTestId } = await renderWithProviders(<ProductsScreen />);
+
+    await fireEvent.press(getByTestId('product-edit-p1'));
+    expect(textOf(getByTestId('product-catalog-selected'))).toBe('Leche · Elegido manualmente');
+    await fireEvent.changeText(getByTestId('product-name'), 'Calabaza de mi huerto');
+    expect(textOf(getByTestId('product-catalog-selected'))).toBe('Leche · Elegido manualmente');
+    await fireEvent.press(getByTestId('product-save'));
+    await waitFor(() => expect(mockStore.products.get('p1')?.name).toBe('Calabaza de mi huerto'));
+    expect(mockStore.products.get('p1')?.catalogFoodId).toBe(LECHE_FOOD.id);
+  });
+
   it('muestra el estado vacío y permite volver atrás', async () => {
     mockStore.products.clear();
     const { getByTestId, getByText } = await renderWithProviders(<ProductsScreen />);

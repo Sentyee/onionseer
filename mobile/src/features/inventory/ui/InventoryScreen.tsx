@@ -12,6 +12,7 @@ import {
   deriveSyncIndicatorStatus,
   useSyncRuntimeStore,
 } from '@/src/features/inventory/data/sync/syncStateStore';
+import { describeExpiry } from '@/src/features/inventory/domain/expiry/expiry';
 import {
   locationLabelKey,
   stateLabelKey,
@@ -21,8 +22,14 @@ import { formatMilliToQuantity } from '@/src/features/inventory/domain/quantity'
 import { listVisibleItems } from '@/src/features/inventory/domain/queries';
 import { LOCATIONS } from '@/src/features/inventory/domain/types';
 import { SyncIndicator } from '@/src/features/inventory/ui/SyncIndicator';
+import { expiryBadgeText } from '@/src/features/inventory/ui/expiryLabels';
 import { useInventoryUiStore } from '@/src/features/inventory/ui/inventoryUiStore';
-import { getAppDatabase, getInventoryStore, getSyncScheduler } from '@/src/services';
+import {
+  getAppDatabase,
+  getInventoryStore,
+  getSyncScheduler,
+  inventoryContext,
+} from '@/src/services';
 
 export default function InventoryScreen() {
   const { t } = useTranslation();
@@ -109,6 +116,7 @@ export default function InventoryScreen() {
   };
 
   const trimmedQuery = query.trim();
+  const nowIso = inventoryContext.now();
 
   return (
     <ScreenContainer
@@ -233,6 +241,8 @@ export default function InventoryScreen() {
             const quantityText = `${formatMilliToQuantity(item.quantityMilli)} ${t(
               unitLabelKey(item.unit),
             )}`;
+            const status = describeExpiry(item.expiresOn, nowIso, household.timezone);
+            const expiryLabel = expiryBadgeText(t, status);
             return (
               <Pressable
                 key={item.id}
@@ -258,6 +268,17 @@ export default function InventoryScreen() {
                         ? t('inventory.expiresOn', { date: item.expiresOn })
                         : t('inventory.noExpiry')}
                     </Text>
+                    {expiryLabel ? (
+                      <Text
+                        testID={`expiry-badge-${item.id}`}
+                        variant="labelMedium"
+                        style={
+                          status.kind === 'expired' ? { color: theme.colors.error } : undefined
+                        }
+                      >
+                        {expiryLabel}
+                      </Text>
+                    ) : null}
                   </Card.Content>
                 </Card>
               </Pressable>

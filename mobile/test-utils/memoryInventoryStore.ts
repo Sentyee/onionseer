@@ -395,6 +395,8 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
           purchasedOn: remote.purchasedOn,
           printedExpiry: remote.printedExpiry,
           locationSince: remote.locationSince,
+          openedAt: remote.openedAt,
+          thawedAt: remote.thawedAt,
           expiresOn: remote.expiresOn,
           expirySource: remote.expirySource,
           recipeRef: remote.recipeRef,

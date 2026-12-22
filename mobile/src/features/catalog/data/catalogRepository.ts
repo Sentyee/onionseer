@@ -139,6 +139,15 @@ export function createSqliteCatalogRepository(db: AppDatabase): CatalogRepositor
       return db.select().from(foodCatalog).orderBy(asc(foodCatalog.nameEs)).all().map(foodFromRow);
     },
 
+    getFood(foodId: string): FoodCatalogEntry | null {
+      const row: FoodRow | undefined = db
+        .select()
+        .from(foodCatalog)
+        .where(eq(foodCatalog.id, foodId))
+        .get();
+      return row ? foodFromRow(row) : null;
+    },
+
     searchFoods(query) {
       return searchFoodCatalog(this.listFoods(), query);
     },

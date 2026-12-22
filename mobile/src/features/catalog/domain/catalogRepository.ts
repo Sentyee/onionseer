@@ -12,6 +12,7 @@ export interface CatalogRepository {
     lastSyncedAt: string | null,
   ): void;
   listFoods(): FoodCatalogEntry[];
+  getFood(foodId: string): FoodCatalogEntry | null;
   searchFoods(query: string): FoodCatalogEntry[];
   listRules(): ShelfLifeRule[];
 }

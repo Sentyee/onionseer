@@ -23,6 +23,8 @@ public record InventoryItemResponse(
     Instant locationSince,
     LocalDate expiresOn,
     ExpirySource expirySource,
+    Instant openedAt,
+    Instant thawedAt,
     String recipeRef,
     Integer portions,
     Instant createdAt,

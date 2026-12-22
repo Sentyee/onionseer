@@ -39,6 +39,8 @@ export interface RemoteItem {
   purchasedOn: string | null;
   printedExpiry: string | null;
   locationSince: string;
+  openedAt: string | null;
+  thawedAt: string | null;
   expiresOn: string | null;
   expirySource: InventoryItem['expirySource'];
   recipeRef: string | null;

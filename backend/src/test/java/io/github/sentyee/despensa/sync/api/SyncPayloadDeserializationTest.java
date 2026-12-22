@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 /** La app envía los decimales como strings exactos; Jackson debe aceptarlos como BigDecimal. */
 class SyncPayloadDeserializationTest {
 
-  private final ObjectMapper objectMapper = new ObjectMapper();
+  private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
   @Test
   void acceptsDecimalStringsInSyncPayloads() throws Exception {
@@ -34,9 +34,11 @@ class SyncPayloadDeserializationTest {
         objectMapper.readValue(
             """
             {"productId":"11111111-1111-4111-8111-111111111111","kind":"INGREDIENT",\
-            "quantity":"2.5","unit":"L","location":"FRIDGE","state":"SEALED"}
+            "quantity":"2.5","unit":"L","location":"FRIDGE","state":"OPENED",\
+            "openedAt":"2026-05-01T08:00:00Z"}
             """,
             UpsertItemRequest.class);
     assertThat(item.quantity()).isEqualByComparingTo("2.5");
+    assertThat(item.openedAt()).isEqualTo(java.time.Instant.parse("2026-05-01T08:00:00Z"));
   }
 }

@@ -436,6 +436,8 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
               purchasedOn: remote.purchasedOn,
               printedExpiry: remote.printedExpiry,
               locationSince: remote.locationSince,
+              openedAt: remote.openedAt,
+              thawedAt: remote.thawedAt,
               expiresOn: remote.expiresOn,
               expirySource: remote.expirySource,
               recipeRef: remote.recipeRef,

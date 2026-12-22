@@ -210,6 +210,8 @@ describe('sincronización del catálogo', () => {
     expect(repository.listFoods()).toHaveLength(3);
     expect(repository.searchFoods('calabaza')).toEqual([CALABAZA]);
     expect(repository.searchFoods('pumpkin')).toEqual([CALABAZA]);
+    expect(repository.getFood(CALABAZA.id)).toEqual(CALABAZA);
+    expect(repository.getFood('desconocido')).toBeNull();
     expect(repository.listRules().find((rule) => rule.id === CALABAZA_PANTRY.id)).toEqual(
       CALABAZA_PANTRY,
     );

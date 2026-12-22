@@ -56,6 +56,12 @@ public class InventoryItem {
   @Column(name = "location_since", nullable = false)
   private Instant locationSince;
 
+  @Column(name = "opened_at")
+  private Instant openedAt;
+
+  @Column(name = "thawed_at")
+  private Instant thawedAt;
+
   @Column(name = "expires_on")
   private LocalDate expiresOn;
 
@@ -98,6 +104,8 @@ public class InventoryItem {
       LocalDate printedExpiry,
       LocalDate expiresOn,
       ExpirySource expirySource,
+      Instant openedAt,
+      Instant thawedAt,
       String recipeRef,
       Integer portions,
       UUID actor,
@@ -113,6 +121,8 @@ public class InventoryItem {
     this.purchasedOn = purchasedOn;
     this.printedExpiry = printedExpiry;
     this.locationSince = now;
+    this.openedAt = openedAt;
+    this.thawedAt = thawedAt;
     this.expiresOn = expiresOn;
     this.expirySource = expirySource;
     this.recipeRef = recipeRef;
@@ -133,6 +143,8 @@ public class InventoryItem {
       LocalDate printedExpiry,
       LocalDate expiresOn,
       ExpirySource expirySource,
+      Instant openedAt,
+      Instant thawedAt,
       String recipeRef,
       Integer portions,
       Instant locationSince,
@@ -146,6 +158,8 @@ public class InventoryItem {
     this.state = state;
     this.purchasedOn = purchasedOn;
     this.printedExpiry = printedExpiry;
+    this.openedAt = openedAt;
+    this.thawedAt = thawedAt;
     this.expiresOn = expiresOn;
     this.expirySource = expirySource;
     this.recipeRef = recipeRef;
@@ -164,6 +178,20 @@ public class InventoryItem {
 
   public void changeState(ItemState newState, UUID actor, Instant now) {
     this.state = newState;
+    this.updatedAt = now;
+    this.updatedBy = actor;
+  }
+
+  /** Abrir fija el instante de apertura que usará el cliente para calcular la caducidad. */
+  public void markOpened(Instant openedAt, UUID actor, Instant now) {
+    this.openedAt = openedAt;
+    this.updatedAt = now;
+    this.updatedBy = actor;
+  }
+
+  /** Descongelar fija el instante de descongelación que usará el cliente. */
+  public void markThawed(Instant thawedAt, UUID actor, Instant now) {
+    this.thawedAt = thawedAt;
     this.updatedAt = now;
     this.updatedBy = actor;
   }
@@ -237,6 +265,14 @@ public class InventoryItem {
 
   public Instant getLocationSince() {
     return locationSince;
+  }
+
+  public Instant getOpenedAt() {
+    return openedAt;
+  }
+
+  public Instant getThawedAt() {
+    return thawedAt;
   }
 
   public LocalDate getExpiresOn() {

@@ -6,6 +6,8 @@
  * como enteros en milésimas (`*Milli`) para evitar errores de coma flotante.
  */
 
+import type { FoodCatalogEntry, ShelfLifeRule } from '@/src/features/catalog/domain/catalog';
+
 export const LOCATIONS = ['PANTRY', 'FRIDGE', 'FREEZER'] as const;
 export type Location = (typeof LOCATIONS)[number];
 
@@ -70,6 +72,8 @@ export interface InventoryItem {
   purchasedOn: string | null;
   printedExpiry: string | null;
   locationSince: string;
+  openedAt: string | null;
+  thawedAt: string | null;
   expiresOn: string | null;
   expirySource: ExpirySource | null;
   recipeRef: string | null;
@@ -103,6 +107,7 @@ export interface ProductInput {
   name: string;
   barcode?: string | null;
   defaultUnit: Unit;
+  catalogFoodId?: string | null;
   isPriority?: boolean;
   minQuantityMilli?: number | null;
 }
@@ -118,16 +123,25 @@ export interface ItemDetailsInput {
   state: ItemState;
   purchasedOn: string | null;
   printedExpiry: string | null;
-  /** Si viene informado, en 2c la fuente siempre es USER. */
   expiresOn: string | null;
+  /**
+   * true si el usuario tocó la fecha de caducidad: se guarda como USER (o se
+   * borra si queda vacía). false o ausente con expiresOn informado mantiene el
+   * comportamiento manual clásico; false sin fecha deja que el motor calcule.
+   */
+  expiryEdited?: boolean;
   recipeRef: string | null;
   portions: number | null;
 }
 
-/** Dependencias puras de los casos de uso: reloj y generador de UUID. */
+/** Dependencias puras de los casos de uso: reloj, UUID y datos para la caducidad. */
 export interface InventoryContext {
   now(): string;
   newId(): string;
+  /** Catálogo/rules cacheados para calcular la vida útil; ausente = sin reglas. */
+  catalog?: ExpiryCatalogLookup;
+  /** Zona horaria del hogar (IANA); por defecto UTC si no se inyecta. */
+  timezoneFor?: (householdId: string) => string;
 }
 
 /** Resultado de crear o editar un lote (y su producto si se creó al vuelo). */
@@ -164,6 +178,12 @@ export interface InventoryStore {
   ): void;
   deleteItemHard(householdId: string, itemId: string): void;
   deleteProductHard(householdId: string, productId: string): void;
+}
+
+/** Acceso de solo lectura al catálogo y reglas cacheados que necesita la caducidad. */
+export interface ExpiryCatalogLookup {
+  getFood(foodId: string): FoodCatalogEntry | null;
+  listRules(): readonly ShelfLifeRule[];
 }
 
 export function isLocation(value: unknown): value is Location {

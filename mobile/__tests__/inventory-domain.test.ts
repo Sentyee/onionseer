@@ -97,6 +97,8 @@ function itemSeed(overrides: Partial<InventoryItem> = {}): InventoryItem {
     purchasedOn: null,
     printedExpiry: null,
     locationSince: '2026-01-02T10:00:00.000Z',
+    openedAt: null,
+    thawedAt: null,
     expiresOn: '2026-07-01',
     expirySource: 'USER',
     recipeRef: null,
@@ -210,11 +212,26 @@ describe('validaciones de formularios de inventario', () => {
       name: 'Leche',
       barcode: null,
       defaultUnit: 'L',
+      catalogFoodId: null,
     });
     expect(normalizeProductForm({ name: ' Leche ', barcode: ' 123 ', defaultUnit: 'L' })).toEqual({
       name: 'Leche',
       barcode: '123',
       defaultUnit: 'L',
+      catalogFoodId: null,
+    });
+    expect(
+      normalizeProductForm({
+        name: 'Leche',
+        barcode: '',
+        defaultUnit: 'L',
+        catalogFoodId: ' food-1 ',
+      }),
+    ).toEqual({
+      name: 'Leche',
+      barcode: null,
+      defaultUnit: 'L',
+      catalogFoodId: 'food-1',
     });
   });
 
@@ -376,6 +393,7 @@ describe('validaciones de formularios de inventario', () => {
       purchasedOn: '2026-06-01',
       printedExpiry: null,
       expiresOn: '2026-07-01',
+      expiryEdited: true,
       recipeRef: null,
       portions: null,
     });
@@ -391,6 +409,7 @@ describe('validaciones de formularios de inventario', () => {
       name: 'Yogur',
       barcode: '123',
       defaultUnit: 'UNIT',
+      catalogFoodId: null,
       isPriority: false,
       minQuantityMilli: null,
     });
@@ -819,7 +838,12 @@ describe('casos de uso de lotes', () => {
     );
 
     const result = updateItem(store, context, HOUSEHOLD, 'item-1', {
-      ...itemInput({ quantityMilli: 1000, printedExpiry: '2026-09-01', expiresOn: null }),
+      ...itemInput({
+        quantityMilli: 1000,
+        printedExpiry: '2026-09-01',
+        expiresOn: null,
+        expiryEdited: true,
+      }),
     });
 
     expect(result.movement.quantityDeltaMilli).toBe(0);
@@ -856,17 +880,18 @@ describe('casos de uso de lotes', () => {
     );
   });
 
-  it('mueve un lote con movimiento MOVE, actualiza location_since y no recalcula caducidad', () => {
+  it('mueve un lote con movimiento MOVE, actualiza location_since y recalcula la caducidad', () => {
     store.items.set('item-1', itemSeed({ expiresOn: '2026-07-01', expirySource: 'USER' }));
 
+    // Sin reglas de vida útil en el contexto, el recálculo deja la fecha vacía.
     const result = moveItem(store, context, HOUSEHOLD, 'item-1', 'FREEZER');
 
     expect(result.item).toMatchObject({
       location: 'FREEZER',
       locationSince: '2026-06-15T10:00:00.000Z',
       updatedAt: '2026-06-15T10:00:00.000Z',
-      expiresOn: '2026-07-01',
-      expirySource: 'USER',
+      expiresOn: null,
+      expirySource: null,
       syncStatus: 'PENDING_UPSERT',
       localRevision: 1,
     });
