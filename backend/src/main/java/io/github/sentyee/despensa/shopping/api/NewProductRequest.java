@@ -19,6 +19,7 @@ public record NewProductRequest(
     UUID catalogFoodId,
     @NotBlank @Size(max = 120) String name,
     @Size(max = 64) String barcode,
+    String foodGroup,
     @NotNull Unit defaultUnit,
     @JsonProperty("isPriority") boolean isPriority,
     @DecimalMin(value = "0", inclusive = false) @Digits(integer = 9, fraction = 3)

@@ -2,6 +2,7 @@ package io.github.sentyee.despensa.catalog.service;
 
 import io.github.sentyee.despensa.catalog.api.FoodResponse;
 import io.github.sentyee.despensa.catalog.api.ShelfLifeRuleResponse;
+import io.github.sentyee.despensa.catalog.domain.CatalogFoodRef;
 import io.github.sentyee.despensa.catalog.domain.FoodCatalog;
 import io.github.sentyee.despensa.catalog.mapper.CatalogMapper;
 import io.github.sentyee.despensa.catalog.repository.FoodCatalogRepository;
@@ -13,6 +14,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +43,21 @@ public class CatalogService {
   @Transactional(readOnly = true)
   public boolean existsFood(UUID foodId) {
     return foodCatalogRepository.existsById(foodId);
+  }
+
+  @Transactional(readOnly = true)
+  public Optional<String> findFoodGroup(UUID foodId) {
+    return foodCatalogRepository.findById(foodId).map(FoodCatalog::getFoodGroup);
+  }
+
+  @Transactional(readOnly = true)
+  public List<CatalogFoodRef> listFoodRefs() {
+    return foodCatalogRepository.findAllByOrderByNameEsAsc().stream()
+        .map(
+            food ->
+                new CatalogFoodRef(
+                    food.getId(), food.getNameEs(), food.getNameEn(), food.getFoodGroup()))
+        .toList();
   }
 
   @Transactional(readOnly = true)

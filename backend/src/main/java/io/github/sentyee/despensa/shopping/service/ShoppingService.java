@@ -239,6 +239,7 @@ public class ShoppingService {
                     productRequest.catalogFoodId(),
                     productRequest.name(),
                     productRequest.barcode(),
+                    productRequest.foodGroup(),
                     productRequest.defaultUnit(),
                     productRequest.isPriority(),
                     productRequest.minQuantity()));

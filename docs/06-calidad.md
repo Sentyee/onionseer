@@ -4,20 +4,23 @@
 - **Backend:** JUnit 5, Mockito, Testcontainers (PostgreSQL real) y ArchUnit (reglas de dependencia entre capas y módulos).
 - **App:** Jest y React Native Testing Library (dominio, hooks y pantallas clave). El módulo de caducidad requiere tests exhaustivos.
 - Escribe los tests a la vez que el código (o antes). Sobre todo en caducidad y sincronización.
+- Estado al cerrar el tramo 5a: backend 122 tests con `mvn verify` (incluye Spotless y ArchUnit); app 250 tests en 22 suites con Node 22 sin cambios (5b añadirá los tests del escáner). El cierre de la Fase 4 fue backend 94 tests y app 250 tests.
 
 ## CI (GitHub Actions)
-- Dos flujos: `backend.yml` (compilar y tests) y `mobile.yml` (lint, `tsc --noEmit` y tests), en cada push y PR.
+- Dos flujos: `backend.yml` (Java 21, `mvn -B verify`: compilar, tests, ArchUnit y Spotless) y `mobile.yml` (Node 22, `npm ci`, ESLint/Prettier, `tsc --noEmit` y Jest), en cada push y PR.
 
 ## Calidad de código
-- Backend: Spotless o Checkstyle. App: ESLint, Prettier y TypeScript estricto.
+- Backend: Spotless con google-java-format. App: ESLint, Prettier y TypeScript estricto.
 - Commits con Conventional Commits (`feat:`, `fix:`...). Una etiqueta de versión al cerrar cada fase (`v0.1`, `v0.2`...).
 
 ## Dependencias
-- Backend: Maven BOM. App: `package-lock.json`; librerías de Expo con `npx expo install` para alinearlas con el SDK. Verificar versiones en la documentación oficial, no de memoria.
+- Backend: Spring Boot 3.5.16 como parent; dependencias con versión explícita cuando haga falta (JJWT 0.13.0 sin importar su BOM para no pisar Jackson). Migración a Spring Boot 4.1 prevista para la Fase 9. App: `package-lock.json`; librerías de Expo con `npx expo install` para alinearlas con el SDK. Verificar versiones en la documentación oficial, no de memoria.
 
 ## Seguridad y secretos
-- Secretos fuera de git (`.env`, `google-services.json`, claves de APIs).
-- Contraseñas con BCrypt, JWT con refresh token, tokens en `expo-secure-store`, permisos por rol de hogar.
+- Secretos fuera de git: `.env` y `.env.*` (salvo `.env.example`), `google-services.json`, `GoogleService-Info.plist`, keystores y certificados (`*.jks`, `*.keystore`, `*.p12`, `*.p8`, `*.key`, `*.pem`).
+- Valores de desarrollo en `application.yml` (secreto JWT) y `docker-compose.yml` (contraseña de PostgreSQL) son solo locales; en producción `JWT_SECRET`, `DB_PASSWORD` y credenciales FCM (`FIREBASE_*` o `FIREBASE_CREDENTIALS_PATH`) deben venir de variables de entorno o secretos de EAS. Con perfil `prod`/modo `firebase`, el arranque falla si faltan credenciales FCM.
+- Contraseñas con BCrypt, JWT con refresh token rotatorio, tokens en `expo-secure-store`, permisos por rol de hogar y 404 para recursos ajenos.
+- Pendiente de Fase 9: rate limiting en `/auth/*` y llamadas externas, recuperación de contraseña (requiere proveedor de email) y endurecer el arranque en producción si se usa el secreto JWT de desarrollo. La consulta a Open Food Facts (5a) lleva `User-Agent` configurable, timeouts, caché Caffeine en memoria (positiva y negativa, sin cachear errores) y no reintenta ante fallos.
 
 ## UI
 - Material 3 (React Native Paper), modo oscuro, estados de carga, error y vacío cuidados, accesibilidad básica.

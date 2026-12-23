@@ -255,6 +255,45 @@ class SyncIntegrationTest extends InventoryTestSupport {
   }
 
   @Test
+  void pushAcceptsOptionalFoodGroupAndRejectsInvalidOne() throws Exception {
+    UserSession ana = registerUser();
+    HouseholdResponse casa = createHousehold(ana, "Casa de Ana");
+    UUID productId = UUID.randomUUID();
+    Map<String, Object> payload = productBody("Yogur natural");
+    payload.put("foodGroup", "LACTEO");
+
+    JsonNode result =
+        pushChanges(ana, casa.id(), List.of(change("product", productId, "UPSERT", payload)));
+    assertThat(statuses(result)).containsExactly("APPLIED");
+
+    JsonNode pulled = pull(ana, casa.id(), null);
+    JsonNode product = changeOf(pulled, "product", productId);
+    assertThat(product.get("payload").get("foodGroup").asText()).isEqualTo("LACTEO");
+
+    UUID invalidId = UUID.randomUUID();
+    Map<String, Object> invalid = productBody("Inventado");
+    invalid.put("foodGroup", "INVENTADO");
+    JsonNode rejected =
+        pushChanges(ana, casa.id(), List.of(change("product", invalidId, "UPSERT", invalid)));
+    assertThat(statuses(rejected)).containsExactly("REJECTED");
+    assertThat(rejected.get("results").get(0).get("reason").asText()).isEqualTo("INVALID_PAYLOAD");
+    assertThat(countProduct(invalidId)).isZero();
+
+    UUID lecheId = UUID.fromString("00000000-0000-4000-8000-000000000133");
+    UUID mismatchId = UUID.randomUUID();
+    Map<String, Object> mismatch = productBody("Leche");
+    mismatch.put("catalogFoodId", lecheId);
+    mismatch.put("foodGroup", "FRUTA");
+    mismatch.put("defaultUnit", "L");
+    JsonNode mismatchResult =
+        pushChanges(ana, casa.id(), List.of(change("product", mismatchId, "UPSERT", mismatch)));
+    assertThat(statuses(mismatchResult)).containsExactly("REJECTED");
+    assertThat(mismatchResult.get("results").get(0).get("reason").asText())
+        .isEqualTo("INVALID_PAYLOAD");
+    assertThat(countProduct(mismatchId)).isZero();
+  }
+
+  @Test
   void movementDuplicatesRejectsDeletesAndForeignItems() throws Exception {
     UserSession ana = registerUser();
     HouseholdResponse casa = createHousehold(ana, "Casa de Ana");

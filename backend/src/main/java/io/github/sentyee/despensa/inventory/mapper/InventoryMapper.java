@@ -18,6 +18,7 @@ public class InventoryMapper {
         product.getCatalogFoodId(),
         product.getName(),
         product.getBarcode(),
+        product.getFoodGroup(),
         product.getDefaultUnit(),
         product.isPriority(),
         product.getMinQuantity(),

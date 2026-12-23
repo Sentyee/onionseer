@@ -1,9 +1,12 @@
 package io.github.sentyee.despensa.common.api;
 
 import io.github.sentyee.despensa.common.domain.AlreadyMemberException;
+import io.github.sentyee.despensa.common.domain.BarcodeNotFoundException;
+import io.github.sentyee.despensa.common.domain.BarcodeProviderUnavailableException;
 import io.github.sentyee.despensa.common.domain.DuplicateEmailException;
 import io.github.sentyee.despensa.common.domain.ForbiddenOperationException;
 import io.github.sentyee.despensa.common.domain.InsufficientQuantityException;
+import io.github.sentyee.despensa.common.domain.InvalidBarcodeException;
 import io.github.sentyee.despensa.common.domain.InvalidCatalogQueryException;
 import io.github.sentyee.despensa.common.domain.InvalidCredentialsException;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
@@ -91,6 +94,21 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(InvalidCatalogQueryException.class)
   ProblemDetail handleInvalidCatalogQuery(Locale locale) {
     return problem(HttpStatus.BAD_REQUEST, "error.invalid.catalog.query", locale);
+  }
+
+  @ExceptionHandler(InvalidBarcodeException.class)
+  ProblemDetail handleInvalidBarcode(Locale locale) {
+    return problem(HttpStatus.BAD_REQUEST, "error.invalid.barcode", locale);
+  }
+
+  @ExceptionHandler(BarcodeNotFoundException.class)
+  ProblemDetail handleBarcodeNotFound(Locale locale) {
+    return problem(HttpStatus.NOT_FOUND, "error.barcode.not.found", locale);
+  }
+
+  @ExceptionHandler(BarcodeProviderUnavailableException.class)
+  ProblemDetail handleBarcodeProviderUnavailable(Locale locale) {
+    return problem(HttpStatus.SERVICE_UNAVAILABLE, "error.barcode.provider.unavailable", locale);
   }
 
   @ExceptionHandler(InvalidInventoryDataException.class)

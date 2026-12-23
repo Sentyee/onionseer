@@ -1,5 +1,6 @@
 package io.github.sentyee.despensa.inventory.service;
 
+import io.github.sentyee.despensa.catalog.domain.FoodGroups;
 import io.github.sentyee.despensa.catalog.service.CatalogService;
 import io.github.sentyee.despensa.common.api.PagedResponse;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
@@ -92,7 +93,7 @@ public class ProductService {
       UUID householdId, UUID userId, UUID productId, UpsertProductRequest request) {
     access.lockAsMember(householdId, userId);
     Instant now = clock.now();
-    validateRequest(request);
+    String foodGroup = validateRequest(request);
     Product existing = productRepository.findById(productId).orElse(null);
     if (existing != null) {
       if (!existing.getHouseholdId().equals(householdId)) {
@@ -107,6 +108,7 @@ public class ProductService {
             request.catalogFoodId(),
             request.name().trim(),
             normalize(request.barcode()),
+            foodGroup,
             request.defaultUnit(),
             request.isPriority(),
             request.minQuantity(),
@@ -124,7 +126,7 @@ public class ProductService {
       UUID householdId, UUID userId, UUID productId, UpsertProductRequest request) {
     access.lockAsMember(householdId, userId);
     Instant now = clock.now();
-    validateRequest(request);
+    String foodGroup = validateRequest(request);
 
     String name = request.name().trim();
     String barcode = normalize(request.barcode());
@@ -134,7 +136,7 @@ public class ProductService {
         throw new ResourceNotFoundException();
       }
       boolean deleted = existing.getDeletedAt() != null;
-      if (!deleted && sameDetails(existing, request, name, barcode)) {
+      if (!deleted && sameDetails(existing, request, name, barcode, foodGroup)) {
         return;
       }
       if (deleted) {
@@ -144,6 +146,7 @@ public class ProductService {
           request.catalogFoodId(),
           name,
           barcode,
+          foodGroup,
           request.defaultUnit(),
           request.isPriority(),
           request.minQuantity(),
@@ -159,6 +162,7 @@ public class ProductService {
             request.catalogFoodId(),
             name,
             barcode,
+            foodGroup,
             request.defaultUnit(),
             request.isPriority(),
             request.minQuantity(),
@@ -189,7 +193,7 @@ public class ProductService {
 
   private ProductResponse applyUpsert(
       UUID householdId, UUID userId, UUID productId, UpsertProductRequest request, Instant now) {
-    validateRequest(request);
+    String foodGroup = validateRequest(request);
 
     String name = request.name().trim();
     String barcode = normalize(request.barcode());
@@ -204,6 +208,7 @@ public class ProductService {
           request.catalogFoodId(),
           name,
           barcode,
+          foodGroup,
           request.defaultUnit(),
           request.isPriority(),
           request.minQuantity(),
@@ -219,6 +224,7 @@ public class ProductService {
             request.catalogFoodId(),
             name,
             barcode,
+            foodGroup,
             request.defaultUnit(),
             request.isPriority(),
             request.minQuantity(),
@@ -247,7 +253,12 @@ public class ProductService {
     recalculationPort.recalculate(householdId, userId, now);
   }
 
-  private void validateRequest(UpsertProductRequest request) {
+  /**
+   * Valida la petición y devuelve el grupo que se guarda: si hay alimento del catálogo, el grupo se
+   * deriva de él (y un grupo explícito distinto es inválido); si no, se usa el grupo opcional
+   * enviado por el cliente.
+   */
+  private String validateRequest(UpsertProductRequest request) {
     if (request.isPriority() && request.minQuantity() == null) {
       throw new InvalidInventoryDataException();
     }
@@ -255,19 +266,35 @@ public class ProductService {
     if (minQuantity != null && minQuantity.compareTo(BigDecimal.ZERO) <= 0) {
       throw new InvalidInventoryDataException();
     }
-    if (request.catalogFoodId() != null && !catalogService.existsFood(request.catalogFoodId())) {
-      throw new InvalidInventoryDataException();
-    }
     if (request.name().trim().isEmpty()) {
       throw new InvalidInventoryDataException();
     }
+    if (request.foodGroup() != null && !FoodGroups.isValid(request.foodGroup())) {
+      throw new InvalidInventoryDataException();
+    }
+    if (request.catalogFoodId() != null) {
+      String catalogGroup =
+          catalogService
+              .findFoodGroup(request.catalogFoodId())
+              .orElseThrow(InvalidInventoryDataException::new);
+      if (request.foodGroup() != null && !request.foodGroup().equals(catalogGroup)) {
+        throw new InvalidInventoryDataException();
+      }
+      return catalogGroup;
+    }
+    return request.foodGroup();
   }
 
   private boolean sameDetails(
-      Product product, UpsertProductRequest request, String name, String barcode) {
+      Product product,
+      UpsertProductRequest request,
+      String name,
+      String barcode,
+      String foodGroup) {
     return Objects.equals(product.getCatalogFoodId(), request.catalogFoodId())
         && product.getName().equals(name)
         && Objects.equals(product.getBarcode(), barcode)
+        && Objects.equals(product.getFoodGroup(), foodGroup)
         && product.getDefaultUnit() == request.defaultUnit()
         && product.isPriority() == request.isPriority()
         && (Objects.equals(product.getMinQuantity(), request.minQuantity())

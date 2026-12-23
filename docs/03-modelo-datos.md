@@ -2,46 +2,49 @@
 
 ## Convenciones
 - UUID generados en el CLIENTE (para crear datos sin conexión).
-- Toda tabla sincronizada lleva `household_id`, `created_at`, `updated_at`, `updated_by` y `deleted_at` (borrado lógico, necesario para propagar borrados).
+- Toda tabla sincronizada del hogar lleva `household_id`. Productos, lotes y lista llevan `created_at`, `updated_at`, `updated_by` y `deleted_at` (borrado lógico, necesario para propagar borrados). Excepciones: `inventory_movements` es append-only (`created_at`, `user_id`, sin `updated_at` ni `deleted_at`); las tablas de identidad y hogares no se sincronizan (borrados físicos/cascada); `food_catalog` y `shelf_life_rules` son globales de solo lectura.
 - `updated_at` lo pone SIEMPRE el servidor.
 - Enums como VARCHAR con CHECK (no tipos ENUM de Postgres).
 - Dinero como NUMERIC(10,2); la moneda es del hogar. Marcas de tiempo en UTC; fechas de caducidad como DATE.
-- Sincronización: `WHERE household_id = ? AND updated_at > :ultima_sync`.
-- En la app, el esquema local de SQLite (Drizzle) refleja las tablas sincronizadas, con una columna de estado de sincronización (pendiente/sincronizado) por fila.
+- Sincronización por cursor opaco con tupla `(updated_at, entidad, id)` (detalle en `docs/05-api.md` y `docs/08-tramos-fases-2-4.md`); los borrados lógicos viajan como `DELETE` con payload completo.
+- En la app, el esquema local de SQLite (Drizzle) refleja las tablas sincronizadas con `sync_status` (`SYNCED|PENDING_UPSERT|PENDING_DELETE|REJECTED`), `local_revision`, `rejected_reason` y `ever_synced` (migraciones Drizzle `0000`–`0004`). Además cachea `households`, `app_settings`, `sync_state`, `food_catalog`, `shelf_life_rules` y `catalog_sync_state`.
 
 ## Identidad y hogares
 | Tabla | Campos principales |
 |---|---|
-| `users` | email (único), password_hash, display_name, locale (es/en) |
-| `user_dietary_profile` | user_id, diet_type, allergies (array) |
-| `refresh_tokens` | user_id, token_hash, expires_at, revoked |
-| `device_tokens` | user_id, fcm_token, last_seen (varios móviles por usuario) |
-| `households` | name, currency, timezone |
-| `household_members` | household_id, user_id, role (ADMIN/MEMBER), joined_at |
-| `household_invitations` | household_id, code, expires_at, created_by, used_at |
+| `users` | email (único, en minúsculas), password_hash, display_name, locale (es/en), created_at |
+| `user_dietary_profile` | user_id (PK/FK), diet_type (sin CHECK; valores admitidos pendientes), allergies (TEXT[]), created_at, updated_at |
+| `refresh_tokens` | user_id, token_hash (SHA-256, nunca en claro), expires_at, revoked, created_at |
+| `device_tokens` | id, user_id, fcm_token (≤512), last_seen, created_at; único `(user_id, fcm_token)`; endpoints en 3c |
+| `households` | name, currency (por defecto `EUR`), timezone (por defecto `Europe/Madrid`), created_at, updated_at |
+| `household_members` | household_id, user_id (PK compuesta), role (ADMIN/MEMBER), joined_at |
+| `household_invitations` | household_id, code (10 caracteres, único, mayúsculas), expires_at (7 días por defecto), created_by, used_at, used_by, created_at |
 
-Las alergias se guardan por usuario; al recomendar recetas se usa la UNIÓN de las alergias de todos los miembros del hogar.
+Las alergias se guardan por usuario; al recomendar recetas se usa la UNIÓN de las alergias de todos los miembros del hogar. `diet_type` admite `NULL` y no tiene CHECK porque los valores no están definidos.
 
 ## Catálogo global (solo lectura, sincronizado a la app)
 | Tabla | Campos principales |
 |---|---|
-| `food_catalog` | name_es, name_en, food_group, default_unit |
-| `shelf_life_rules` | food_id o food_group (exactamente uno), location (NULL solo en THAWED), state (SEALED/OPENED/THAWED), days (>0), notes_es/notes_en |
+| `food_catalog` | id, name_es, name_en, food_group, default_unit, created_at, updated_at |
+| `shelf_life_rules` | food_id o food_group (exactamente uno), location (NULL solo en THAWED), state (SEALED/OPENED/THAWED), days (>0), notes_es/notes_en, created_at, updated_at |
 
-`food_group`: FRUTA, VERDURA, PROTEINA, CEREAL, LEGUMBRE, LACTEO, GRASA, PLATO_PREPARADO, OTROS. El seed inicial de ~200 alimentos y las reglas llegan en la Fase 3; las reglas se buscan primero por alimento y después por grupo, con la combinación exacta de ubicación y estado (`THAWED` sin ubicación). No puede haber reglas duplicadas para el mismo ámbito/ubicación/estado. Ver `docs/04-caducidad.md` y `docs/09-fase-3-tramos.md`.
+`food_group`: FRUTA, VERDURA, PROTEINA, CEREAL, LEGUMBRE, LACTEO, GRASA, PLATO_PREPARADO, OTROS. Implementado en `V5__catalog_and_shelf_life.sql`: seed de 200 alimentos con UUID fijos y 127 reglas (63 de grupo y 64 específicas, incluidas las de Calabaza), con `created_at`/`updated_at` fijados a `2026-01-01T00:00:00Z`. Las reglas se buscan primero por alimento y después por grupo, con la combinación exacta de ubicación y estado (`THAWED` sin ubicación). No puede haber reglas duplicadas para el mismo ámbito/ubicación/estado (índices únicos parciales con `COALESCE(location,'')`). La app las cachea en SQLite (migración `0002`) y las reglas se refrescan con `since`. Ver `docs/04-caducidad.md` y `docs/08-tramos-fases-2-4.md`.
 
 ## Inventario (sincronizado)
 | Tabla | Campos principales |
 |---|---|
-| `products` | catalog_food_id (opcional), name, barcode (opcional), default_unit, is_priority, min_quantity |
-| `inventory_items` | product_id, kind, quantity, unit, location, state, purchased_on, printed_expiry, location_since, expires_on, expiry_source, opened_at (Fase 3), thawed_at (Fase 3), recipe_ref, portions |
-| `inventory_movements` | item_id, user_id, type, quantity_delta, from_location, to_location, reason, created_at |
+| `products` | catalog_food_id (opcional), name, barcode (opcional), food_group (opcional, V9), default_unit, is_priority, min_quantity, created_at, updated_at, updated_by, deleted_at |
+| `inventory_items` | product_id (nullable solo en platos), kind, quantity, unit, location, state, purchased_on, printed_expiry, location_since, expires_on, expiry_source, opened_at, thawed_at, recipe_ref, portions, created_at, updated_at, updated_by, deleted_at |
+| `inventory_movements` | id, item_id, user_id, type, quantity_delta, from_location, to_location, reason, created_at |
 
-Valores: `location` PANTRY|FRIDGE|FREEZER; `state` SEALED|OPENED|THAWED; `kind` INGREDIENT|PREPARED_DISH; `expiry_source` PRINTED|RULE|USER; `movement.type` ADD|CONSUME|DISCARD|MOVE|OPEN|THAW|ADJUST. Los movimientos solo se insertan, nunca se editan.
+Valores: `location` PANTRY|FRIDGE|FREEZER; `state` SEALED|OPENED|THAWED; `kind` INGREDIENT|PREPARED_DISH; `expiry_source` PRINTED|RULE|USER; `movement.type` ADD|CONSUME|DISCARD|MOVE|OPEN|THAW|ADJUST. Los movimientos solo se insertan, nunca se editan ni se borran lógicamente. `opened_at`/`thawed_at` son opcionales (V6) y no se rellenan en filas antiguas.
+
+**`products.food_group` (V9, tramo 5a):** columna `VARCHAR(20)` nullable con CHECK de los grupos (`FRUTA`, `VERDURA`, `PROTEINA`, `CEREAL`, `LEGUMBRE`, `LACTEO`, `GRASA`, `PLATO_PREPARADO`, `OTROS`). Es un respaldo para aplicar reglas de vida útil por grupo cuando el producto no tiene alimento concreto (`catalog_food_id` null). Si hay `catalog_food_id`, el servidor deriva y guarda el grupo del alimento; si se envía un grupo distinto, responde 400. Las filas existentes quedan con `NULL` y no se migran. Viaja en `ProductResponse` y en el payload de producto de sync; la app lo reflejará en SQLite en el tramo 5b (Drizzle `0005`).
 
 **Decisiones clave:**
 1. Producto y lote están separados. Un `product` es "leche" (lo que compras) y un `inventory_item` es un lote concreto con su propia caducidad. El mínimo y la prioridad pertenecen al producto.
 2. Los platos preparados son lotes SIN producto: `product_id` es opcional cuando `kind = PREPARED_DISH`, con un CHECK que lo exige para INGREDIENT.
+3. `inventory_items` referencia `(product_id, household_id)` a `products` mediante FK compuesta para impedir mezclar hogares; `products` e `inventory_items` tienen FK en cascada desde el hogar y `updated_by`/`user_id` con `ON DELETE SET NULL`.
 
 ## Lista de la compra
 | Tabla | Campos principales |
@@ -52,9 +55,9 @@ Valores: `location` PANTRY|FRIDGE|FREEZER; `state` SEALED|OPENED|THAWED; `kind` 
 
 Implementación (`V8__shopping_list.sql`, tramo 4b): tabla sincronizada con UUID generado por el cliente, FK de hogar y FK compuesta `(product_id, household_id)` a `products`; `added_by`/`bought_by`/`updated_by` con `ON DELETE SET NULL`; índice `(household_id, updated_at)` para el pull. `quantity > 0`, `BOUGHT` exige `bought_at` y `PENDING` lo prohíbe; `AUTO_PRIORITY` exige `product_id`. El índice único parcial `uq_shopping_items_pending_product (product_id) WHERE status = 'PENDING' AND deleted_at IS NULL` impide dos pendientes del mismo producto (manual, automático o futuro RECIPE), y al pasar a `BOUGHT` libera el producto para que el recálculo cree el automático del resto si sigue faltando stock.
 
-**Stock y recálculo:** `stock(producto)` es la suma de `quantity` de lotes activos (`deleted_at IS NULL`) `INGREDIENTE` cuya `unit` sea exactamente `product.default_unit`, en todas las ubicaciones (sin conversiones G↔KG ni ML↔L). Si un ítem tiene `product_id`, su unidad debe ser la unidad por defecto del producto. Debe existir un `AUTO_PRIORITY` pendiente si y solo si el producto está activo, es prioritario y `stock < min_quantity`; su cantidad es el déficit y conserva el UUID mientras solo cambie el stock. Un pendiente no automático del mismo producto (p. ej. `MANUAL`) manda y bloquea la creación/actualización del automático; editar un `AUTO_PRIORITY` lo convierte en `MANUAL`. `BOUGHT` es historial de solo lectura (ni edición ni borrado). El servidor recalcula en la misma transacción tras las mutaciones REST de inventario/producto (`upsert`/`delete`/`consume`/`discard` de lote y `upsert`/`delete` de producto), tras `buy` y con `refresh`; `move`/`open`/`thaw`, los PUT/DELETE manuales y el push de sync no recalculan. El borrado de producto (también desde sync) cancela los automáticos pendientes de ese producto y deja los manuales como snapshot. La compra marca el ítem `BOUGHT` con auditoría, crea el producto si hace falta, ingresa un lote `INGREDIENTE` `SEALED` con movimiento `ADD` y recalcula para crear un nuevo automático por el déficit restante.
+**Stock y recálculo:** `stock(producto)` es la suma de `quantity` de lotes activos (`deleted_at IS NULL`) `INGREDIENTE` cuya `unit` sea exactamente `product.default_unit`, en todas las ubicaciones (sin conversiones G↔KG ni ML↔L). Si un ítem tiene `product_id`, su unidad debe ser la unidad por defecto del producto. Debe existir un `AUTO_PRIORITY` pendiente si y solo si el producto está activo, es prioritario y `stock < min_quantity`; su cantidad es el déficit y conserva el UUID mientras solo cambie el stock. Un pendiente no automático del mismo producto (p. ej. `MANUAL`) manda y bloquea la creación/actualización del automático; editar un `AUTO_PRIORITY` lo convierte en `MANUAL`. `BOUGHT` es historial de solo lectura (ni edición ni borrado). El servidor recalcula en la misma transacción tras las mutaciones REST de inventario/producto (`upsert`/`delete`/`consume`/`discard` de lote y `upsert`/`delete` de producto), tras `buy` y con `refresh`; `move`/`open`/`thaw`, los PUT/DELETE manuales y el push de sync no recalculan. El borrado de producto (también desde sync) cancela los automáticos pendientes de ese producto y deja los manuales como snapshot. La compra marca el ítem `BOUGHT` con auditoría, crea el producto si hace falta, ingresa un lote `INGREDIENTE` `SEALED` con movimiento `ADD` y recalcula para crear un nuevo automático por el déficit restante. En la app, el dominio puro y la transacción compartida inventario+lista implementan la misma regla (migración Drizzle `0004`).
 
-## Tickets y precios
+## Tickets y precios (planificado, Fases 7–8; no implementado)
 | Tabla | Campos principales |
 |---|---|
 | `stores` | name (normalizado, p. ej. "Mercadona") |
@@ -67,12 +70,15 @@ Implementación (`V8__shopping_list.sql`, tramo 4b): tabla sincronizada con UUID
 ## Recetas y notificaciones
 | Tabla | Campos principales |
 |---|---|
-| `recipe_cache` | provider, external_id, locale, payload (JSONB), fetched_at |
-| `notification_preferences` | user_id + household_id (PK), days_before_default (por defecto 3), daily_summary (por defecto false), summary_time (por defecto 09:00) |
-| `notification_log` | user_id, household_id, item_id (NULL para resumen diario), kind (EXPIRING/DAILY_SUMMARY), sent_on (fecha local del hogar), created_at; unicidad por usuario/lote/tipo/día y por usuario/tipo/día para el resumen |
+| `recipe_cache` | provider, external_id, locale, payload (JSONB), fetched_at — planificado Fase 6, no implementado |
+| `notification_preferences` | user_id + household_id (PK), days_before_default (por defecto 3), daily_summary (por defecto false), summary_time (por defecto 09:00), created_at, updated_at |
+| `notification_log` | id, user_id, household_id, item_id (NULL para resumen diario), kind (EXPIRING/DAILY_SUMMARY), sent_on (fecha local del hogar), created_at; unicidad por usuario/lote/tipo/día y por usuario/tipo/día para el resumen |
 
-Las notificaciones de caducidad se envían por usuario destinatario (cada miembro tiene su umbral); el resumen diario es opcional y por usuario. El job del servidor usa la zona horaria del hogar y `notification_log` evita avisos duplicados ante reintentos. Ver `docs/09-fase-3-tramos.md`.
+Las notificaciones de caducidad se envían por usuario destinatario (cada miembro tiene su umbral); el resumen diario es opcional y por usuario. El job del servidor usa la zona horaria del hogar y `notification_log` evita avisos duplicados ante reintentos. Ver `docs/08-tramos-fases-2-4.md`.
 
 Implementación (V7, tramo 3c): `notification_preferences` tiene PK `(user_id, household_id)`, `summary_time VARCHAR(5)` con CHECK `HH:mm` y FK en cascada con usuario/hogar. `notification_log` guarda `kind` con CHECK, `item_id` obligatorio en `EXPIRING` y `NULL` en `DAILY_SUMMARY`, y usa índices únicos parciales `(user_id, household_id, item_id, sent_on) WHERE kind = 'EXPIRING'` y `(user_id, household_id, sent_on) WHERE kind = 'DAILY_SUMMARY'`. `device_tokens` mantiene el único `(user_id, fcm_token)` y el endpoint de alta hace upsert de `last_seen`.
 
 Los objetivos nutricionales por grupo de alimentos son configuración del backend, no tabla.
+
+## Códigos de barras y caché (Fase 5, tramo 5a)
+No hay tabla nueva para el catálogo de Open Food Facts: la consulta por código de barras (`GET /api/v1/barcodes/{code}`) se resuelve con un proveedor externo detrás de `BarcodeProductProvider` (`OpenFoodFactsBarcodeProvider`, API v3) y una caché Caffeine en memoria en el backend (clave por código; TTL para encontrados y para no encontrados, tamaño máximo y timeouts configurables por entorno; los errores del proveedor no se cachean). El mapeo de `categories_tags` de OFF a `food_group` y, cuando es claro, a un alimento concreto del catálogo es determinista (`OffCategoryMapper` + `CatalogFoodMatcher`) y nunca inventa datos. Los productos del hogar siguen guardando solo `barcode` (ya existía desde `V4`) y `food_group` opcional.

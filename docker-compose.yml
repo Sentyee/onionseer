@@ -30,6 +30,15 @@ services:
       DB_USER: ${DB_USER:-onionseer}
       DB_PASSWORD: ${DB_PASSWORD:-onionseer}
       SERVER_PORT: 8080
+      # Opcional: proveedor de códigos de barras (Open Food Facts v3).
+      # El User-Agent con contacto real debe configurarse en producción; el valor por defecto es de desarrollo.
+      OPENFOODFACTS_BASE_URL: ${OPENFOODFACTS_BASE_URL:-https://world.openfoodfacts.org}
+      OPENFOODFACTS_USER_AGENT: ${OPENFOODFACTS_USER_AGENT:-Onionseer/0.6 (dev@onionseer.example)}
+      OPENFOODFACTS_CONNECT_TIMEOUT: ${OPENFOODFACTS_CONNECT_TIMEOUT:-2s}
+      OPENFOODFACTS_READ_TIMEOUT: ${OPENFOODFACTS_READ_TIMEOUT:-4s}
+      BARCODES_CACHE_POSITIVE_TTL: ${BARCODES_CACHE_POSITIVE_TTL:-24h}
+      BARCODES_CACHE_NEGATIVE_TTL: ${BARCODES_CACHE_NEGATIVE_TTL:-1h}
+      BARCODES_CACHE_MAX_SIZE: ${BARCODES_CACHE_MAX_SIZE:-10000}
       # Opcional: si faltan, el backend usa NoopPushSender fuera del perfil prod.
       NOTIFICATIONS_PUSH_MODE: ${NOTIFICATIONS_PUSH_MODE:-auto}
       FIREBASE_CREDENTIALS_PATH: ${FIREBASE_CREDENTIALS_PATH:-}

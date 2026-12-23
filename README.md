@@ -31,11 +31,14 @@ docker compose up --build
 
 # 2) App (en otra terminal)
 cd mobile
-npm ci
+Copy-Item .env.example .env   # emulador: http://10.0.2.2:8080/api/v1
+npm ci                        # Node 22 LTS (ver mobile/.nvmrc)
 npx expo start
 ```
 
-La app se abre en el emulador (o, al final del desarrollo, en el móvil físico) con el development build instalado desde EAS; no funciona con Expo Go.
+La app se abre en el emulador Android con el development build instalado desde EAS; no funciona con Expo Go. Para notificaciones FCM reales, el backend lee `FIREBASE_*` o `FIREBASE_CREDENTIALS_PATH` desde `.env` y la app necesita `mobile/google-services.json` (ambos ignorados por git; sin credenciales se usa `NoopPushSender` en desarrollo).
+
+Para la consulta de códigos de barras, el backend llama a la API v3 de **Open Food Facts** con caché Caffeine en memoria (`GET /api/v1/barcodes/{code}`). Configura `OPENFOODFACTS_USER_AGENT` con un identificador real y un contacto (formato `App/Version (contacto)`); el valor por defecto es solo de desarrollo. También se pueden ajustar `OPENFOODFACTS_BASE_URL`, los timeouts y los TTL/tamaño de caché (`BARCODES_*`, ver `.env.example`). Los datos de productos provienen de [Open Food Facts](https://world.openfoodfacts.org/), disponibles bajo la licencia [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).
 
 ## Calidad
 

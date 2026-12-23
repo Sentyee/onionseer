@@ -215,4 +215,45 @@ class InventoryProductIntegrationTest extends InventoryTestSupport {
                 .header("Authorization", bearer(beto.accessToken())))
         .andExpect(status().isNoContent());
   }
+
+  @Test
+  void foodGroupIsOptionalValidatedAndDerivedFromCatalogFood() throws Exception {
+    UserSession ana = registerUser();
+    HouseholdResponse casa = createHousehold(ana, "Casa de Ana");
+    UUID withGroup = UUID.randomUUID();
+
+    Map<String, Object> body = productBody("Yogur natural");
+    body.put("foodGroup", "LACTEO");
+    putJson(productsUrl(casa.id(), withGroup), ana, body)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.foodGroup").value("LACTEO"));
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select food_group from products where id = ?", String.class, withGroup))
+        .isEqualTo("LACTEO");
+
+    Map<String, Object> invalidGroup = productBody("Yogur raro");
+    invalidGroup.put("foodGroup", "INVENTADO");
+    putJson(productsUrl(casa.id(), UUID.randomUUID()), ana, invalidGroup)
+        .andExpect(status().isBadRequest());
+
+    // Con alimento del catálogo el grupo se deriva de él.
+    UUID lecheId = UUID.fromString("00000000-0000-4000-8000-000000000133");
+    UUID derivedId = UUID.randomUUID();
+    Map<String, Object> derived = productBody("Leche");
+    derived.put("catalogFoodId", lecheId);
+    derived.put("defaultUnit", "L");
+    putJson(productsUrl(casa.id(), derivedId), ana, derived)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.catalogFoodId").value(lecheId.toString()))
+        .andExpect(jsonPath("$.foodGroup").value("LACTEO"));
+
+    // Un grupo explícito que no coincide con el del alimento se rechaza.
+    Map<String, Object> mismatch = productBody("Leche");
+    mismatch.put("catalogFoodId", lecheId);
+    mismatch.put("foodGroup", "FRUTA");
+    mismatch.put("defaultUnit", "L");
+    putJson(productsUrl(casa.id(), UUID.randomUUID()), ana, mismatch)
+        .andExpect(status().isBadRequest());
+  }
 }

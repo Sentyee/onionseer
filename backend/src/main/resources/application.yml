@@ -58,3 +58,16 @@ notifications:
     project-id: ${FIREBASE_PROJECT_ID:}
     client-email: ${FIREBASE_CLIENT_EMAIL:}
     private-key: ${FIREBASE_PRIVATE_KEY:}
+
+barcodes:
+  provider:
+    # Open Food Facts: en local se puede apuntar a un stub con OPENFOODFACTS_BASE_URL.
+    base-url: ${OPENFOODFACTS_BASE_URL:https://world.openfoodfacts.org}
+    # Obligatorio por las condiciones de uso de Open Food Facts (AppName/Version (contacto)).
+    user-agent: ${OPENFOODFACTS_USER_AGENT:Onionseer/0.6 (dev@onionseer.example)}
+    connect-timeout: ${OPENFOODFACTS_CONNECT_TIMEOUT:2s}
+    read-timeout: ${OPENFOODFACTS_READ_TIMEOUT:4s}
+  cache:
+    positive-ttl: ${BARCODES_CACHE_POSITIVE_TTL:24h}
+    negative-ttl: ${BARCODES_CACHE_NEGATIVE_TTL:1h}
+    max-size: ${BARCODES_CACHE_MAX_SIZE:10000}

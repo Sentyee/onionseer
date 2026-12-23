@@ -11,6 +11,7 @@ public record ProductResponse(
     UUID catalogFoodId,
     String name,
     String barcode,
+    String foodGroup,
     Unit defaultUnit,
     @JsonProperty("isPriority") boolean isPriority,
     BigDecimal minQuantity,

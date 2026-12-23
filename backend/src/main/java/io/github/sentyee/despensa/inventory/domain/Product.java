@@ -33,6 +33,9 @@ public class Product {
   @Column(name = "barcode", length = 64)
   private String barcode;
 
+  @Column(name = "food_group", length = 20)
+  private String foodGroup;
+
   @Enumerated(EnumType.STRING)
   @Column(name = "default_unit", nullable = false, length = 8)
   private Unit defaultUnit;
@@ -65,6 +68,7 @@ public class Product {
       UUID catalogFoodId,
       String name,
       String barcode,
+      String foodGroup,
       Unit defaultUnit,
       boolean priority,
       BigDecimal minQuantity,
@@ -75,6 +79,7 @@ public class Product {
     this.catalogFoodId = catalogFoodId;
     this.name = name;
     this.barcode = barcode;
+    this.foodGroup = foodGroup;
     this.defaultUnit = defaultUnit;
     this.priority = priority;
     this.minQuantity = minQuantity;
@@ -87,6 +92,7 @@ public class Product {
       UUID catalogFoodId,
       String name,
       String barcode,
+      String foodGroup,
       Unit defaultUnit,
       boolean priority,
       BigDecimal minQuantity,
@@ -95,6 +101,7 @@ public class Product {
     this.catalogFoodId = catalogFoodId;
     this.name = name;
     this.barcode = barcode;
+    this.foodGroup = foodGroup;
     this.defaultUnit = defaultUnit;
     this.priority = priority;
     this.minQuantity = minQuantity;
@@ -135,6 +142,10 @@ public class Product {
 
   public String getBarcode() {
     return barcode;
+  }
+
+  public String getFoodGroup() {
+    return foodGroup;
   }
 
   public Unit getDefaultUnit() {
