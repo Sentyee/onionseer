@@ -37,6 +37,7 @@ Catálogo inicial de ~200 alimentos con reglas de vida útil, módulo de caducid
 
 ## Fase 4 — Lista de la compra y prioritarios
 Prioritarios con mínimo, generación automática sin duplicados, lista compartida, marcar comprado e ingresar al inventario.
+**Plan por tramos (4a–4c), decisiones y alcance:** `docs/10-fase-4-tramos.md`.
 **Hecho cuando:** consumir lo último de un prioritario lo añade a la lista en todos los móviles.
 
 ## Fase 5 — Código de barras
