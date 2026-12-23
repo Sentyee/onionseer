@@ -18,6 +18,11 @@ google-services.json
 GoogleService-Info.plist
 *.jks
 *.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
 
 # Java / Maven
 target/

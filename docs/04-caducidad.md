@@ -1,8 +1,8 @@
 # Cálculo de caducidad (regla central)
 
-Se calcula en el CLIENTE (TypeScript puro, con las reglas `shelf_life_rules` sincronizadas a SQLite para funcionar offline). El servidor guarda el valor y solo valida que sea razonable. Esta lógica debe tener tests exhaustivos (Jest). Plan detallado en `docs/09-fase-3-tramos.md`.
+Se calcula en el CLIENTE (TypeScript puro, con las reglas `shelf_life_rules` sincronizadas a SQLite para funcionar offline). El servidor guarda el valor y solo valida que sea razonable. Esta lógica debe tener tests exhaustivos (Jest). Decisiones y verificación en `docs/08-tramos-fases-2-4.md`.
 
-Las fechas son días naturales (`YYYY-MM-DD`); `location_since`, `opened_at` y `thawed_at` se convierten a fecha local usando la **zona horaria del hogar** (no UTC ni la del dispositivo). `opened_at` y `thawed_at` se añaden a `inventory_items` en la Fase 3. Las filas antiguas que ya estén en `OPENED`/`THAWED` sin timestamp se tratan como "sin fecha calculable" (no se inventa ni se rellena en la migración): se pide fecha manual y se conserva la existente hasta editarla o cambiar ubicación/estado.
+Las fechas son días naturales (`YYYY-MM-DD`); `location_since`, `opened_at` y `thawed_at` se convierten a fecha local usando la **zona horaria del hogar** (no UTC ni la del dispositivo). `opened_at` y `thawed_at` están en `inventory_items` desde `V6` (Fase 3b; migración local `0003`) como columnas opcionales. Las filas antiguas que ya estén en `OPENED`/`THAWED` sin timestamp se tratan como "sin fecha calculable" (no se inventa ni se rellena en la migración): se pide fecha manual y se conserva la existente hasta editarla o cambiar ubicación/estado.
 
 | Situación | Cómo se calcula `expires_on` |
 |---|---|
@@ -39,4 +39,4 @@ Solo desde `SEALED` (en Despensa/Nevera en la UI), fija `opened_at` y aplica la 
 Las duraciones son estimaciones. La app debe indicar que se compruebe aspecto y olor, sobre todo en comida cocinada, abierta o descongelada.
 
 ## Efectos de cada acción sobre un lote
-`move`, `open` y `thaw` generan un movimiento de historial y recalculan la caducidad. `consume` y `discard` también generan movimiento y reducen cantidad, pero su UI y la lista de la compra automática pertenecen a la Fase 4 (en Fase 3 el backend ya los soporta). Las estadísticas de desperdicio son de la Fase 9.
+`move`, `open` y `thaw` generan un movimiento de historial y recalculan la caducidad. `consume` y `discard` generan movimiento, reducen la cantidad y disparan el recálculo de la lista de la compra, pero no recalculan la caducidad; su UI y la lista automática están implementadas en la Fase 4. Las estadísticas de desperdicio son de la Fase 9.
