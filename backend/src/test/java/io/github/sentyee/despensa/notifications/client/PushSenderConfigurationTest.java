@@ -3,17 +3,28 @@ package io.github.sentyee.despensa.notifications.client;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
 class PushSenderConfigurationTest {
 
   private final PushSenderConfiguration configuration = new PushSenderConfiguration();
-  private final ObjectMapper objectMapper = new ObjectMapper();
 
   private PushSender choose(String mode, MockEnvironment environment) {
-    return configuration.pushSender(mode, "", "", "", "", environment, objectMapper);
+    return configuration.pushSender(mode, "", "", "", "", environment);
+  }
+
+  private static String testPrivateKeyPem() throws NoSuchAlgorithmException {
+    KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+    generator.initialize(2048);
+    byte[] pkcs8 = generator.generateKeyPair().getPrivate().getEncoded();
+    String base64 =
+        Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(pkcs8);
+    return "-----BEGIN PRIVATE KEY-----\n" + base64 + "\n-----END PRIVATE KEY-----\n";
   }
 
   @Test
@@ -50,8 +61,37 @@ class PushSenderConfigurationTest {
                     "",
                     "",
                     "",
-                    new MockEnvironment(),
-                    objectMapper))
+                    new MockEnvironment()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("No se pudieron cargar las credenciales de Firebase");
+  }
+
+  @Test
+  void threeEnvironmentVariablesBuildFirebaseSender() throws NoSuchAlgorithmException {
+    String privateKey = testPrivateKeyPem().replace("\n", "\\n");
+    PushSender sender =
+        configuration.pushSender(
+            "firebase",
+            "",
+            "onionseer-test",
+            "firebase@onionseer-test.iam.gserviceaccount.com",
+            privateKey,
+            new MockEnvironment());
+
+    assertThat(sender).isInstanceOf(FirebasePushSender.class);
+  }
+
+  @Test
+  void invalidPrivateKeyFailsWithClearError() {
+    assertThatThrownBy(
+            () ->
+                configuration.pushSender(
+                    "firebase",
+                    "",
+                    "onionseer-test",
+                    "firebase@onionseer-test.iam.gserviceaccount.com",
+                    "esto-no-es-una-clave-pkcs8",
+                    new MockEnvironment()))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("No se pudieron cargar las credenciales de Firebase");
   }

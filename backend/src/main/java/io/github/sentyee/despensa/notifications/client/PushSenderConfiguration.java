@@ -1,18 +1,16 @@
 package io.github.sentyee.despensa.notifications.client;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.auth.oauth2.GoogleCredentials;
+import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 import com.google.firebase.messaging.FirebaseMessaging;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.Locale;
-import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,8 +41,7 @@ public class PushSenderConfiguration {
       @Value("${notifications.push.project-id:}") String projectId,
       @Value("${notifications.push.client-email:}") String clientEmail,
       @Value("${notifications.push.private-key:}") String privateKey,
-      Environment environment,
-      ObjectMapper objectMapper) {
+      Environment environment) {
     String normalizedMode = mode == null ? "auto" : mode.trim().toLowerCase(Locale.ROOT);
     boolean prodProfile = environment.acceptsProfiles(Profiles.of("prod"));
     String effectivePath = nonBlankOrNull(credentialsPath);
@@ -84,8 +81,7 @@ public class PushSenderConfiguration {
       return new NoopPushSender();
     }
 
-    GoogleCredentials credentials =
-        loadCredentials(effectivePath, projectId, clientEmail, privateKey, objectMapper);
+    GoogleCredentials credentials = loadCredentials(effectivePath, clientEmail, privateKey);
     FirebaseOptions.Builder options = FirebaseOptions.builder().setCredentials(credentials);
     if (nonBlankOrNull(projectId) != null) {
       options.setProjectId(projectId.trim());
@@ -95,25 +91,17 @@ public class PushSenderConfiguration {
   }
 
   private GoogleCredentials loadCredentials(
-      String credentialsPath,
-      String projectId,
-      String clientEmail,
-      String privateKey,
-      ObjectMapper objectMapper) {
+      String credentialsPath, String clientEmail, String privateKey) {
     try {
       if (credentialsPath != null) {
         try (InputStream in = Files.newInputStream(Path.of(credentialsPath))) {
           return GoogleCredentials.fromStream(in);
         }
       }
-      Map<String, String> json = new HashMap<>();
-      json.put("type", "service_account");
-      json.put("project_id", projectId.trim());
-      json.put("client_email", clientEmail.trim());
-      json.put("private_key", privateKey.replace("\\n", "\n"));
-      json.put("token_uri", "https://oauth2.googleapis.com/token");
-      byte[] jsonBytes = objectMapper.writeValueAsBytes(json);
-      return GoogleCredentials.fromStream(new ByteArrayInputStream(jsonBytes));
+      // FirebaseOptions.setCredentials aplica los scopes de Firebase. La clave PKCS8 y el email
+      // bastan para firmar el JWT; client_id/private_key_id no son obligatorios para el token.
+      return ServiceAccountCredentials.fromPkcs8(
+          null, clientEmail.trim(), privateKey.replace("\\n", "\n"), null, Collections.emptyList());
     } catch (IOException e) {
       throw new IllegalStateException(
           "No se pudieron cargar las credenciales de Firebase desde "
