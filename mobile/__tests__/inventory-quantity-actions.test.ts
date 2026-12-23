@@ -53,6 +53,7 @@ function productSeed(overrides: Partial<Product> = {}): Product {
     catalogFoodId: null,
     name: 'Leche',
     barcode: null,
+    foodGroup: null,
     defaultUnit: 'L',
     isPriority: false,
     minQuantityMilli: null,
@@ -294,6 +295,7 @@ describe('prioridad y mínimo en productos', () => {
       barcode: null,
       defaultUnit: 'L',
       catalogFoodId: null,
+      foodGroup: null,
       isPriority: true,
       minQuantityMilli: 2000,
     });

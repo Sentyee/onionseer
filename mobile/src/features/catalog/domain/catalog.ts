@@ -64,7 +64,7 @@ function isIsoInstant(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
-function isFoodGroup(value: unknown): value is FoodGroup {
+export function isFoodGroup(value: unknown): value is FoodGroup {
   return typeof value === 'string' && (FOOD_GROUPS as readonly string[]).includes(value);
 }
 

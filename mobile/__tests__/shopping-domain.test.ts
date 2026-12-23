@@ -48,6 +48,7 @@ function productSeed(overrides: Partial<Product> = {}): Product {
     catalogFoodId: null,
     name: 'Leche',
     barcode: null,
+    foodGroup: null,
     defaultUnit: 'L',
     isPriority: false,
     minQuantityMilli: null,

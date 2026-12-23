@@ -411,4 +411,60 @@ describe('casos de uso: caducidad automática y acciones de lote', () => {
       expirySource: 'RULE',
     });
   });
+
+  it('guarda food_group, lo deriva del catálogo y lo usa como respaldo de caducidad', () => {
+    const store = new MemoryInventoryStore();
+    const catalog = new MemoryCatalogRepository();
+    catalog.applySync(
+      [CALABAZA],
+      [rule('r-lacteo-pantry', { foodGroup: 'LACTEO' }, 'PANTRY', 'SEALED', 10)],
+      T1,
+    );
+    const context: InventoryContext = {
+      ...createTestContext(),
+      catalog,
+      timezoneFor: () => 'Europe/Madrid',
+    };
+
+    const manualGroup = createProduct(store, context, HOUSEHOLD, {
+      name: 'Yogur natural',
+      defaultUnit: 'UNIT',
+      foodGroup: 'LACTEO',
+    });
+    expect(manualGroup.foodGroup).toBe('LACTEO');
+
+    const derived = createProduct(store, context, HOUSEHOLD, {
+      name: 'Calabaza',
+      defaultUnit: 'KG',
+      catalogFoodId: CALABAZA.id,
+    });
+    expect(derived).toMatchObject({ catalogFoodId: CALABAZA.id, foodGroup: 'VERDURA' });
+
+    expect(() =>
+      createProduct(store, context, HOUSEHOLD, {
+        name: 'Calabaza',
+        defaultUnit: 'KG',
+        catalogFoodId: CALABAZA.id,
+        foodGroup: 'LACTEO',
+      }),
+    ).toThrow(InventoryError);
+
+    const item = createItem(store, context, HOUSEHOLD, 'PANTRY', {
+      ...ingredientInput(manualGroup.id, { purchasedOn: '2026-06-01' }),
+      unit: 'UNIT',
+    });
+    expect(item.item).toMatchObject({
+      expiresOn: '2026-06-11',
+      expirySource: 'RULE',
+    });
+
+    // Al quitar el alimento concreto, el grupo puede quedar como respaldo manual.
+    const updated = updateProduct(store, context, HOUSEHOLD, derived.id, {
+      name: 'Calabaza casera',
+      defaultUnit: 'KG',
+      catalogFoodId: null,
+      foodGroup: 'VERDURA',
+    });
+    expect(updated).toMatchObject({ catalogFoodId: null, foodGroup: 'VERDURA' });
+  });
 });

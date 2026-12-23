@@ -40,6 +40,7 @@ import {
   createSecurePushTokenStorage,
   PushNotificationService,
 } from '@/src/features/notifications/data/pushNotificationService';
+import { createBarcodeApi, type BarcodeApi } from '@/src/features/scanner/data/barcodeApi';
 
 /**
  * Raíz de composición: crea una sola instancia de los servicios de red.
@@ -58,6 +59,7 @@ let syncScheduler: SyncScheduler | null = null;
 let catalogApi: CatalogApi | null = null;
 let catalogRepository: CatalogRepository | null = null;
 let catalogSyncService: CatalogSyncService | null = null;
+let barcodeApi: BarcodeApi | null = null;
 let notificationPreferencesApi: NotificationPreferencesApi | null = null;
 let deviceTokenApi: DeviceTokenApi | null = null;
 let pushDeviceClient: PushDeviceClient | null = null;
@@ -147,6 +149,13 @@ export function getCatalogSyncService(): CatalogSyncService {
     });
   }
   return catalogSyncService;
+}
+
+export function getBarcodeApi(): BarcodeApi {
+  if (!barcodeApi) {
+    barcodeApi = createBarcodeApi(getApiClient());
+  }
+  return barcodeApi;
 }
 
 export function getNotificationPreferencesApi(): NotificationPreferencesApi {
@@ -258,6 +267,7 @@ export function resetServicesForTests(): void {
   catalogApi = null;
   catalogRepository = null;
   catalogSyncService = null;
+  barcodeApi = null;
   notificationPreferencesApi = null;
   deviceTokenApi = null;
   pushDeviceClient = null;

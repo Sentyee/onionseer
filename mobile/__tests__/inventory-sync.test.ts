@@ -53,6 +53,7 @@ function makeProduct(overrides: Partial<Product> = {}): Product {
     catalogFoodId: null,
     name: 'Leche',
     barcode: null,
+    foodGroup: null,
     defaultUnit: 'L',
     isPriority: false,
     minQuantityMilli: null,
@@ -121,6 +122,7 @@ function remoteProduct(overrides: Partial<RemoteProduct> = {}): RemoteProduct {
     catalogFoodId: null,
     name: 'Leche',
     barcode: null,
+    foodGroup: null,
     defaultUnit: 'L',
     isPriority: false,
     minQuantityMilli: null,
@@ -291,6 +293,7 @@ describe('conversión decimal y contrato wire de sincronización', () => {
       isPriority: true,
       minQuantityMilli: 1500,
       barcode: '123',
+      foodGroup: 'LACTEO',
     });
     const productPush = toPushChange({
       entity: 'product',
@@ -307,6 +310,7 @@ describe('conversión decimal y contrato wire de sincronización', () => {
         catalogFoodId: null,
         name: 'Leche',
         barcode: '123',
+        foodGroup: 'LACTEO',
         defaultUnit: 'L',
         isPriority: true,
         minQuantity: '1.5',
@@ -400,6 +404,7 @@ describe('conversión decimal y contrato wire de sincronización', () => {
             catalogFoodId: null,
             name: 'Leche',
             barcode: null,
+            foodGroup: 'LACTEO',
             defaultUnit: 'L',
             isPriority: true,
             minQuantity: 1.5,
@@ -459,8 +464,33 @@ describe('conversión decimal y contrato wire de sincronización', () => {
     expect(parsed.nextCursor).toBe('abc');
     expect(parsed.changes[0]).toMatchObject({
       entity: 'product',
-      product: { minQuantityMilli: 1500 },
+      product: { minQuantityMilli: 1500, foodGroup: 'LACTEO' },
     });
+    expect(() =>
+      parsePullResponse({
+        changes: [
+          {
+            entity: 'product',
+            id: 'p1',
+            operation: 'UPSERT',
+            payload: {
+              id: 'p1',
+              catalogFoodId: null,
+              name: 'Leche',
+              barcode: null,
+              foodGroup: 'DULCES',
+              defaultUnit: 'L',
+              isPriority: false,
+              minQuantity: null,
+              createdAt: '2026-01-01T10:00:00Z',
+              updatedAt: '2026-01-01T10:00:00Z',
+              deletedAt: null,
+            },
+          },
+        ],
+        nextCursor: null,
+      }),
+    ).toThrow();
     expect(parsed.changes[1]).toMatchObject({
       entity: 'inventory_item',
       item: { quantityMilli: 2500, openedAt: '2026-01-03T08:00:00Z', thawedAt: null },

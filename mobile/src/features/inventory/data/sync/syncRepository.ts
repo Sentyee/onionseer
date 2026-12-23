@@ -470,6 +470,7 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
               catalogFoodId: remote.catalogFoodId,
               name: remote.name,
               barcode: remote.barcode,
+              foodGroup: remote.foodGroup,
               defaultUnit: remote.defaultUnit,
               isPriority: remote.isPriority,
               minQuantityMilli: remote.minQuantityMilli,

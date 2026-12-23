@@ -141,6 +141,7 @@ function seedProduct(overrides: Partial<Product> = {}): Product {
     catalogFoodId: null,
     name: 'Leche',
     barcode: null,
+    foodGroup: null,
     defaultUnit: 'L',
     isPriority: false,
     minQuantityMilli: null,
@@ -338,6 +339,9 @@ describe('InventoryScreen', () => {
 
     await fireEvent.press(getByTestId('inventory-add-item'));
     expect(mockPush).toHaveBeenCalledWith('/item/new');
+
+    await fireEvent.press(getByTestId('inventory-scan'));
+    expect(mockPush).toHaveBeenCalledWith('/scan');
 
     await fireEvent.press(getByTestId('inventory-logout'));
     await waitFor(() => expect(mockLogout).toHaveBeenCalled());
@@ -694,6 +698,122 @@ describe('ItemFormScreen (alta)', () => {
   it('muestra la seguridad alimentaria en el formulario', async () => {
     const { getByTestId } = await renderWithProviders(<ItemNewScreen />);
     expect(textOf(getByTestId('item-food-safety'))).toContain('estimaciones');
+  });
+
+  it('precarga un producto local reutilizado por el escáner con su unidad por defecto', async () => {
+    mockSearchParams = { productId: 'p1' };
+    const { getByTestId } = await renderWithProviders(<ItemNewScreen />);
+
+    expect(getByTestId('item-product-p1').props.accessibilityState.selected).toBe(true);
+    expect(getByTestId('item-unit-L').props.accessibilityState.selected).toBe(true);
+
+    await fireEvent.changeText(getByTestId('item-quantity'), '1');
+    await fireEvent.press(getByTestId('item-save'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect([...mockStore.items.values()][0]).toMatchObject({
+      productId: 'p1',
+      unit: 'L',
+      quantityMilli: 1000,
+    });
+  });
+
+  it('precarga producto nuevo desde Open Food Facts y usa foodGroup como respaldo de caducidad', async () => {
+    mockCatalog.applySync(
+      [],
+      [rule('r-lacteo-pantry', { foodGroup: 'LACTEO' }, 'PANTRY', 'SEALED', 10)],
+      '2026-01-01T00:00:00.000Z',
+    );
+    useInventoryUiStore.setState({ location: 'PANTRY' });
+    mockStore.products.clear();
+    mockSearchParams = {
+      name: 'Yogur griego',
+      barcode: '8410000000000',
+      unit: 'G',
+      foodGroup: 'LACTEO',
+    };
+    const { getByTestId } = await renderWithProviders(<ItemNewScreen />);
+
+    expect(getByTestId('item-new-product-name').props.value).toBe('Yogur griego');
+    expect(getByTestId('item-new-product-barcode').props.value).toBe('8410000000000');
+    expect(getByTestId('item-unit-G').props.accessibilityState.selected).toBe(true);
+    expect(
+      getByTestId('item-new-product-food-group-LACTEO').props.accessibilityState.selected,
+    ).toBe(true);
+
+    await fireEvent.changeText(getByTestId('item-purchased-on'), '2026-06-01');
+    expect(getByTestId('item-expires-on').props.value).toBe('2026-06-11');
+
+    await fireEvent.changeText(getByTestId('item-quantity'), '2');
+    await fireEvent.press(getByTestId('item-save'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+
+    const product = [...mockStore.products.values()][0];
+    expect(product).toMatchObject({
+      name: 'Yogur griego',
+      barcode: '8410000000000',
+      defaultUnit: 'G',
+      foodGroup: 'LACTEO',
+      catalogFoodId: null,
+    });
+    expect([...mockStore.items.values()][0]).toMatchObject({
+      productId: product.id,
+      unit: 'G',
+      expiresOn: '2026-06-11',
+      expirySource: 'RULE',
+    });
+  });
+
+  it('precarga alimento y grupo del catálogo cuando Open Food Facts los encuentra', async () => {
+    mockStore.products.clear();
+    mockSearchParams = {
+      name: 'Leche entera',
+      barcode: '8410000000001',
+      unit: 'L',
+      catalogFoodId: LECHE_FOOD.id,
+      foodGroup: 'LACTEO',
+    };
+    const { getByTestId } = await renderWithProviders(<ItemNewScreen />);
+
+    expect(textOf(getByTestId('item-new-product-catalog-selected'))).toBe(
+      'Leche · Elegido manualmente',
+    );
+    expect(getByTestId('item-new-product-food-group-locked')).toBeTruthy();
+    expect(
+      getByTestId('item-new-product-food-group-LACTEO').props.accessibilityState.selected,
+    ).toBe(true);
+
+    await fireEvent.changeText(getByTestId('item-quantity'), '1');
+    await fireEvent.press(getByTestId('item-save'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect([...mockStore.products.values()][0]).toMatchObject({
+      name: 'Leche entera',
+      barcode: '8410000000001',
+      defaultUnit: 'L',
+      catalogFoodId: LECHE_FOOD.id,
+      foodGroup: 'LACTEO',
+    });
+  });
+
+  it('abre el alta manual con el código precargado y el aviso cuando el escáner no encuentra el producto', async () => {
+    mockStore.products.clear();
+    mockSearchParams = { barcode: '8410000000002', notice: 'not_found' };
+    const { getByTestId } = await renderWithProviders(<ItemNewScreen />);
+
+    expect(textOf(getByTestId('item-scan-notice'))).toContain('No se encontró en Open Food Facts');
+    expect(getByTestId('item-new-product-barcode').props.value).toBe('8410000000002');
+    expect(getByTestId('item-new-product-name').props.value).toBe('');
+
+    await fireEvent.changeText(getByTestId('item-new-product-name'), 'Conserva casera');
+    await fireEvent.press(getByTestId('item-new-product-food-group-PROTEINA'));
+    await fireEvent.changeText(getByTestId('item-quantity'), '1');
+    await fireEvent.press(getByTestId('item-save'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect([...mockStore.products.values()][0]).toMatchObject({
+      name: 'Conserva casera',
+      barcode: '8410000000002',
+      foodGroup: 'PROTEINA',
+      catalogFoodId: null,
+    });
   });
 });
 
@@ -1130,6 +1250,23 @@ describe('ProductsScreen', () => {
       minQuantityMilli: 500,
       syncStatus: 'PENDING_UPSERT',
       localRevision: 1,
+    });
+  });
+
+  it('permite elegir un grupo de alimentos de respaldo y lo guarda en el producto', async () => {
+    mockStore.products.clear();
+    const { getByTestId } = await renderWithProviders(<ProductsScreen />);
+
+    await fireEvent.press(getByTestId('products-new'));
+    await fireEvent.changeText(getByTestId('product-name'), 'Yogur natural');
+    await fireEvent.press(getByTestId('product-food-group-LACTEO'));
+    await fireEvent.press(getByTestId('product-save'));
+
+    await waitFor(() => expect(mockStore.products.size).toBe(1));
+    expect([...mockStore.products.values()][0]).toMatchObject({
+      name: 'Yogur natural',
+      foodGroup: 'LACTEO',
+      catalogFoodId: null,
     });
   });
 

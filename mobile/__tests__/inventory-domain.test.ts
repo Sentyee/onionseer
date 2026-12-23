@@ -70,6 +70,7 @@ function productSeed(overrides: Partial<Product> = {}): Product {
     catalogFoodId: null,
     name: 'Leche',
     barcode: null,
+    foodGroup: null,
     defaultUnit: 'L',
     isPriority: false,
     minQuantityMilli: null,
@@ -213,6 +214,7 @@ describe('validaciones de formularios de inventario', () => {
       barcode: null,
       defaultUnit: 'L',
       catalogFoodId: null,
+      foodGroup: null,
       isPriority: false,
       minQuantityMilli: null,
     });
@@ -221,6 +223,7 @@ describe('validaciones de formularios de inventario', () => {
       barcode: '123',
       defaultUnit: 'L',
       catalogFoodId: null,
+      foodGroup: null,
       isPriority: false,
       minQuantityMilli: null,
     });
@@ -236,6 +239,7 @@ describe('validaciones de formularios de inventario', () => {
       barcode: null,
       defaultUnit: 'L',
       catalogFoodId: 'food-1',
+      foodGroup: null,
       isPriority: false,
       minQuantityMilli: null,
     });
@@ -416,6 +420,7 @@ describe('validaciones de formularios de inventario', () => {
       barcode: '123',
       defaultUnit: 'UNIT',
       catalogFoodId: null,
+      foodGroup: null,
       isPriority: false,
       minQuantityMilli: null,
     });

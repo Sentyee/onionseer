@@ -8,6 +8,8 @@ export type ApiErrorCode =
   | 'not_found'
   | 'forbidden'
   | 'session_expired'
+  | 'barcode_not_found'
+  | 'barcode_provider_unavailable'
   | 'network'
   | 'timeout'
   | 'server'

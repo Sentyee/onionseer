@@ -4,7 +4,7 @@ El MVP son las fases 0 a 4 más una versión reducida de la 9. Las fases 7 y 8 s
 
 Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 
-**Estado:** Fases 0–4 completadas. Fase 5 en curso: 5a completada; siguiente, 5b (escáner y app).
+**Estado:** Fases 0–5 completadas. Siguiente: Fase 6 (recetas y dieta equilibrada).
 
 | Fase | Contenido | Tamaño | MVP | Estado |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un de
 | 2 | App base con offline y sincronización | L | Sí | Completada |
 | 3 | Caducidad inteligente y notificaciones | M | Sí | Completada |
 | 4 | Lista de la compra y prioritarios | M | Sí | Completada |
-| 5 | Código de barras y catálogo ampliado | S | | En curso (5a completada) |
+| 5 | Código de barras y catálogo ampliado | S | | Completada (5a–5b) |
 | 6 | Recetas y dieta equilibrada | L | | Pendiente |
 | 7 | Escaneo de tickets | L | Opcional | Pendiente |
 | 8 | Historial y comparador de precios | M | Opcional | Pendiente |
@@ -47,7 +47,7 @@ Prioritarios con mínimo, generación automática sin duplicados, lista comparti
 Escáner con expo-camera (librería nativa: requiere un development build nuevo de EAS), consulta a Open Food Facts vía backend con caché y relleno automático.
 **Decisiones, contratos y verificación de los tramos (5a–5b):** `docs/09-fase-5-tramos.md`.
 **Hecho cuando:** escanear un producto común lo añade con nombre y categoría, y si no se encuentra se puede rellenar a mano.
-**En curso:** 5a completada (backend con `GET /api/v1/barcodes/{code}`, Open Food Facts v3 tras interfaz propia, caché Caffeine, mapeo a `food_group`/alimento y `products.food_group` en V9; backend con 122 tests en `mvn verify`). Siguiente: 5b (app con `expo-camera`, nuevo development build, flujo de escaneo/relleno y cierre con etiqueta `v0.6`).
+**Completada:** tramos 5a y 5b; backend con 122 tests en `mvn verify` (5a) y app con 279 tests en 25 suites con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`). 5b añade `expo-camera` con plugin sin micrófono, `features/scanner` (permisos, escaneo único bloqueado, tipos EAN-8/13 y UPC-A/E), flujo local-first de relleno/fallback manual y migración Drizzle `0005_products_food_group.sql` (`products.food_group` como respaldo de caducidad). El criterio de hecho con un producto real y cámara física queda pendiente de prueba manual en un dispositivo con el development build nuevo de EAS.
 
 ## Fase 6 — Recetas y dieta equilibrada
 Integración con la API de recetas tras `RecipeProvider` (decidir proveedor en esta fase), caché y traducción, sugerencias priorizando lo que caduca, filtro por alergias del hogar, acción "cocinar", análisis por grupos y sugerencias de compra.

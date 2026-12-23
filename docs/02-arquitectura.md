@@ -2,7 +2,7 @@
 
 ## Stack detallado
 - **Backend:** Java 21, Spring Boot 3.5.16 (migración a 4.1 prevista en la Fase 9), Spring Web, Spring Security + JWT (access token de ~15 min y refresh token rotatorio), Spring Data JPA, PostgreSQL 16, Flyway, MapStruct, Caffeine (caché en memoria de códigos de barras desde 5a), springdoc-openapi (Swagger).
-- **App móvil:** React Native con Expo SDK 58 (managed workflow + development build) y TypeScript estricto. React Native Paper (Material 3), Expo Router, TanStack Query (datos del servidor), Zustand (estado local), expo-sqlite + Drizzle ORM (base local, fuente de verdad offline), expo-notifications (FCM), expo-secure-store (tokens), i18next (es/en). `expo-camera` (Fase 5) y `expo-background-task` no están instaladas todavía.
+- **App móvil:** React Native con Expo SDK 58 (managed workflow + development build) y TypeScript estricto. React Native Paper (Material 3), Expo Router, TanStack Query (datos del servidor), Zustand (estado local), expo-sqlite + Drizzle ORM (base local, fuente de verdad offline), expo-notifications (FCM), expo-camera (escáner de códigos de barras, Fase 5b), expo-secure-store (tokens), i18next (es/en). `expo-background-task` no está instalada todavía.
 - **Builds:** EAS Build en la nube (APK para pruebas, AAB para publicar). Sin Expo Go (no incluye código nativo). Las notificaciones push y demás librerías nativas requieren un development build propio. EAS tiene cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 - **Notificaciones:** Firebase Cloud Messaging (servidor con Firebase Admin SDK tras `PushSender`; app con `expo-notifications`).
 - **Infra local:** Docker Compose (backend + PostgreSQL). CI: GitHub Actions (`backend.yml` y `mobile.yml`).
@@ -62,7 +62,7 @@ mobile/src/
 - La lógica de caducidad vive en `features/inventory/domain/expiry/` como TypeScript puro, sin dependencias de React ni Expo.
 - El motor de sync vive en `features/inventory/data/sync/`; la lista de la compra comparte transacciones SQLite con inventario mediante `AppStore`/`runInTransaction`.
 - Textos en recursos de i18next (es/en), nunca escritos en el código.
-- Próximas funcionalidades (recetas, nutrición, escáner, tickets, precios, estadísticas) se añadirán como nuevos `features/` en sus fases.
+- Próximas funcionalidades (recetas, nutrición, tickets, precios, estadísticas) se añadirán como nuevos `features/` en sus fases. El escáner de códigos de barras vive en `features/scanner` (`domain/barcode.ts`, `data/barcodeApi.ts`, `ui/ScannerScreen.tsx`) y solo precarga el formulario de lote; el guardado sigue siendo local + sync.
 
 ## Sincronización offline-first
 - Pull/push por deltas, sin WebSockets. Cada entidad sincronizada lleva `updated_at` y `deleted_at` (los movimientos son append-only); el cursor es opaco con tupla `(timestamp, entidad, id)`.

@@ -61,6 +61,7 @@ export const es = {
     productsButton: 'Productos',
     shoppingButton: 'Lista de la compra',
     notificationsButton: 'Notificaciones',
+    scanButton: 'Escanear',
     addItem: 'Añadir lote',
     searchLabel: 'Buscar en esta ubicación',
     searchPlaceholder: 'Producto o plato…',
@@ -122,6 +123,22 @@ export const es = {
     kinds: {
       INGREDIENT: 'Ingrediente',
       PREPARED_DISH: 'Plato preparado',
+    },
+    foodGroup: {
+      label: 'Grupo de alimentos (opcional)',
+      none: 'Sin grupo',
+      derived: 'Se deriva del alimento del catálogo.',
+      groups: {
+        FRUTA: 'Fruta',
+        VERDURA: 'Verdura',
+        PROTEINA: 'Proteína',
+        CEREAL: 'Cereal',
+        LEGUMBRE: 'Legumbre',
+        LACTEO: 'Lácteo',
+        GRASA: 'Grasa',
+        PLATO_PREPARADO: 'Plato preparado',
+        OTROS: 'Otros',
+      },
     },
     item: {
       newTitle: 'Nuevo lote',
@@ -236,6 +253,8 @@ export const es = {
       quantityExceedsRemaining: 'La cantidad no puede superar lo que queda en el lote.',
       discardReasonRequired: 'Indica por qué lo tiras.',
       discardReasonLength: 'El motivo no puede superar los 255 caracteres.',
+      foodGroupInvalid: 'Grupo de alimentos no válido.',
+      foodGroupMismatch: 'El grupo no coincide con el alimento del catálogo.',
     },
     errors: {
       validation: 'Revisa los campos del formulario.',
@@ -313,6 +332,32 @@ export const es = {
       immutable: 'Un ítem comprado ya no se puede editar ni borrar.',
     },
   },
+  scanner: {
+    title: 'Escanear código de barras',
+    subtitle: 'Apunta al código del producto.',
+    back: 'Volver',
+    permissionTitle: 'Necesitamos la cámara',
+    permissionBody: 'Permite el acceso a la cámara para escanear el código de barras del producto.',
+    grantPermission: 'Permitir cámara',
+    permissionDeniedTitle: 'Cámara no disponible',
+    permissionDeniedBody:
+      'Has denegado el acceso a la cámara. Actívalo en los ajustes del sistema para escanear.',
+    openSettings: 'Abrir ajustes',
+    loadingLocal: 'Buscando en tu hogar…',
+    loadingRemote: 'Consultando Open Food Facts…',
+    offlineNotice: 'Sin conexión: solo se puede buscar entre los productos guardados.',
+    invalidBarcode: 'El código escaneado no es válido. Prueba de nuevo.',
+    rescan: 'Escanear otro',
+    cameraError: 'No se pudo iniciar la cámara.',
+    notices: {
+      not_found:
+        'No se encontró en Open Food Facts. Rellena el producto a mano; el código ya está precargado.',
+      offline:
+        'Sin conexión o no se pudo consultar Open Food Facts. Rellena el producto a mano; el código ya está precargado.',
+      unavailable:
+        'Open Food Facts no está disponible ahora. Rellena el producto a mano; el código ya está precargado.',
+    },
+  },
   notifications: {
     channelName: 'Recordatorios de caducidad',
     preferences: {
@@ -353,6 +398,9 @@ export const es = {
     not_found: 'No se encontró el recurso.',
     forbidden: 'No tienes permiso para hacer esa acción.',
     session_expired: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
+    barcode_not_found: 'El producto no está en Open Food Facts.',
+    barcode_provider_unavailable:
+      'No se pudo consultar Open Food Facts; inténtalo de nuevo o rellena los datos a mano.',
   },
   validation: {
     emailRequired: 'Escribe tu correo electrónico.',

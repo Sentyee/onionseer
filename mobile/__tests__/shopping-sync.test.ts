@@ -7,10 +7,7 @@ import type {
   RemoteShoppingItem,
   SyncApi,
 } from '@/src/features/inventory/data/sync/syncTypes';
-import {
-  parsePullResponse,
-  toPushChange,
-} from '@/src/features/inventory/data/sync/wire';
+import { parsePullResponse, toPushChange } from '@/src/features/inventory/data/sync/wire';
 import type {
   InventoryItem,
   InventoryMovement,
@@ -30,6 +27,7 @@ function productSeed(overrides: Partial<Product> = {}): Product {
     catalogFoodId: null,
     name: 'Leche',
     barcode: null,
+    foodGroup: null,
     defaultUnit: 'L',
     isPriority: false,
     minQuantityMilli: null,
@@ -305,13 +303,7 @@ describe('sync de shopping_item: wire y orden de push', () => {
     );
 
     const pending = store.listPendingChanges(HOUSEHOLD);
-    expect(
-      pending.map((change) => [
-        change.entity,
-        change.id,
-        change.operation,
-      ]),
-    ).toEqual([
+    expect(pending.map((change) => [change.entity, change.id, change.operation])).toEqual([
       ['product', 'pUp', 'UPSERT'],
       ['inventory_item', 'iUp', 'UPSERT'],
       ['inventory_movement', 'm1', 'UPSERT'],

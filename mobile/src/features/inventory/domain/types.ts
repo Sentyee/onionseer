@@ -6,7 +6,11 @@
  * como enteros en milésimas (`*Milli`) para evitar errores de coma flotante.
  */
 
-import type { FoodCatalogEntry, ShelfLifeRule } from '@/src/features/catalog/domain/catalog';
+import type {
+  FoodCatalogEntry,
+  FoodGroup,
+  ShelfLifeRule,
+} from '@/src/features/catalog/domain/catalog';
 
 export const LOCATIONS = ['PANTRY', 'FRIDGE', 'FREEZER'] as const;
 export type Location = (typeof LOCATIONS)[number];
@@ -47,6 +51,8 @@ export interface Product {
   catalogFoodId: string | null;
   name: string;
   barcode: string | null;
+  /** Respaldo de grupo (V9 backend) cuando no hay alimento concreto en el catálogo. */
+  foodGroup: FoodGroup | null;
   defaultUnit: Unit;
   isPriority: boolean;
   minQuantityMilli: number | null;
@@ -108,6 +114,7 @@ export interface ProductInput {
   barcode?: string | null;
   defaultUnit: Unit;
   catalogFoodId?: string | null;
+  foodGroup?: FoodGroup | null;
   isPriority?: boolean;
   minQuantityMilli?: number | null;
 }

@@ -242,6 +242,14 @@ export default function InventoryScreen() {
       >
         {t('inventory.addItem')}
       </Button>
+      <Button
+        testID="inventory-scan"
+        mode="outlined"
+        icon="barcode-scan"
+        onPress={() => router.push('/scan')}
+      >
+        {t('inventory.scanButton')}
+      </Button>
 
       {items.length === 0 ? (
         <Surface elevation={1} style={styles.empty} testID="inventory-empty">

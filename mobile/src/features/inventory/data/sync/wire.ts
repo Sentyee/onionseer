@@ -1,3 +1,4 @@
+import { isFoodGroup } from '@/src/features/catalog/domain/catalog';
 import {
   MAX_QUANTITY_MILLI,
   formatMilliToQuantity,
@@ -115,6 +116,7 @@ export function toPushChange(change: PendingSyncChange): PushChangeRequest {
         catalogFoodId: product.catalogFoodId,
         name: product.name,
         barcode: product.barcode,
+        foodGroup: product.foodGroup,
         defaultUnit: product.defaultUnit,
         isPriority: product.isPriority,
         minQuantity: nullableMilliToDecimal(product.minQuantityMilli),
@@ -231,11 +233,16 @@ function parseRemoteProduct(payload: Record<string, unknown>): RemoteProduct {
   if (!isUnit(defaultUnit)) {
     throw new Error('Respuesta de sync inválida: defaultUnit');
   }
+  const foodGroup = payload.foodGroup;
+  if (foodGroup !== null && foodGroup !== undefined && !isFoodGroup(foodGroup)) {
+    throw new Error('Respuesta de sync inválida: foodGroup');
+  }
   return {
     id: readString(payload, 'id'),
     catalogFoodId: readNullableString(payload, 'catalogFoodId'),
     name: readString(payload, 'name'),
     barcode: readNullableString(payload, 'barcode'),
+    foodGroup: (foodGroup ?? null) as RemoteProduct['foodGroup'],
     defaultUnit,
     isPriority: readBoolean(payload, 'isPriority'),
     minQuantityMilli: decimalToMilli(payload.minQuantity),

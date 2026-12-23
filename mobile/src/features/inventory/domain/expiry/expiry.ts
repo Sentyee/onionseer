@@ -137,6 +137,8 @@ export interface ExpiryInput {
   location: Location;
   /** `products.catalog_food_id` (null en platos o productos personalizados). */
   catalogFoodId: string | null;
+  /** `products.food_group` como respaldo si no hay alimento concreto. */
+  foodGroup: FoodGroup | null;
   purchasedOn: string | null;
   printedExpiry: string | null;
   createdAt: string;
@@ -181,7 +183,12 @@ export function calculateExpiry(
     if (food) {
       foodId = food.id;
       foodGroup = food.foodGroup;
+    } else {
+      // El catálogo local puede no tener aún el alimento: usar el grupo de respaldo.
+      foodGroup = input.foodGroup;
     }
+  } else {
+    foodGroup = input.foodGroup;
   }
   const rules = lookup.listRules();
   const ruleFor = (state: ItemState): ShelfLifeRule | null =>

@@ -44,6 +44,13 @@
         {
           "defaultChannel": "reminders"
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {

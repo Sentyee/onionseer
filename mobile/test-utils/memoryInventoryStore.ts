@@ -5,10 +5,7 @@ import type {
   Location,
   Product,
 } from '@/src/features/inventory/domain/types';
-import type {
-  AppStore,
-  ShoppingItem,
-} from '@/src/features/shopping/domain/types';
+import type { AppStore, ShoppingItem } from '@/src/features/shopping/domain/types';
 import type {
   PendingSyncChange,
   PullApplySummary,
@@ -282,7 +279,10 @@ export class MemoryInventoryStore implements AppStore, SyncRepository {
       }
     }
     for (const shoppingItem of this.shoppingItems.values()) {
-      if (shoppingItem.householdId === householdId && shoppingItem.syncStatus === 'PENDING_UPSERT') {
+      if (
+        shoppingItem.householdId === householdId &&
+        shoppingItem.syncStatus === 'PENDING_UPSERT'
+      ) {
         result.push({
           entity: 'shopping_item',
           id: shoppingItem.id,
@@ -472,6 +472,7 @@ export class MemoryInventoryStore implements AppStore, SyncRepository {
           catalogFoodId: remote.catalogFoodId,
           name: remote.name,
           barcode: remote.barcode,
+          foodGroup: remote.foodGroup,
           defaultUnit: remote.defaultUnit,
           isPriority: remote.isPriority,
           minQuantityMilli: remote.minQuantityMilli,

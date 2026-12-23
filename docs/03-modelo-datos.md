@@ -7,7 +7,7 @@
 - Enums como VARCHAR con CHECK (no tipos ENUM de Postgres).
 - Dinero como NUMERIC(10,2); la moneda es del hogar. Marcas de tiempo en UTC; fechas de caducidad como DATE.
 - Sincronización por cursor opaco con tupla `(updated_at, entidad, id)` (detalle en `docs/05-api.md` y `docs/08-tramos-fases-2-4.md`); los borrados lógicos viajan como `DELETE` con payload completo.
-- En la app, el esquema local de SQLite (Drizzle) refleja las tablas sincronizadas con `sync_status` (`SYNCED|PENDING_UPSERT|PENDING_DELETE|REJECTED`), `local_revision`, `rejected_reason` y `ever_synced` (migraciones Drizzle `0000`–`0004`). Además cachea `households`, `app_settings`, `sync_state`, `food_catalog`, `shelf_life_rules` y `catalog_sync_state`.
+- En la app, el esquema local de SQLite (Drizzle) refleja las tablas sincronizadas con `sync_status` (`SYNCED|PENDING_UPSERT|PENDING_DELETE|REJECTED`), `local_revision`, `rejected_reason` y `ever_synced` (migraciones Drizzle `0000`–`0005`). Además cachea `households`, `app_settings`, `sync_state`, `food_catalog`, `shelf_life_rules` y `catalog_sync_state`.
 
 ## Identidad y hogares
 | Tabla | Campos principales |
@@ -39,7 +39,7 @@ Las alergias se guardan por usuario; al recomendar recetas se usa la UNIÓN de l
 
 Valores: `location` PANTRY|FRIDGE|FREEZER; `state` SEALED|OPENED|THAWED; `kind` INGREDIENT|PREPARED_DISH; `expiry_source` PRINTED|RULE|USER; `movement.type` ADD|CONSUME|DISCARD|MOVE|OPEN|THAW|ADJUST. Los movimientos solo se insertan, nunca se editan ni se borran lógicamente. `opened_at`/`thawed_at` son opcionales (V6) y no se rellenan en filas antiguas.
 
-**`products.food_group` (V9, tramo 5a):** columna `VARCHAR(20)` nullable con CHECK de los grupos (`FRUTA`, `VERDURA`, `PROTEINA`, `CEREAL`, `LEGUMBRE`, `LACTEO`, `GRASA`, `PLATO_PREPARADO`, `OTROS`). Es un respaldo para aplicar reglas de vida útil por grupo cuando el producto no tiene alimento concreto (`catalog_food_id` null). Si hay `catalog_food_id`, el servidor deriva y guarda el grupo del alimento; si se envía un grupo distinto, responde 400. Las filas existentes quedan con `NULL` y no se migran. Viaja en `ProductResponse` y en el payload de producto de sync; la app lo reflejará en SQLite en el tramo 5b (Drizzle `0005`).
+**`products.food_group` (V9, tramo 5a; app en Drizzle `0005`, tramo 5b):** columna `VARCHAR(20)` nullable con CHECK de los grupos (`FRUTA`, `VERDURA`, `PROTEINA`, `CEREAL`, `LEGUMBRE`, `LACTEO`, `GRASA`, `PLATO_PREPARADO`, `OTROS`). Es un respaldo para aplicar reglas de vida útil por grupo cuando el producto no tiene alimento concreto (`catalog_food_id` null). Si hay `catalog_food_id`, el servidor deriva y guarda el grupo del alimento; si se envía un grupo distinto, responde 400. Las filas existentes quedan con `NULL` y no se migran. Viaja en `ProductResponse`, en el payload de producto de sync y en SQLite (`products.food_group`); los formularios permiten elegirlo cuando no hay alimento concreto y el motor de caducidad lo usa como respaldo. La migración local recrea `products` conservando las filas con `food_group = NULL`.
 
 **Decisiones clave:**
 1. Producto y lote están separados. Un `product` es "leche" (lo que compras) y un `inventory_item` es un lote concreto con su propia caducidad. El mínimo y la prioridad pertenecen al producto.

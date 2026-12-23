@@ -1,3 +1,4 @@
+import { isFoodGroup, type FoodGroup } from '@/src/features/catalog/domain/catalog';
 import { parseQuantityToMilli } from './quantity';
 import {
   isItemKind,
@@ -78,11 +79,12 @@ export interface ProductFormValues {
   barcode: string;
   defaultUnit: Unit;
   catalogFoodId?: string | null;
+  foodGroup?: FoodGroup | null;
   isPriority?: boolean;
   minQuantity?: string;
 }
 
-export type ProductFormField = 'name' | 'barcode' | 'defaultUnit' | 'minQuantity';
+export type ProductFormField = 'name' | 'barcode' | 'defaultUnit' | 'foodGroup' | 'minQuantity';
 
 export function validateProductForm(values: ProductFormValues): FormErrors<ProductFormField> {
   const errors: FormErrors<ProductFormField> = {};
@@ -96,6 +98,13 @@ export function validateProductForm(values: ProductFormValues): FormErrors<Produ
   }
   if (!isUnit(values.defaultUnit)) {
     errors.defaultUnit = 'inventory.validation.unitInvalid';
+  }
+  if (
+    values.foodGroup !== null &&
+    values.foodGroup !== undefined &&
+    !isFoodGroup(values.foodGroup)
+  ) {
+    errors.foodGroup = 'inventory.validation.foodGroupInvalid';
   }
   if (values.isPriority ?? false) {
     const minQuantity = (values.minQuantity ?? '').trim();
@@ -117,6 +126,7 @@ export function normalizeProductForm(values: ProductFormValues): ProductInput {
     barcode: barcode.length === 0 ? null : barcode,
     defaultUnit: values.defaultUnit,
     catalogFoodId: emptyToNull(values.catalogFoodId ?? ''),
+    foodGroup: values.foodGroup ?? null,
     isPriority,
     minQuantityMilli: isPriority ? parseQuantityToMilli((values.minQuantity ?? '').trim()) : null,
   };
@@ -160,6 +170,8 @@ export interface ItemFormValues {
   newProductBarcode: string;
   /** Alimento del catálogo elegido/sugerido para el producto nuevo. */
   newProductCatalogFoodId?: string | null;
+  /** Grupo de respaldo (p. ej. mapeado por Open Food Facts) si no hay alimento concreto. */
+  newProductFoodGroup?: FoodGroup | null;
   quantity: string;
   unit: Unit;
   state: ItemState;
@@ -175,6 +187,7 @@ export type ItemFormField =
   | 'product'
   | 'newProductName'
   | 'newProductBarcode'
+  | 'newProductFoodGroup'
   | 'quantity'
   | 'unit'
   | 'state'
@@ -255,6 +268,13 @@ export function validateItemForm(
         if (barcodeError) {
           errors.newProductBarcode = barcodeError;
         }
+        if (
+          values.newProductFoodGroup !== null &&
+          values.newProductFoodGroup !== undefined &&
+          !isFoodGroup(values.newProductFoodGroup)
+        ) {
+          errors.newProductFoodGroup = 'inventory.validation.foodGroupInvalid';
+        }
       }
     }
     if (recipeRef.length > 0) {
@@ -333,6 +353,7 @@ export function buildItemDetailsInput(
             barcode: emptyToNull(values.newProductBarcode),
             defaultUnit: values.unit,
             catalogFoodId: emptyToNull(values.newProductCatalogFoodId ?? ''),
+            foodGroup: values.newProductFoodGroup ?? null,
             isPriority: false,
             minQuantityMilli: null,
           },

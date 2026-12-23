@@ -1,3 +1,5 @@
+import type { FoodGroup } from '@/src/features/catalog/domain/catalog';
+import { isFoodGroup } from '@/src/features/catalog/domain/catalog';
 import { InventoryError } from './errors';
 import { calculateExpiry } from './expiry/expiry';
 import { MAX_QUANTITY_MILLI, isValidQuantityMilli } from './quantity';
@@ -39,12 +41,32 @@ function trimToNull(value: string | null | undefined): string | null {
   return trimmed.length === 0 ? null : trimmed;
 }
 
+function normalizeFoodGroup(value: unknown): FoodGroup | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value === 'string' && value.trim().length === 0) {
+    return null;
+  }
+  if (!isFoodGroup(value)) {
+    throw validationError('inventory.validation.foodGroupInvalid');
+  }
+  return value;
+}
+
 function normalizeProductFields(
   input: ProductInput,
   existing?: Product,
+  catalog?: ExpiryCatalogLookup,
 ): Pick<
   Product,
-  'name' | 'barcode' | 'defaultUnit' | 'catalogFoodId' | 'isPriority' | 'minQuantityMilli'
+  | 'name'
+  | 'barcode'
+  | 'defaultUnit'
+  | 'catalogFoodId'
+  | 'foodGroup'
+  | 'isPriority'
+  | 'minQuantityMilli'
 > {
   const name = input.name.trim();
   const nameError = validateProductName(name);
@@ -65,6 +87,29 @@ function normalizeProductFields(
     input.catalogFoodId !== undefined
       ? trimToNull(input.catalogFoodId)
       : (existing?.catalogFoodId ?? null);
+
+  const explicitFoodGroup =
+    input.foodGroup !== undefined ? normalizeFoodGroup(input.foodGroup) : undefined;
+  let foodGroup: FoodGroup | null;
+  if (catalogFoodId !== null) {
+    const derived = catalog?.getFood(catalogFoodId)?.foodGroup ?? null;
+    if (derived !== null) {
+      if (
+        explicitFoodGroup !== undefined &&
+        explicitFoodGroup !== null &&
+        explicitFoodGroup !== derived
+      ) {
+        throw validationError('inventory.validation.foodGroupMismatch');
+      }
+      foodGroup = derived;
+    } else if (explicitFoodGroup !== undefined) {
+      foodGroup = explicitFoodGroup;
+    } else {
+      foodGroup = existing?.foodGroup ?? null;
+    }
+  } else {
+    foodGroup = explicitFoodGroup !== undefined ? explicitFoodGroup : (existing?.foodGroup ?? null);
+  }
 
   const isPriority = input.isPriority ?? existing?.isPriority ?? false;
   const minQuantityMilli =
@@ -87,6 +132,7 @@ function normalizeProductFields(
     barcode,
     defaultUnit: input.defaultUnit,
     catalogFoodId,
+    foodGroup,
     isPriority,
     minQuantityMilli,
   };
@@ -98,7 +144,7 @@ function buildNewProduct(
   input: ProductInput,
   now: string,
 ): Product {
-  const fields = normalizeProductFields(input);
+  const fields = normalizeProductFields(input, undefined, context.catalog);
   return {
     id: context.newId(),
     householdId,
@@ -289,6 +335,7 @@ interface AutoExpiryFields {
   state: ItemState;
   location: Location;
   catalogFoodId: string | null;
+  foodGroup: FoodGroup | null;
   purchasedOn: string | null;
   printedExpiry: string | null;
   createdAt: string;
@@ -321,16 +368,20 @@ function manualExpiry(expiresOn: string | null): {
     : { expiresOn, expirySource: 'USER' };
 }
 
-function resolveCatalogFoodId(
+function resolveProductExpiryScope(
   store: AppStore,
   householdId: string,
   kind: ItemKind,
   productId: string | null,
-): string | null {
+): { catalogFoodId: string | null; foodGroup: FoodGroup | null } {
   if (kind !== 'INGREDIENT' || productId === null) {
-    return null;
+    return { catalogFoodId: null, foodGroup: null };
   }
-  return store.getProduct(householdId, productId)?.catalogFoodId ?? null;
+  const product = store.getProduct(householdId, productId);
+  return {
+    catalogFoodId: product?.catalogFoodId ?? null,
+    foodGroup: product?.foodGroup ?? null,
+  };
 }
 
 export function createProduct(
@@ -361,7 +412,7 @@ export function updateProduct(
       throw new InventoryError('product_not_found');
     }
     const now = context.now();
-    const fields = normalizeProductFields(input, existing);
+    const fields = normalizeProductFields(input, existing, context.catalog);
     const updated: Product = {
       ...existing,
       ...fields,
@@ -460,6 +511,7 @@ export function createItem(
           state: details.state,
           location,
           catalogFoodId: selection.product?.catalogFoodId ?? null,
+          foodGroup: selection.product?.foodGroup ?? null,
           purchasedOn: details.purchasedOn,
           printedExpiry: details.printedExpiry,
           createdAt: now,
@@ -549,6 +601,7 @@ export function updateItem(
             // La edición no cambia la ubicación ni su fecha: para eso está moveItem.
             location: existing.location,
             catalogFoodId: selection.product?.catalogFoodId ?? null,
+            foodGroup: selection.product?.foodGroup ?? null,
             purchasedOn: details.purchasedOn,
             printedExpiry: details.printedExpiry,
             createdAt: existing.createdAt,
@@ -619,6 +672,12 @@ export function moveItem(
     throw new InventoryError('same_location');
   }
   const now = context.now();
+  const expiryScope = resolveProductExpiryScope(
+    store,
+    householdId,
+    existing.kind,
+    existing.productId,
+  );
   const expiry =
     existing.state === 'THAWED'
       ? { expiresOn: existing.expiresOn, expirySource: existing.expirySource }
@@ -626,12 +685,8 @@ export function moveItem(
           kind: existing.kind,
           state: existing.state,
           location: toLocation,
-          catalogFoodId: resolveCatalogFoodId(
-            store,
-            householdId,
-            existing.kind,
-            existing.productId,
-          ),
+          catalogFoodId: expiryScope.catalogFoodId,
+          foodGroup: expiryScope.foodGroup,
           purchasedOn: existing.purchasedOn,
           printedExpiry: existing.printedExpiry,
           createdAt: existing.createdAt,
@@ -684,11 +739,18 @@ export function openItem(
     throw new InventoryError('invalid_state_transition', 'inventory.errors.invalidStateTransition');
   }
   const now = context.now();
+  const expiryScope = resolveProductExpiryScope(
+    store,
+    householdId,
+    existing.kind,
+    existing.productId,
+  );
   const expiry = calculatedExpiry(context, householdId, {
     kind: existing.kind,
     state: 'OPENED',
     location: existing.location,
-    catalogFoodId: resolveCatalogFoodId(store, householdId, existing.kind, existing.productId),
+    catalogFoodId: expiryScope.catalogFoodId,
+    foodGroup: expiryScope.foodGroup,
     purchasedOn: existing.purchasedOn,
     printedExpiry: existing.printedExpiry,
     createdAt: existing.createdAt,
@@ -739,11 +801,18 @@ export function thawItem(
     throw new InventoryError('invalid_state_transition', 'inventory.errors.invalidStateTransition');
   }
   const now = context.now();
+  const expiryScope = resolveProductExpiryScope(
+    store,
+    householdId,
+    existing.kind,
+    existing.productId,
+  );
   const expiry = calculatedExpiry(context, householdId, {
     kind: existing.kind,
     state: 'THAWED',
     location: existing.location,
-    catalogFoodId: resolveCatalogFoodId(store, householdId, existing.kind, existing.productId),
+    catalogFoodId: expiryScope.catalogFoodId,
+    foodGroup: expiryScope.foodGroup,
     purchasedOn: existing.purchasedOn,
     printedExpiry: existing.printedExpiry,
     createdAt: existing.createdAt,

@@ -123,6 +123,7 @@ function seedProduct(overrides: Partial<Product> = {}): Product {
     catalogFoodId: null,
     name: 'Leche',
     barcode: null,
+    foodGroup: null,
     defaultUnit: 'L',
     isPriority: false,
     minQuantityMilli: null,
@@ -186,14 +187,9 @@ beforeEach(() => {
 describe('ShoppingScreen', () => {
   it('muestra estado vacío, aviso offline, vuelve atrás y recalcula los automáticos', async () => {
     mockUseIsOnline.mockReturnValue(false);
-    mockStore.products.set(
-      'p1',
-      seedProduct({ isPriority: true, minQuantityMilli: 2000 }),
-    );
+    mockStore.products.set('p1', seedProduct({ isPriority: true, minQuantityMilli: 2000 }));
 
-    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(
-      <ShoppingScreen />,
-    );
+    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(<ShoppingScreen />);
 
     expect(getByText('Lista de la compra')).toBeTruthy();
     expect(getByTestId('shopping-offline-notice')).toBeTruthy();
@@ -219,9 +215,7 @@ describe('ShoppingScreen', () => {
 
   it('valida, crea, edita y borra un ítem manual', async () => {
     mockStore.products.set('p1', seedProduct());
-    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(
-      <ShoppingScreen />,
-    );
+    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(<ShoppingScreen />);
 
     await fireEvent.press(getByTestId('shopping-new'));
     await fireEvent.press(getByTestId('shopping-form-save'));
@@ -339,9 +333,7 @@ describe('ShoppingScreen', () => {
       }),
     );
 
-    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(
-      <ShoppingScreen />,
-    );
+    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(<ShoppingScreen />);
 
     await fireEvent.press(getByTestId('shopping-buy-s1'));
     expect(getByTestId('buy-quantity').props.value).toBe('2');
@@ -428,9 +420,9 @@ describe('ShoppingScreen', () => {
     await fireEvent.press(getByTestId('buy-location-PANTRY'));
     await fireEvent.press(getByTestId('buy-product-new'));
     await fireEvent.changeText(getByTestId('buy-new-product-name'), 'Leche fresca');
-    expect(
-      getByTestId('buy-new-product-catalog-selected').props.children.join(''),
-    ).toBe('Leche · Sugerido automáticamente');
+    expect(getByTestId('buy-new-product-catalog-selected').props.children.join('')).toBe(
+      'Leche · Sugerido automáticamente',
+    );
     expect(getByTestId('buy-expires-on').props.value).toBe('2026-06-22');
 
     await fireEvent.changeText(getByTestId('buy-quantity'), '3');
@@ -477,9 +469,7 @@ describe('ShoppingScreen', () => {
         everSynced: false,
       }),
     );
-    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(
-      <ShoppingScreen />,
-    );
+    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(<ShoppingScreen />);
 
     await fireEvent.press(getByTestId('shopping-buy-manual'));
     await fireEvent.press(getByTestId('buy-location-PANTRY'));

@@ -4,7 +4,7 @@
 - **Backend:** JUnit 5, Mockito, Testcontainers (PostgreSQL real) y ArchUnit (reglas de dependencia entre capas y módulos).
 - **App:** Jest y React Native Testing Library (dominio, hooks y pantallas clave). El módulo de caducidad requiere tests exhaustivos.
 - Escribe los tests a la vez que el código (o antes). Sobre todo en caducidad y sincronización.
-- Estado al cerrar el tramo 5a: backend 122 tests con `mvn verify` (incluye Spotless y ArchUnit); app 250 tests en 22 suites con Node 22 sin cambios (5b añadirá los tests del escáner). El cierre de la Fase 4 fue backend 94 tests y app 250 tests.
+- Estado al cerrar el tramo 5b: backend 122 tests con `mvn verify` (incluye Spotless y ArchUnit) y app **279 tests en 25 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit` y `npm test`). 5b añade 29 tests (dominio, API y pantalla del escáner con cámara mockeada, prefill/fallback del formulario, `food_group` en dominio/formulario/sync/caducidad y productos). Cierre de la Fase 4: backend 94 tests y app 250 tests.
 
 ## CI (GitHub Actions)
 - Dos flujos: `backend.yml` (Java 21, `mvn -B verify`: compilar, tests, ArchUnit y Spotless) y `mobile.yml` (Node 22, `npm ci`, ESLint/Prettier, `tsc --noEmit` y Jest), en cada push y PR.

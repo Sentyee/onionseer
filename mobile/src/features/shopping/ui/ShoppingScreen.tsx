@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
 import { useIsOnline } from '@/src/core/network/useIsOnline';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
-import type { FoodCatalogEntry } from '@/src/features/catalog/domain/catalog';
+import type { FoodCatalogEntry, FoodGroup } from '@/src/features/catalog/domain/catalog';
 import { suggestFoodForProductName } from '@/src/features/catalog/domain/foodSuggestion';
 import { listCachedHouseholds } from '@/src/features/household/data/householdRepository';
 import { useSyncRuntimeStore } from '@/src/features/inventory/data/sync/syncStateStore';
@@ -34,6 +34,7 @@ import {
   validateProductName,
 } from '@/src/features/inventory/domain/validation';
 import { CatalogFoodPicker } from '@/src/features/inventory/ui/CatalogFoodPicker';
+import { FoodGroupPicker } from '@/src/features/inventory/ui/FoodGroupPicker';
 import { SelectableChip } from '@/src/features/inventory/ui/SelectableChip';
 import { expirySourceLabelKey } from '@/src/features/inventory/ui/expiryLabels';
 import { shoppingErrorKey } from '@/src/features/shopping/domain/errors';
@@ -129,6 +130,7 @@ export default function ShoppingScreen() {
   const [buyNewName, setBuyNewName] = useState('');
   const [buyNewBarcode, setBuyNewBarcode] = useState('');
   const [buyNewCatalogFoodId, setBuyNewCatalogFoodId] = useState<string | null>(null);
+  const [buyNewFoodGroup, setBuyNewFoodGroup] = useState<FoodGroup | null>(null);
   const [buyNewCatalogMode, setBuyNewCatalogMode] = useState<'auto' | 'manual'>('auto');
   const [buyPurchasedOn, setBuyPurchasedOn] = useState('');
   const [buyPrintedExpiry, setBuyPrintedExpiry] = useState('');
@@ -289,6 +291,7 @@ export default function ShoppingScreen() {
     setBuyNewName('');
     setBuyNewBarcode('');
     setBuyNewCatalogFoodId(null);
+    setBuyNewFoodGroup(null);
     setBuyNewCatalogMode('auto');
     setBuyPurchasedOn('');
     setBuyPrintedExpiry('');
@@ -312,6 +315,7 @@ export default function ShoppingScreen() {
       : buyIsNewProduct
         ? buyNewCatalogFoodId
         : (buyChosenProduct?.catalogFoodId ?? null);
+  const buyFoodGroup = buyIsNewProduct ? buyNewFoodGroup : (buyChosenProduct?.foodGroup ?? null);
 
   const nowIso = inventoryContext.now();
   const previewExpiry: ExpiryCalculation | null =
@@ -322,6 +326,7 @@ export default function ShoppingScreen() {
             state: 'SEALED',
             location: buyLocation,
             catalogFoodId: buyCatalogFoodId,
+            foodGroup: buyFoodGroup,
             purchasedOn: isValidIsoCalendarDate(buyPurchasedOn.trim())
               ? buyPurchasedOn.trim()
               : null,
@@ -359,12 +364,16 @@ export default function ShoppingScreen() {
     if (buyNewCatalogMode === 'auto') {
       const suggestion = suggestFoodForProductName(getCatalogRepository().listFoods(), value);
       setBuyNewCatalogFoodId(suggestion?.id ?? null);
+      if (suggestion) {
+        setBuyNewFoodGroup(suggestion.foodGroup);
+      }
     }
   };
 
   const selectBuyNewFood = (food: FoodCatalogEntry) => {
     setBuyNewCatalogMode('manual');
     setBuyNewCatalogFoodId(food.id);
+    setBuyNewFoodGroup(food.foodGroup);
   };
 
   const clearBuyNewFood = () => {
@@ -446,6 +455,7 @@ export default function ShoppingScreen() {
                 barcode: buyNewBarcode.trim().length === 0 ? null : buyNewBarcode,
                 defaultUnit: buyingItem.unit,
                 catalogFoodId: buyNewCatalogFoodId,
+                foodGroup: buyNewFoodGroup,
                 isPriority: false,
                 minQuantityMilli: null,
               },
@@ -624,6 +634,22 @@ export default function ShoppingScreen() {
                     onClear={clearBuyNewFood}
                     disabled={saving}
                   />
+                  <FoodGroupPicker
+                    testIDPrefix="buy-new-product"
+                    selected={buyNewFoodGroup}
+                    onSelect={(group) => {
+                      setBuyNewFoodGroup(group);
+                      setBuyErrors((previous) => ({ ...previous, newProductFoodGroup: undefined }));
+                      setPageError(null);
+                    }}
+                    locked={buyNewCatalogFoodId !== null}
+                    disabled={saving}
+                  />
+                  {buyErrors.newProductFoodGroup ? (
+                    <HelperText type="error" visible testID="buy-new-product-food-group-error">
+                      {t(buyErrors.newProductFoodGroup)}
+                    </HelperText>
+                  ) : null}
                   <TextInput
                     testID="buy-new-product-barcode"
                     mode="outlined"

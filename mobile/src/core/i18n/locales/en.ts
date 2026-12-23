@@ -63,6 +63,7 @@ export const en: TranslationResources = {
     productsButton: 'Products',
     shoppingButton: 'Shopping list',
     notificationsButton: 'Notifications',
+    scanButton: 'Scan',
     addItem: 'Add batch',
     searchLabel: 'Search in this location',
     searchPlaceholder: 'Product or dish…',
@@ -123,6 +124,22 @@ export const en: TranslationResources = {
     kinds: {
       INGREDIENT: 'Ingredient',
       PREPARED_DISH: 'Prepared dish',
+    },
+    foodGroup: {
+      label: 'Food group (optional)',
+      none: 'No group',
+      derived: 'Derived from the catalog food.',
+      groups: {
+        FRUTA: 'Fruit',
+        VERDURA: 'Vegetable',
+        PROTEINA: 'Protein',
+        CEREAL: 'Cereal',
+        LEGUMBRE: 'Legume',
+        LACTEO: 'Dairy',
+        GRASA: 'Fat',
+        PLATO_PREPARADO: 'Prepared dish',
+        OTROS: 'Other',
+      },
     },
     item: {
       newTitle: 'New batch',
@@ -236,6 +253,8 @@ export const en: TranslationResources = {
       quantityExceedsRemaining: 'The quantity cannot exceed what is left in the batch.',
       discardReasonRequired: 'Enter a reason for discarding.',
       discardReasonLength: 'The reason cannot exceed 255 characters.',
+      foodGroupInvalid: 'Invalid food group.',
+      foodGroupMismatch: 'The group does not match the catalog food.',
     },
     errors: {
       validation: 'Check the form fields.',
@@ -313,6 +332,31 @@ export const en: TranslationResources = {
       immutable: 'A bought item can no longer be edited or deleted.',
     },
   },
+  scanner: {
+    title: 'Scan barcode',
+    subtitle: 'Point at the product barcode.',
+    back: 'Back',
+    permissionTitle: 'We need the camera',
+    permissionBody: 'Allow camera access to scan the product barcode.',
+    grantPermission: 'Allow camera',
+    permissionDeniedTitle: 'Camera unavailable',
+    permissionDeniedBody: 'You denied camera access. Enable it in the system settings to scan.',
+    openSettings: 'Open settings',
+    loadingLocal: 'Searching in your household…',
+    loadingRemote: 'Checking Open Food Facts…',
+    offlineNotice: 'Offline: you can only search among saved products.',
+    invalidBarcode: 'The scanned barcode is not valid. Try again.',
+    rescan: 'Scan another',
+    cameraError: 'Could not start the camera.',
+    notices: {
+      not_found:
+        'Not found in Open Food Facts. Fill in the product manually; the barcode is already filled in.',
+      offline:
+        'Offline or Open Food Facts could not be queried. Fill in the product manually; the barcode is already filled in.',
+      unavailable:
+        'Open Food Facts is unavailable right now. Fill in the product manually; the barcode is already filled in.',
+    },
+  },
   notifications: {
     channelName: 'Expiry reminders',
     preferences: {
@@ -353,6 +397,9 @@ export const en: TranslationResources = {
     not_found: 'The resource was not found.',
     forbidden: 'You do not have permission to do that.',
     session_expired: 'Your session has expired. Please sign in again.',
+    barcode_not_found: 'The product is not in Open Food Facts.',
+    barcode_provider_unavailable:
+      'Open Food Facts could not be queried; try again or fill in the details manually.',
   },
   validation: {
     emailRequired: 'Enter your email.',

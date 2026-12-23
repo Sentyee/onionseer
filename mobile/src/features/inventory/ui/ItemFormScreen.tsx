@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 
 import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
-import type { FoodCatalogEntry } from '@/src/features/catalog/domain/catalog';
+import type { FoodCatalogEntry, FoodGroup } from '@/src/features/catalog/domain/catalog';
+import { isFoodGroup } from '@/src/features/catalog/domain/catalog';
 import { suggestFoodForProductName } from '@/src/features/catalog/domain/foodSuggestion';
 import { listCachedHouseholds } from '@/src/features/household/data/householdRepository';
 import { inventoryErrorKey } from '@/src/features/inventory/domain/errors';
@@ -28,11 +29,13 @@ import {
   ITEM_STATES,
   LOCATIONS,
   UNITS,
+  isUnit,
   type ExpirySource,
   type InventoryItem,
   type ItemKind,
   type ItemState,
   type Location,
+  type Product,
   type Unit,
 } from '@/src/features/inventory/domain/types';
 import {
@@ -55,6 +58,7 @@ import {
   type ItemFormValues,
 } from '@/src/features/inventory/domain/validation';
 import { CatalogFoodPicker } from '@/src/features/inventory/ui/CatalogFoodPicker';
+import { FoodGroupPicker } from '@/src/features/inventory/ui/FoodGroupPicker';
 import { SelectableChip } from '@/src/features/inventory/ui/SelectableChip';
 import { expiryBadgeText, expirySourceLabelKey } from '@/src/features/inventory/ui/expiryLabels';
 import { useInventoryUiStore } from '@/src/features/inventory/ui/inventoryUiStore';
@@ -70,16 +74,85 @@ function resolveParam(value: string | string[] | undefined): string | null {
   return typeof candidate === 'string' && candidate.length > 0 ? candidate : null;
 }
 
-function buildInitialValues(item: InventoryItem | null): ItemFormValues {
+type ItemRouteParams = {
+  id?: string;
+  productId?: string;
+  name?: string;
+  barcode?: string;
+  unit?: string;
+  catalogFoodId?: string;
+  foodGroup?: string;
+  notice?: string;
+};
+
+const SCANNER_NOTICES = ['not_found', 'offline', 'unavailable'] as const;
+type ScannerNotice = (typeof SCANNER_NOTICES)[number];
+
+interface ScannerPrefill {
+  productId: string | null;
+  name: string;
+  barcode: string;
+  unit: Unit | null;
+  catalogFoodId: string | null;
+  foodGroup: FoodGroup | null;
+  notice: ScannerNotice | null;
+}
+
+function parseScannerPrefill(params: ItemRouteParams): ScannerPrefill {
+  const notice = resolveParam(params.notice);
+  const foodGroup = resolveParam(params.foodGroup);
+  return {
+    productId: resolveParam(params.productId),
+    name: resolveParam(params.name) ?? '',
+    barcode: resolveParam(params.barcode) ?? '',
+    unit: isUnit(resolveParam(params.unit)) ? (resolveParam(params.unit) as Unit) : null,
+    catalogFoodId: resolveParam(params.catalogFoodId),
+    foodGroup: isFoodGroup(foodGroup) ? foodGroup : null,
+    notice:
+      notice !== null && (SCANNER_NOTICES as readonly string[]).includes(notice)
+        ? (notice as ScannerNotice)
+        : null,
+  };
+}
+
+function buildInitialValues(
+  item: InventoryItem | null,
+  prefill: ScannerPrefill,
+  products: readonly Product[],
+): ItemFormValues {
   if (!item) {
+    if (prefill.productId !== null) {
+      const prefilledProduct = products.find(
+        (product) => product.id === prefill.productId && product.deletedAt === null,
+      );
+      if (prefilledProduct) {
+        return {
+          kind: 'INGREDIENT',
+          productId: prefilledProduct.id,
+          newProductName: '',
+          newProductBarcode: '',
+          newProductCatalogFoodId: null,
+          newProductFoodGroup: null,
+          quantity: '',
+          unit: prefilledProduct.defaultUnit,
+          state: 'SEALED',
+          purchasedOn: '',
+          printedExpiry: '',
+          expiresOn: '',
+          recipeRef: '',
+          portions: '',
+        };
+      }
+    }
     return {
       kind: 'INGREDIENT',
       productId: null,
-      newProductName: '',
-      newProductBarcode: '',
-      newProductCatalogFoodId: null,
+      newProductName: prefill.name,
+      newProductBarcode: prefill.barcode,
+      newProductCatalogFoodId: prefill.catalogFoodId,
+      newProductFoodGroup: prefill.foodGroup,
       quantity: '',
-      unit: 'UNIT',
+      unit: prefill.unit ?? 'UNIT',
       state: 'SEALED',
       purchasedOn: '',
       printedExpiry: '',
@@ -94,6 +167,7 @@ function buildInitialValues(item: InventoryItem | null): ItemFormValues {
     newProductName: '',
     newProductBarcode: '',
     newProductCatalogFoodId: null,
+    newProductFoodGroup: null,
     quantity: formatMilliToQuantity(item.quantityMilli),
     unit: item.unit,
     state: item.state,
@@ -113,7 +187,17 @@ function ItemForm({ mode }: ItemFormProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const theme = useTheme();
-  const params = useLocalSearchParams<{ id?: string }>();
+  const params = useLocalSearchParams<{
+    id?: string;
+    productId?: string;
+    name?: string;
+    barcode?: string;
+    unit?: string;
+    catalogFoodId?: string;
+    foodGroup?: string;
+    notice?: string;
+  }>();
+  const prefill = parseScannerPrefill(params);
 
   const activeHouseholdId = useSessionStore((state) => state.activeHouseholdId);
   const routeLocation = useInventoryUiStore((state) => state.location);
@@ -148,11 +232,27 @@ function ItemForm({ mode }: ItemFormProps) {
   const itemMissing = mode === 'edit' && (existingItem === null || existingItem.deletedAt !== null);
   const itemLocation: Location = existingItem?.location ?? routeLocation;
 
-  const [values, setValues] = useState<ItemFormValues>(() => buildInitialValues(existingItem));
+  const prefilledExistingProduct =
+    prefill.productId !== null
+      ? (products.find(
+          (product) => product.id === prefill.productId && product.deletedAt === null,
+        ) ?? null)
+      : null;
+
+  const [values, setValues] = useState<ItemFormValues>(() =>
+    buildInitialValues(existingItem, prefill, products),
+  );
   const [expiryTouched, setExpiryTouched] = useState<boolean>(
     () => existingItem?.expirySource === 'USER',
   );
-  const [newCatalogMode, setNewCatalogMode] = useState<'auto' | 'manual'>('auto');
+  const [newCatalogMode, setNewCatalogMode] = useState<'auto' | 'manual'>(() =>
+    existingItem
+      ? 'manual'
+      : prefill.catalogFoodId !== null || prefilledExistingProduct !== null
+        ? 'manual'
+        : 'auto',
+  );
+  const scanNotice = mode === 'create' ? prefill.notice : null;
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<ItemFormField, string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -201,12 +301,15 @@ function ItemForm({ mode }: ItemFormProps) {
   const nowIso = inventoryContext.now();
   const previewExpiry: ExpiryCalculation = (() => {
     let catalogFoodId: string | null = null;
+    let foodGroup: FoodGroup | null = null;
     if (values.kind === 'INGREDIENT') {
       if (values.productId !== null) {
-        catalogFoodId =
-          products.find((product) => product.id === values.productId)?.catalogFoodId ?? null;
+        const product = products.find((candidate) => candidate.id === values.productId);
+        catalogFoodId = product?.catalogFoodId ?? null;
+        foodGroup = product?.foodGroup ?? null;
       } else {
         catalogFoodId = values.newProductCatalogFoodId ?? null;
+        foodGroup = values.newProductFoodGroup ?? null;
       }
     }
     const state = values.state;
@@ -234,6 +337,7 @@ function ItemForm({ mode }: ItemFormProps) {
         state,
         location: itemLocation,
         catalogFoodId,
+        foodGroup,
         purchasedOn,
         printedExpiry,
         createdAt: existingItem?.createdAt ?? nowIso,
@@ -273,24 +377,29 @@ function ItemForm({ mode }: ItemFormProps) {
       newProductName: kind === 'INGREDIENT' ? previous.newProductName : '',
       newProductBarcode: kind === 'INGREDIENT' ? previous.newProductBarcode : '',
       newProductCatalogFoodId: kind === 'INGREDIENT' ? previous.newProductCatalogFoodId : null,
+      newProductFoodGroup: kind === 'INGREDIENT' ? previous.newProductFoodGroup : null,
       recipeRef: kind === 'PREPARED_DISH' ? previous.recipeRef : '',
       portions: kind === 'PREPARED_DISH' ? previous.portions : '',
     }));
   };
 
   const selectProduct = (productId: string | null) => {
+    const chosen = productId !== null ? (products.find((p) => p.id === productId) ?? null) : null;
     setValues((previous) => ({
       ...previous,
       productId,
+      unit: chosen ? chosen.defaultUnit : previous.unit,
       newProductName: productId === null ? previous.newProductName : '',
       newProductBarcode: productId === null ? previous.newProductBarcode : '',
       newProductCatalogFoodId: productId === null ? previous.newProductCatalogFoodId : null,
+      newProductFoodGroup: productId === null ? previous.newProductFoodGroup : null,
     }));
     setFieldErrors((previous) => ({
       ...previous,
       product: undefined,
       newProductName: undefined,
       newProductBarcode: undefined,
+      newProductFoodGroup: undefined,
     }));
     setSubmitError(null);
   };
@@ -298,11 +407,20 @@ function ItemForm({ mode }: ItemFormProps) {
   const onNewProductNameChange = (value: string) => {
     setValues((previous) => {
       let catalogFoodId = previous.newProductCatalogFoodId ?? null;
+      let foodGroup = previous.newProductFoodGroup ?? null;
       if (newCatalogMode === 'auto') {
         const suggestion = suggestFoodForProductName(getCatalogRepository().listFoods(), value);
         catalogFoodId = suggestion?.id ?? null;
+        if (suggestion) {
+          foodGroup = suggestion.foodGroup;
+        }
       }
-      return { ...previous, newProductName: value, newProductCatalogFoodId: catalogFoodId };
+      return {
+        ...previous,
+        newProductName: value,
+        newProductCatalogFoodId: catalogFoodId,
+        newProductFoodGroup: foodGroup,
+      };
     });
     setFieldErrors((previous) => ({ ...previous, newProductName: undefined }));
     setSubmitError(null);
@@ -310,7 +428,11 @@ function ItemForm({ mode }: ItemFormProps) {
 
   const selectNewProductFood = (food: FoodCatalogEntry) => {
     setNewCatalogMode('manual');
-    setValues((previous) => ({ ...previous, newProductCatalogFoodId: food.id }));
+    setValues((previous) => ({
+      ...previous,
+      newProductCatalogFoodId: food.id,
+      newProductFoodGroup: food.foodGroup,
+    }));
   };
 
   const clearNewProductFood = () => {
@@ -529,6 +651,11 @@ function ItemForm({ mode }: ItemFormProps) {
             {existingBadge ?? t('inventory.noExpiry')}
           </Text>
         ) : null}
+        {scanNotice ? (
+          <HelperText type="info" visible testID="item-scan-notice">
+            {t(`scanner.notices.${scanNotice}`)}
+          </HelperText>
+        ) : null}
       </View>
 
       <Surface elevation={1} style={styles.form}>
@@ -603,6 +730,20 @@ function ItemForm({ mode }: ItemFormProps) {
                   onClear={clearNewProductFood}
                   disabled={saving}
                 />
+                <FoodGroupPicker
+                  testIDPrefix="item-new-product"
+                  selected={values.newProductFoodGroup ?? null}
+                  onSelect={(group) =>
+                    updateField('newProductFoodGroup', group, 'newProductFoodGroup')
+                  }
+                  locked={values.newProductCatalogFoodId != null}
+                  disabled={saving}
+                />
+                {fieldErrors.newProductFoodGroup ? (
+                  <HelperText type="error" visible testID="item-new-product-food-group-error">
+                    {t(fieldErrors.newProductFoodGroup)}
+                  </HelperText>
+                ) : null}
                 <TextInput
                   testID="item-new-product-barcode"
                   mode="outlined"

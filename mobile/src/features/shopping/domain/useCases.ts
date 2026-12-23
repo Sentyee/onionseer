@@ -60,6 +60,7 @@ function calculatedExpiry(
   fields: {
     location: Location;
     catalogFoodId: string | null;
+    foodGroup: Product['foodGroup'];
     purchasedOn: string | null;
     printedExpiry: string | null;
     createdAt: string;
@@ -71,6 +72,7 @@ function calculatedExpiry(
       state: 'SEALED',
       location: fields.location,
       catalogFoodId: fields.catalogFoodId,
+      foodGroup: fields.foodGroup,
       purchasedOn: fields.purchasedOn,
       printedExpiry: fields.printedExpiry,
       createdAt: fields.createdAt,
@@ -389,6 +391,7 @@ export function buyShoppingItem(
       : calculatedExpiry(context, householdId, {
           location,
           catalogFoodId: product.catalogFoodId,
+          foodGroup: product.foodGroup,
           purchasedOn,
           printedExpiry,
           createdAt: now,

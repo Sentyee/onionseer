@@ -107,6 +107,8 @@ export const products = sqliteTable(
     catalogFoodId: text('catalog_food_id'),
     name: text('name').notNull(),
     barcode: text('barcode'),
+    // Respaldo aditivo (V9 backend): grupo del catálogo/OFF cuando no hay alimento concreto.
+    foodGroup: text('food_group', { enum: FOOD_GROUPS }),
     defaultUnit: text('default_unit', { enum: UNITS }).notNull(),
     isPriority: integer('is_priority', { mode: 'boolean' }).notNull().default(false),
     // Equivalente a min_quantity NUMERIC(12,3), en milésimas.
@@ -124,6 +126,10 @@ export const products = sqliteTable(
   (table) => [
     index('idx_products_household_updated').on(table.householdId, table.updatedAt),
     check('ck_products_unit', sql`default_unit IN ('UNIT', 'G', 'KG', 'ML', 'L')`),
+    check(
+      'ck_products_food_group',
+      sql`food_group IS NULL OR food_group IN ('FRUTA', 'VERDURA', 'PROTEINA', 'CEREAL', 'LEGUMBRE', 'LACTEO', 'GRASA', 'PLATO_PREPARADO', 'OTROS')`,
+    ),
     check(
       'ck_products_sync_status',
       sql`sync_status IN ('SYNCED', 'PENDING_UPSERT', 'PENDING_DELETE', 'REJECTED')`,

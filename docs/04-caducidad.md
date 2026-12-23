@@ -15,7 +15,7 @@ Las fechas son días naturales (`YYYY-MM-DD`); `location_since`, `opened_at` y `
 | Editado a mano | Lo que puso el usuario (`USER`), hasta que cambie de ubicación o estado (`move`, `open`, `thaw`), que recalculan y lo sustituyen |
 
 ## Búsqueda de la regla
-Primero por alimento concreto (`food_catalog.id` del producto); si no existe, por grupo de alimentos. Dentro de cada nivel se exige la combinación exacta de ubicación y estado (para `THAWED` la ubicación es irrelevante). Si no hay regla ni de alimento ni de grupo, se deja la fecha vacía y se pide al usuario: NUNCA se inventa un valor. Un producto personalizado sin `catalog_food_id` no tiene grupo; la app lo trata como sin regla. El seed incluye reglas de grupo de respaldo para los grupos existentes y las combinaciones de uso habitual.
+Primero por alimento concreto (`food_catalog.id` del producto); si no existe, por grupo de alimentos. Dentro de cada nivel se exige la combinación exacta de ubicación y estado (para `THAWED` la ubicación es irrelevante). Si no hay regla ni de alimento ni de grupo, se deja la fecha vacía y se pide al usuario: NUNCA se inventa un valor. Un producto sin `catalog_food_id` puede tener `products.food_group` como respaldo opcional (V9/Drizzle `0005`); si no tiene ni alimento ni grupo, se trata como sin regla. Con alimento concreto manda el grupo del alimento del catálogo. El seed incluye reglas de grupo de respaldo para los grupos existentes y las combinaciones de uso habitual.
 
 ## Ejemplo (calabaza)
 | Alimento | Ubicación | Estado | Días |

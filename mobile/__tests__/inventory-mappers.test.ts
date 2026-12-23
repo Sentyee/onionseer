@@ -22,6 +22,7 @@ const PRODUCT: Product = {
   catalogFoodId: null,
   name: 'Leche',
   barcode: '123',
+  foodGroup: null,
   defaultUnit: 'L',
   isPriority: true,
   minQuantityMilli: 1500,

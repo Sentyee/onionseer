@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
+import type { FoodGroup } from '@/src/features/catalog/domain/catalog';
 import { suggestFoodForProductName } from '@/src/features/catalog/domain/foodSuggestion';
 import { listCachedHouseholds } from '@/src/features/household/data/householdRepository';
 import { inventoryErrorKey } from '@/src/features/inventory/domain/errors';
@@ -35,6 +36,7 @@ import {
   type ProductFormValues,
 } from '@/src/features/inventory/domain/validation';
 import { CatalogFoodPicker } from '@/src/features/inventory/ui/CatalogFoodPicker';
+import { FoodGroupPicker } from '@/src/features/inventory/ui/FoodGroupPicker';
 import { SelectableChip } from '@/src/features/inventory/ui/SelectableChip';
 import {
   getAppDatabase,
@@ -58,6 +60,7 @@ export default function ProductsScreen() {
   const [barcode, setBarcode] = useState('');
   const [unit, setUnit] = useState<Unit>('UNIT');
   const [catalogFoodId, setCatalogFoodId] = useState<string | null>(null);
+  const [foodGroup, setFoodGroup] = useState<FoodGroup | null>(null);
   const [catalogMode, setCatalogMode] = useState<'auto' | 'manual'>('auto');
   const [isPriority, setIsPriority] = useState(false);
   const [minQuantity, setMinQuantity] = useState('');
@@ -96,6 +99,7 @@ export default function ProductsScreen() {
     setBarcode('');
     setUnit('UNIT');
     setCatalogFoodId(null);
+    setFoodGroup(null);
     setCatalogMode('auto');
     setIsPriority(false);
     setMinQuantity('');
@@ -117,6 +121,7 @@ export default function ProductsScreen() {
     setBarcode(product.barcode ?? '');
     setUnit(product.defaultUnit);
     setCatalogFoodId(product.catalogFoodId);
+    setFoodGroup(product.foodGroup);
     setCatalogMode(product.catalogFoodId ? 'manual' : 'auto');
     setIsPriority(product.isPriority);
     setMinQuantity(
@@ -133,6 +138,9 @@ export default function ProductsScreen() {
     if (catalogMode === 'auto') {
       const suggestion = suggestFoodForProductName(getCatalogRepository().listFoods(), value);
       setCatalogFoodId(suggestion?.id ?? null);
+      if (suggestion) {
+        setFoodGroup(suggestion.foodGroup);
+      }
     }
   };
 
@@ -142,6 +150,7 @@ export default function ProductsScreen() {
       barcode,
       defaultUnit: unit,
       catalogFoodId,
+      foodGroup,
       isPriority,
       minQuantity,
     };
@@ -234,6 +243,7 @@ export default function ProductsScreen() {
             mode={catalogMode}
             onSelect={(food) => {
               setCatalogFoodId(food.id);
+              setFoodGroup(food.foodGroup);
               setCatalogMode('manual');
             }}
             onClear={() => {
@@ -242,6 +252,21 @@ export default function ProductsScreen() {
             }}
             disabled={saving}
           />
+          <FoodGroupPicker
+            testIDPrefix="product"
+            selected={foodGroup}
+            onSelect={(group) => {
+              setFoodGroup(group);
+              setFormErrors((previous) => ({ ...previous, foodGroup: undefined }));
+            }}
+            locked={catalogFoodId !== null}
+            disabled={saving}
+          />
+          {formErrors.foodGroup ? (
+            <HelperText type="error" visible testID="product-food-group-error">
+              {t(formErrors.foodGroup)}
+            </HelperText>
+          ) : null}
 
           <TextInput
             testID="product-barcode"

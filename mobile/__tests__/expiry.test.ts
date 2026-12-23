@@ -97,6 +97,7 @@ function input(overrides: Partial<ExpiryInput> = {}): ExpiryInput {
     state: 'SEALED',
     location: 'PANTRY',
     catalogFoodId: CALABAZA.id,
+    foodGroup: null,
     purchasedOn: '2026-06-01',
     printedExpiry: null,
     createdAt: '2026-06-01T10:00:00.000Z',
@@ -430,6 +431,47 @@ describe('motor de caducidad: tabla por situación', () => {
         MADRID,
       ),
     ).toEqual({ status: 'missing', reason: 'missing_rule' });
+  });
+
+  it('usa foodGroup como respaldo sin alimento concreto y el alimento del catálogo manda si existe', () => {
+    // Sin catalogFoodId: aplica la regla de grupo LACTEO en despensa (10 días).
+    expect(
+      calculateExpiry(
+        input({ catalogFoodId: null, foodGroup: 'LACTEO', location: 'PANTRY' }),
+        lookup,
+        MADRID,
+      ),
+    ).toEqual({ status: 'calculated', expiresOn: '2026-06-11', expirySource: 'RULE' });
+
+    // Alimento desconocido en la caché local: se usa el grupo de respaldo.
+    expect(
+      calculateExpiry(
+        input({
+          catalogFoodId: 'food-no-sincronizado',
+          foodGroup: 'LACTEO',
+          state: 'OPENED',
+          location: 'FRIDGE',
+          openedAt: '2026-06-01T10:00:00.000Z',
+        }),
+        lookup,
+        MADRID,
+      ),
+    ).toEqual({ status: 'calculated', expiresOn: '2026-06-04', expirySource: 'RULE' });
+
+    // Con alimento concreto manda su grupo aunque el respaldo diga otro.
+    expect(
+      calculateExpiry(
+        input({
+          catalogFoodId: CALABAZA.id,
+          foodGroup: 'LACTEO',
+          state: 'OPENED',
+          location: 'FRIDGE',
+          openedAt: '2026-06-01T10:00:00.000Z',
+        }),
+        lookup,
+        MADRID,
+      ),
+    ).toEqual({ status: 'calculated', expiresOn: '2026-06-06', expirySource: 'RULE' });
   });
 
   it('findShelfLifeRule exige combinación exacta y trata THAWED sin ubicación', () => {

@@ -1,3 +1,4 @@
+import type { FoodGroup } from '@/src/features/catalog/domain/catalog';
 import type {
   InventoryItem,
   InventoryMovement,
@@ -25,6 +26,7 @@ export interface RemoteProduct {
   catalogFoodId: string | null;
   name: string;
   barcode: string | null;
+  foodGroup: FoodGroup | null;
   defaultUnit: Product['defaultUnit'];
   isPriority: boolean;
   minQuantityMilli: number | null;
