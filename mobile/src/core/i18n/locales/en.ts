@@ -61,6 +61,7 @@ export const en: TranslationResources = {
   inventory: {
     householdLabel: 'Household',
     productsButton: 'Products',
+    notificationsButton: 'Notifications',
     addItem: 'Add batch',
     searchLabel: 'Search in this location',
     searchPlaceholder: 'Product or dish…',
@@ -226,6 +227,32 @@ export const en: TranslationResources = {
       productHasActiveItems: 'This product cannot be deleted because it has active batches.',
       sameLocation: 'The batch is already in that location.',
       invalidStateTransition: 'This action cannot be done in the batch’s current state.',
+    },
+  },
+  notifications: {
+    channelName: 'Expiry reminders',
+    preferences: {
+      title: 'Notifications',
+      subtitle: 'Settings for {{household}}',
+      back: 'Back',
+      intro:
+        'Choose how many days in advance you want expiry alerts and whether you want a daily summary.',
+      daysLabel: 'Days in advance',
+      daysHelper: 'Between 1 and 30 days',
+      summaryLabel: 'Daily summary',
+      summaryHelper: 'One summary per day with what is expiring soon.',
+      timeLabel: 'Summary time',
+      timeHelper: 'HH:mm format (24-hour)',
+      save: 'Save preferences',
+      saving: 'Saving…',
+      loading: 'Loading preferences…',
+      saved: 'Preferences saved.',
+      offline: 'Offline: preferences cannot be loaded or saved.',
+      retry: 'Retry',
+      validation: {
+        daysInvalid: 'Enter a whole number between 1 and 30.',
+        timeInvalid: 'Use a valid time in HH:mm format (00:00 to 23:59).',
+      },
     },
   },
   errors: {

@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 
 import { getDatabase, type AppDatabase } from '@/src/core/database/client';
-import { getCurrentLanguage } from '@/src/core/i18n';
+import { getCurrentLanguage, i18n } from '@/src/core/i18n';
 import { ApiClient } from '@/src/core/network/apiClient';
 import { getApiBaseUrl } from '@/src/core/network/config';
 import { isOnlineNow } from '@/src/core/network/connectivity';
@@ -23,6 +23,22 @@ import { SyncScheduler } from '@/src/features/inventory/data/sync/syncScheduler'
 import { useSyncRuntimeStore } from '@/src/features/inventory/data/sync/syncStateStore';
 import type { SyncApi, SyncRepository } from '@/src/features/inventory/data/sync/syncTypes';
 import type { InventoryContext, InventoryStore } from '@/src/features/inventory/domain/types';
+import {
+  createDeviceTokenApi,
+  type DeviceTokenApi,
+} from '@/src/features/notifications/data/deviceTokenApi';
+import {
+  createNotificationPreferencesApi,
+  type NotificationPreferencesApi,
+} from '@/src/features/notifications/data/notificationPreferencesApi';
+import {
+  createExpoPushDeviceClient,
+  type PushDeviceClient,
+} from '@/src/features/notifications/data/pushDeviceClient';
+import {
+  createSecurePushTokenStorage,
+  PushNotificationService,
+} from '@/src/features/notifications/data/pushNotificationService';
 
 /**
  * Raíz de composición: crea una sola instancia de los servicios de red.
@@ -41,6 +57,10 @@ let syncScheduler: SyncScheduler | null = null;
 let catalogApi: CatalogApi | null = null;
 let catalogRepository: CatalogRepository | null = null;
 let catalogSyncService: CatalogSyncService | null = null;
+let notificationPreferencesApi: NotificationPreferencesApi | null = null;
+let deviceTokenApi: DeviceTokenApi | null = null;
+let pushDeviceClient: PushDeviceClient | null = null;
+let pushNotificationService: PushNotificationService | null = null;
 let sessionExpiredHandler: (() => void) | null = null;
 
 function householdTimezone(householdId: string): string {
@@ -128,6 +148,40 @@ export function getCatalogSyncService(): CatalogSyncService {
   return catalogSyncService;
 }
 
+export function getNotificationPreferencesApi(): NotificationPreferencesApi {
+  if (!notificationPreferencesApi) {
+    notificationPreferencesApi = createNotificationPreferencesApi(getApiClient());
+  }
+  return notificationPreferencesApi;
+}
+
+export function getDeviceTokenApi(): DeviceTokenApi {
+  if (!deviceTokenApi) {
+    deviceTokenApi = createDeviceTokenApi(getApiClient());
+  }
+  return deviceTokenApi;
+}
+
+export function getPushDeviceClient(): PushDeviceClient {
+  if (!pushDeviceClient) {
+    pushDeviceClient = createExpoPushDeviceClient();
+  }
+  return pushDeviceClient;
+}
+
+export function getPushNotificationService(): PushNotificationService {
+  if (!pushNotificationService) {
+    pushNotificationService = new PushNotificationService({
+      api: getDeviceTokenApi(),
+      client: getPushDeviceClient(),
+      storage: createSecurePushTokenStorage(),
+      isOnline: isOnlineNow,
+      getChannelName: () => String(i18n.t('notifications.channelName')),
+    });
+  }
+  return pushNotificationService;
+}
+
 export function getAppDatabase(): AppDatabase {
   return getDatabase();
 }
@@ -203,6 +257,10 @@ export function resetServicesForTests(): void {
   catalogApi = null;
   catalogRepository = null;
   catalogSyncService = null;
+  notificationPreferencesApi = null;
+  deviceTokenApi = null;
+  pushDeviceClient = null;
+  pushNotificationService = null;
   inventoryStore = null;
   syncApi = null;
   syncRepository = null;

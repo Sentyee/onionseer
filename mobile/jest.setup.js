@@ -40,3 +40,21 @@ jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: jest.fn(async () => true),
   hideAsync: jest.fn(async () => true),
 }));
+
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: { MAX: 7 },
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  getPermissionsAsync: jest.fn(async () => ({
+    status: 'granted',
+    granted: true,
+    canAskAgain: true,
+  })),
+  requestPermissionsAsync: jest.fn(async () => ({
+    status: 'granted',
+    granted: true,
+    canAskAgain: true,
+  })),
+  getDevicePushTokenAsync: jest.fn(async () => ({ type: 'android', data: 'test-fcm-token' })),
+  addPushTokenListener: jest.fn(() => ({ remove: jest.fn() })),
+}));

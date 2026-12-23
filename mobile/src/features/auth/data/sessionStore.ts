@@ -12,6 +12,7 @@ import {
 import {
   clearSyncRuntimeForSession,
   getAuthApi,
+  getPushNotificationService,
   getTokenManager,
   setSessionExpiredHandler,
 } from '@/src/services';
@@ -44,6 +45,14 @@ function safeClearLocalData(db: AppDatabase): void {
     clearLocalData(db);
   } catch {
     // La base local podría no estar inicializada (dbError); no bloqueamos la sesión.
+  }
+}
+
+async function resetPushRegistrationSafely(): Promise<void> {
+  try {
+    await getPushNotificationService().resetLocalRegistration();
+  } catch {
+    // El servicio puede no estar disponible en tests o si la base local falló.
   }
 }
 
@@ -105,6 +114,7 @@ export const useSessionStore = create<SessionState>((set) => ({
     // Una sesión nueva nunca debe heredar datos locales de otra cuenta.
     clearSyncRuntimeForSession();
     clearLocalData(db);
+    await resetPushRegistrationSafely();
     set({ status: 'authenticated', activeHouseholdId: null });
   },
 
@@ -120,10 +130,17 @@ export const useSessionStore = create<SessionState>((set) => ({
     const db = getDatabase();
     clearSyncRuntimeForSession();
     clearLocalData(db);
+    await resetPushRegistrationSafely();
     set({ status: 'authenticated', activeHouseholdId: null });
   },
 
   async logout() {
+    try {
+      // Se da de baja el token FCM mientras la sesión aún es válida.
+      await getPushNotificationService().unregisterCurrentDeviceOnLogout();
+    } catch {
+      // Si falla (sin red o servicio no disponible), el logout continúa.
+    }
     const manager = getTokenManager();
     const refreshToken = await manager.getRefreshToken();
     if (refreshToken) {
@@ -159,6 +176,7 @@ export const useSessionStore = create<SessionState>((set) => ({
       await getTokenManager().clear();
       clearSyncRuntimeForSession();
       safeClearLocalData(getDatabase());
+      await resetPushRegistrationSafely();
       set({ status: 'anonymous', activeHouseholdId: null });
     };
     expiringPromise = run().finally(() => {

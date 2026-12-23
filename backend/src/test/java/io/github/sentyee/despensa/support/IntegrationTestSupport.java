@@ -35,7 +35,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
  * tests NO son @Transactional: cada petición HTTP debe commitear de verdad; los datos de cada test
  * se aíslan registrando usuarios nuevos con emails únicos.
  */
-@SpringBootTest
+@SpringBootTest(properties = "notifications.job.cron=-")
 @AutoConfigureMockMvc
 public abstract class IntegrationTestSupport {
 

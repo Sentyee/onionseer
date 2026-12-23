@@ -156,14 +156,24 @@ export default function InventoryScreen() {
       </View>
 
       <View style={styles.actionsRow}>
-        <Button
-          testID="inventory-products"
-          mode="outlined"
-          onPress={() => router.push('/products')}
-          disabled={loggingOut}
-        >
-          {t('inventory.productsButton')}
-        </Button>
+        <View style={styles.actionButtons}>
+          <Button
+            testID="inventory-products"
+            mode="outlined"
+            onPress={() => router.push('/products')}
+            disabled={loggingOut}
+          >
+            {t('inventory.productsButton')}
+          </Button>
+          <Button
+            testID="inventory-notifications"
+            mode="outlined"
+            onPress={() => router.push('/notifications')}
+            disabled={loggingOut}
+          >
+            {t('inventory.notificationsButton')}
+          </Button>
+        </View>
         <Button
           testID="inventory-logout"
           mode="text"
@@ -306,6 +316,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  actionButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    flexShrink: 1,
   },
   tabs: { flexDirection: 'row', gap: 8 },
   tab: {

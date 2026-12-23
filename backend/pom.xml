@@ -25,6 +25,7 @@
         <spotless.version>2.44.5</spotless.version>
         <google-java-format.version>1.27.0</google-java-format.version>
         <jjwt.version>0.13.0</jjwt.version>
+        <firebase-admin.version>9.9.0</firebase-admin.version>
     </properties>
 
     <dependencies>
@@ -103,6 +104,20 @@
             <artifactId>jjwt-jackson</artifactId>
             <version>${jjwt.version}</version>
             <scope>runtime</scope>
+        </dependency>
+        <!-- Firebase Admin SDK para FCM. Versión verificada en Maven Central (9.9.0, compatible con Java 21).
+             Excluimos jackson-dataformat-xml (lo arrastra google-cloud-storage): si está en el
+             classpath, Spring MVC negocia ProblemDetail como XML y rompe clientes/tests que esperan JSON. -->
+        <dependency>
+            <groupId>com.google.firebase</groupId>
+            <artifactId>firebase-admin</artifactId>
+            <version>${firebase-admin.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.fasterxml.jackson.dataformat</groupId>
+                    <artifactId>jackson-dataformat-xml</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <dependency>

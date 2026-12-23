@@ -57,7 +57,7 @@ mobile/src/
 
 ## Sincronización offline-first
 - Pull/push por deltas, sin WebSockets. Cada entidad sincronizada lleva `updated_at` y `deleted_at`.
-- La app hace pull al abrir, volver a primer plano, recuperar red o pulsar refrescar. El aviso FCM silencioso tras un cambio para que los demás móviles hagan pull está previsto, pero se evaluará en la Fase 3 según el soporte real de Expo SDK 58/Android para ejecutar código en segundo plano; no es requisito del MVP y, si no es fiable, se pospone y el pull sigue siendo explícito.
+- La app hace pull al abrir, volver a primer plano, recuperar red o pulsar refrescar. El aviso FCM silencioso tras un cambio se descartó en la Fase 3: `expo-notifications` en Android no garantiza ejecutar código propio en segundo plano con la app cerrada y el pull explícito ya cubre la sincronización; las notificaciones FCM se usan solo para avisos visibles de caducidad/resumen generados por el servidor.
 - La subida en segundo plano (`expo-background-task`) es de mejor esfuerzo: el diseño no debe depender de que se ejecute en un momento exacto. Las notificaciones de caducidad las envía el servidor (job programado), no el móvil.
 - Conflictos: gana la última modificación según el orden de llegada al servidor.
 

@@ -30,6 +30,12 @@ services:
       DB_USER: ${DB_USER:-onionseer}
       DB_PASSWORD: ${DB_PASSWORD:-onionseer}
       SERVER_PORT: 8080
+      # Opcional: si faltan, el backend usa NoopPushSender fuera del perfil prod.
+      NOTIFICATIONS_PUSH_MODE: ${NOTIFICATIONS_PUSH_MODE:-auto}
+      FIREBASE_CREDENTIALS_PATH: ${FIREBASE_CREDENTIALS_PATH:-}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
 

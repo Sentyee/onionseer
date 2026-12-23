@@ -13,6 +13,7 @@ import { inventoryErrorKey } from '@/src/features/inventory/domain/errors';
 import {
   calculateExpiry,
   describeExpiry,
+  isValidIsoCalendarDate,
   type ExpiryCalculation,
 } from '@/src/features/inventory/domain/expiry/expiry';
 import {
@@ -209,14 +210,20 @@ function ItemForm({ mode }: ItemFormProps) {
       : state === 'THAWED'
         ? nowIso
         : null;
+    const purchasedOnText = values.purchasedOn.trim();
+    const printedExpiryText = values.printedExpiry.trim();
+    // Mientras se escribe una fecha puede estar incompleta: no se pasa al motor
+    // (que exige YYYY-MM-DD válido) hasta que el borrador sea una fecha real.
+    const purchasedOn = isValidIsoCalendarDate(purchasedOnText) ? purchasedOnText : null;
+    const printedExpiry = isValidIsoCalendarDate(printedExpiryText) ? printedExpiryText : null;
     return calculateExpiry(
       {
         kind: values.kind,
         state,
         location: itemLocation,
         catalogFoodId,
-        purchasedOn: values.purchasedOn.trim() || null,
-        printedExpiry: values.printedExpiry.trim() || null,
+        purchasedOn,
+        printedExpiry,
         createdAt: existingItem?.createdAt ?? nowIso,
         locationSince: existingItem?.locationSince ?? nowIso,
         openedAt,

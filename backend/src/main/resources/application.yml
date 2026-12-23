@@ -42,3 +42,19 @@ springdoc:
     path: /swagger-ui.html
   api-docs:
     path: /v3/api-docs
+
+notifications:
+  job:
+    # Tick del job de notificaciones; el job comprueba la hora local de cada hogar
+    # y la deduplicación se hace en notification_log. "-" desactiva la programación.
+    cron: ${NOTIFICATIONS_JOB_CRON:0 */15 * * * *}
+    # Hora local del hogar a partir de la cual se envían las alertas EXPIRING.
+    expiring-time: ${NOTIFICATIONS_EXPIRING_TIME:09:00}
+  push:
+    # auto: Firebase si hay credenciales; Noop en desarrollo si faltan.
+    # firebase: exige credenciales (fallo claro si faltan). noop: nunca envía.
+    mode: ${NOTIFICATIONS_PUSH_MODE:auto}
+    credentials-path: ${FIREBASE_CREDENTIALS_PATH:}
+    project-id: ${FIREBASE_PROJECT_ID:}
+    client-email: ${FIREBASE_CLIENT_EMAIL:}
+    private-key: ${FIREBASE_PRIVATE_KEY:}

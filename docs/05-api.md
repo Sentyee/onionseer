@@ -23,7 +23,7 @@
 | POST | `/auth/password/forgot` y `/reset` | Recuperar contraseña |
 | GET/PATCH | `/users/me` | Perfil |
 | PUT | `/users/me/dietary-profile` | Dieta y alergias |
-| POST/DELETE | `/users/me/devices` | Upsert/baja del token FCM del móvil con `{fcmToken}` (idempotente, solo del usuario autenticado) |
+| POST/DELETE | `/users/me/devices` | Upsert/baja del token FCM del móvil con `{fcmToken}` en el cuerpo (204, idempotente, solo del usuario autenticado; la baja solo borra filas de su usuario) |
 | DELETE | `/users/me` | Borrar cuenta y datos |
 
 La recuperación de contraseña (`/auth/password/forgot` y `/reset`) queda fuera de la Fase 3 y pospuesta a la Fase 9; requiere un proveedor de email que no está en el stack actual.
@@ -99,10 +99,10 @@ La imagen del ticket nunca sale del móvil.
 ### Notificaciones y estadísticas
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET/PUT | `/households/{hid}/notification-preferences` | Preferencias del usuario autenticado en el hogar: `daysBeforeDefault` (1..30, por defecto 3), `dailySummary` (por defecto `false`) y `summaryTime` (`HH:mm`, por defecto `09:00`) |
+| GET/PUT | `/households/{hid}/notification-preferences` | Preferencias del usuario autenticado en el hogar (cualquier miembro; no-miembro 404): `daysBeforeDefault` (1..30, por defecto 3), `dailySummary` (por defecto `false`) y `summaryTime` (`HH:mm`, por defecto `09:00`). GET sin fila devuelve los valores por defecto sin crearla; PUT valida rango/formato y normaliza omitidos a los defaults |
 | GET | `/households/{hid}/stats/waste?from=&to=` | Consumido frente a tirado y valor estimado |
 
-El job diario del servidor usa la zona horaria del hogar, envía alertas de caducidad próxima (`EXPIRING`) a los miembros con token registrado según su umbral y, si está activo, un resumen diario por usuario a su `summaryTime`; la deduplicación se guarda en `notification_log`.
+El job diario del servidor (`NotificationJobService`, tick configurable cada 15 min por defecto con `NOTIFICATIONS_JOB_CRON`) usa la zona horaria del hogar: envía alertas de caducidad próxima (`EXPIRING`) a partir de `NOTIFICATIONS_EXPIRING_TIME` (09:00 local por defecto) a los miembros con token registrado según su umbral y, si está activo, un resumen diario por usuario a su `summaryTime`; la deduplicación se guarda en `notification_log`. Envía por `PushSender`: Firebase Admin si hay credenciales `FIREBASE_CREDENTIALS_PATH` o `FIREBASE_PROJECT_ID`/`FIREBASE_CLIENT_EMAIL`/`FIREBASE_PRIVATE_KEY`; `NoopPushSender` en desarrollo/tests sin credenciales (en perfil `prod` o modo `firebase` falla claro si faltan). Los tokens inválidos/no registrados que devuelve FCM se eliminan.
 
 ## Sincronización
 | Método | Ruta | Descripción |

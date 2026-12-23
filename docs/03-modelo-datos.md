@@ -71,4 +71,6 @@ Sin duplicados: índice único parcial `UNIQUE (product_id) WHERE status = 'PEND
 
 Las notificaciones de caducidad se envían por usuario destinatario (cada miembro tiene su umbral); el resumen diario es opcional y por usuario. El job del servidor usa la zona horaria del hogar y `notification_log` evita avisos duplicados ante reintentos. Ver `docs/09-fase-3-tramos.md`.
 
+Implementación (V7, tramo 3c): `notification_preferences` tiene PK `(user_id, household_id)`, `summary_time VARCHAR(5)` con CHECK `HH:mm` y FK en cascada con usuario/hogar. `notification_log` guarda `kind` con CHECK, `item_id` obligatorio en `EXPIRING` y `NULL` en `DAILY_SUMMARY`, y usa índices únicos parciales `(user_id, household_id, item_id, sent_on) WHERE kind = 'EXPIRING'` y `(user_id, household_id, sent_on) WHERE kind = 'DAILY_SUMMARY'`. `device_tokens` mantiene el único `(user_id, fcm_token)` y el endpoint de alta hace upsert de `last_seen`.
+
 Los objetivos nutricionales por grupo de alimentos son configuración del backend, no tabla.

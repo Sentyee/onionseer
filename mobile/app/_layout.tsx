@@ -12,6 +12,7 @@ import { initializeI18n } from '@/src/core/i18n';
 import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
 import { getPaperTheme } from '@/src/core/ui/theme';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
+import { configureForegroundNotificationHandler } from '@/src/features/notifications/data/pushDeviceClient';
 
 initializeI18n();
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -63,6 +64,10 @@ export default function RootLayout() {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  useEffect(() => {
+    configureForegroundNotificationHandler();
+  }, []);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {

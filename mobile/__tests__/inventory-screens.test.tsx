@@ -330,6 +330,9 @@ describe('InventoryScreen', () => {
     await fireEvent.press(getByTestId('inventory-products'));
     expect(mockPush).toHaveBeenCalledWith('/products');
 
+    await fireEvent.press(getByTestId('inventory-notifications'));
+    expect(mockPush).toHaveBeenCalledWith('/notifications');
+
     await fireEvent.press(getByTestId('inventory-add-item'));
     expect(mockPush).toHaveBeenCalledWith('/item/new');
 
@@ -617,6 +620,35 @@ describe('ItemFormScreen (alta)', () => {
       expiresOn: null,
       expirySource: null,
     });
+  });
+
+  it('tolera fechas incompletas mientras se escriben sin romper la vista previa', async () => {
+    useInventoryUiStore.setState({ location: 'PANTRY' });
+    mockStore.products.set(
+      'pCal',
+      seedProduct({
+        id: 'pCal',
+        name: 'Calabaza',
+        catalogFoodId: CALABAZA_FOOD.id,
+        defaultUnit: 'KG',
+      }),
+    );
+    const { getByTestId } = await renderWithProviders(<ItemNewScreen />);
+
+    await fireEvent.press(getByTestId('item-product-pCal'));
+    await fireEvent.changeText(getByTestId('item-quantity'), '1');
+    await fireEvent.changeText(getByTestId('item-purchased-on'), '2026-0');
+
+    expect(getByTestId('item-expiry-origin')).toBeTruthy();
+    expect(getByTestId('item-expires-on').props.value).not.toBe('');
+    expect(getByTestId('item-purchased-on').props.value).toBe('2026-0');
+
+    await fireEvent.changeText(getByTestId('item-printed-expiry'), '2026-1');
+    expect(getByTestId('item-expiry-origin')).toBeTruthy();
+
+    await fireEvent.changeText(getByTestId('item-purchased-on'), '2026-01-10');
+    await fireEvent.changeText(getByTestId('item-printed-expiry'), '');
+    expect(getByTestId('item-expires-on').props.value).toBe('2026-04-10');
   });
 
   it('sugiere el alimento al crear producto rápido y no pisa la elección manual', async () => {

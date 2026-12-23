@@ -59,6 +59,7 @@ export const es = {
   inventory: {
     householdLabel: 'Hogar',
     productsButton: 'Productos',
+    notificationsButton: 'Notificaciones',
     addItem: 'Añadir lote',
     searchLabel: 'Buscar en esta ubicación',
     searchPlaceholder: 'Producto o plato…',
@@ -226,6 +227,32 @@ export const es = {
       productHasActiveItems: 'No se puede borrar el producto porque tiene lotes activos.',
       sameLocation: 'El lote ya está en esa ubicación.',
       invalidStateTransition: 'Esta acción no se puede hacer en el estado actual del lote.',
+    },
+  },
+  notifications: {
+    channelName: 'Recordatorios de caducidad',
+    preferences: {
+      title: 'Notificaciones',
+      subtitle: 'Ajustes para {{household}}',
+      back: 'Volver',
+      intro:
+        'Elige con cuánta antelación quieres recibir los avisos de caducidad y si quieres un resumen diario.',
+      daysLabel: 'Días de antelación',
+      daysHelper: 'Entre 1 y 30 días',
+      summaryLabel: 'Resumen diario',
+      summaryHelper: 'Un único resumen al día con lo que caduca pronto.',
+      timeLabel: 'Hora del resumen',
+      timeHelper: 'Formato HH:mm (24 horas)',
+      save: 'Guardar preferencias',
+      saving: 'Guardando…',
+      loading: 'Cargando preferencias…',
+      saved: 'Preferencias guardadas.',
+      offline: 'Sin conexión: no se pueden cargar ni guardar las preferencias.',
+      retry: 'Reintentar',
+      validation: {
+        daysInvalid: 'Indica un número entero entre 1 y 30.',
+        timeInvalid: 'Usa una hora válida en formato HH:mm (00:00 a 23:59).',
+      },
     },
   },
   errors: {
