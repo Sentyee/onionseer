@@ -2,7 +2,7 @@
 
 > Documento de orientación para las sesiones que trabajen en la Fase 4. Resume alcance, decisiones cerradas y criterios de cada tramo. El criterio de "hecho" de la fase está en `docs/07-fases.md`; el modelo de datos, en `docs/03-modelo-datos.md`; la API, en `docs/05-api.md`.
 >
-> **Estado:** tramo **4a** completado (220 tests en verde en 18 suites con Node 22, lint y `tsc` limpios; sin cambios de backend). Tramos 4b y 4c pendientes.
+> **Estado:** tramo **4a** completado (220 tests en verde en 18 suites con Node 22, lint y `tsc` limpios; sin cambios de backend) y tramo **4b** completado (backend: migración `V8`, módulo `shopping`, recálculo desde inventario y sync `shopping_item`; 94 tests en verde con `mvn verify`, Spotless limpio). Tramo 4c pendiente.
 
 ## Estado y decisión de tramos
 
@@ -83,12 +83,14 @@ No adelantar trabajo de un tramo posterior. Cada tramo termina con tests en verd
 
 **Completado:** dominio (`consumeItem`/`discardItem`, `QuantityActionResult`, validaciones de cantidad/motivo/mínimo y error `insufficient_quantity`), UI de detalle de lote (Consumir/Tirar con cantidad precargada y motivo obligatorio en descarte) y de productos (prioritario/mínimo con etiqueta), textos es/en; tests de dominio, formularios, pantallas y sync (orden `CONSUME` antes del `DELETE` del lote y `DISCARD` con motivo). 220 tests en verde en 18 suites con Node 22, lint y `tsc` limpios; sin cambios de backend ni nativas. Verificación manual en emulador pendiente de la sesión de dispositivo.
 
-## Tramo 4b — Backend de lista y contrato de sync (pendiente)
+## Tramo 4b — Backend de lista y contrato de sync (completado)
 
 - `V8`, entidad/mapper/repositorio `shopping_items`, `ShoppingService` con CRUD manual, `buy`, `refresh` y recálculo; puerto de recálculo invocado por inventario; controlador y DTOs; validaciones y permisos.
 - Entidad `shopping_item` en sync pull/push, orden, validaciones, auditoría, rechazos y limpieza de automáticos al borrar producto; actualizar `docs/03-modelo-datos.md`, `docs/05-api.md` y tests de deserialización.
 - Tests de integración: stock por unidad exacta y todas las ubicaciones, automático frente a manual, sin duplicados, compra atómica, compra parcial con resto pendiente, refresh idempotente, cambios REST de inventario/producto, 404 entre hogares, sync push/pull, duplicado rechazado y ArchUnit.
 - **Hecho cuando:** `mvn verify` en verde; Swagger permite marcar prioritario, consumir, ver el automático, comprarlo y refrescar; el sync transporta la lista y rechaza duplicados correctamente.
+
+**Completado:** migración `V8__shopping_list.sql` (`shopping_items` con FK compuesta a producto/hogar, CHECK de `BOUGHT`/`PENDING` y `AUTO_PRIORITY` con producto, índice único parcial `(product_id) WHERE status='PENDING' AND deleted_at IS NULL` e índice `(household_id, updated_at)`), módulo `shopping` (entidad, enums, mapper, repositorio, DTOs, `ShoppingController`, `ShoppingService` y `ShoppingRecalculator`). Endpoints `GET/PUT/DELETE /shopping-items`, `POST /shopping-items/{id}/buy` (producto nuevo o existente, lote `INGREDIENTE` `SEALED` con movimiento `ADD`, marca `BOUGHT` y recálculo en una transacción) y `POST /shopping/refresh` (204); `diet-suggestions` queda diferido a Fase 6. El recálculo vive tras el puerto `ShoppingRecalculationPort` que invocan los servicios REST de inventario/producto; `InventoryQueryService` expone stock por unidad exacta y productos de solo lectura; los cambios por sync no regeneran automáticos y el borrado de producto por sync cancela solo los automáticos de ese producto dejando los manuales como snapshot. Sync: entidad `shopping_item` en pull/push con auditoría del servidor, rechazos `SHOPPING_ITEM_DUPLICATE`/`SHOPPING_ITEM_IMMUTABLE` y `INVALID_PAYLOAD`/`NOT_FOUND`; el motor de la app (4c) enviará en orden productos → lotes → movimientos → lotes DELETE → shopping UPSERT → shopping DELETE → productos DELETE. Errores REST nuevos `error.invalid.shopping.data` (400), `error.shopping.item.duplicate` e `error.shopping.item.immutable` (409), con textos es/en. ArchUnit comprueba que `shopping` no use repositorios de otros módulos y que `inventory` no use `shopping.repository`. Docs `03`, `05`, `10` y `AGENTS.md` actualizados. **94 tests en verde con `mvn verify`** (7 de integración nuevos en `ShoppingIntegrationTest`, más deserialización de `ShoppingItemPayload` y 2 reglas ArchUnit); sin cambios en la app ni librerías nativas.
 
 ## Tramo 4c — Lista de la compra en la app offline-first (pendiente)
 

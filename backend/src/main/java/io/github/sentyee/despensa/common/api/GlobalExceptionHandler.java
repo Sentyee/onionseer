@@ -9,12 +9,15 @@ import io.github.sentyee.despensa.common.domain.InvalidCredentialsException;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
 import io.github.sentyee.despensa.common.domain.InvalidInvitationException;
 import io.github.sentyee.despensa.common.domain.InvalidRefreshTokenException;
+import io.github.sentyee.despensa.common.domain.InvalidShoppingDataException;
 import io.github.sentyee.despensa.common.domain.InvalidStateTransitionException;
 import io.github.sentyee.despensa.common.domain.InvalidSyncCursorException;
 import io.github.sentyee.despensa.common.domain.InvalidTimezoneException;
 import io.github.sentyee.despensa.common.domain.LastAdminException;
 import io.github.sentyee.despensa.common.domain.ProductHasActiveItemsException;
 import io.github.sentyee.despensa.common.domain.ResourceNotFoundException;
+import io.github.sentyee.despensa.common.domain.ShoppingItemDuplicateException;
+import io.github.sentyee.despensa.common.domain.ShoppingItemImmutableException;
 import java.util.List;
 import java.util.Locale;
 import org.slf4j.Logger;
@@ -93,6 +96,21 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(InvalidInventoryDataException.class)
   ProblemDetail handleInvalidInventoryData(Locale locale) {
     return problem(HttpStatus.BAD_REQUEST, "error.invalid.inventory.data", locale);
+  }
+
+  @ExceptionHandler(InvalidShoppingDataException.class)
+  ProblemDetail handleInvalidShoppingData(Locale locale) {
+    return problem(HttpStatus.BAD_REQUEST, "error.invalid.shopping.data", locale);
+  }
+
+  @ExceptionHandler(ShoppingItemDuplicateException.class)
+  ProblemDetail handleShoppingItemDuplicate(Locale locale) {
+    return problem(HttpStatus.CONFLICT, "error.shopping.item.duplicate", locale);
+  }
+
+  @ExceptionHandler(ShoppingItemImmutableException.class)
+  ProblemDetail handleShoppingItemImmutable(Locale locale) {
+    return problem(HttpStatus.CONFLICT, "error.shopping.item.immutable", locale);
   }
 
   @ExceptionHandler(InvalidSyncCursorException.class)

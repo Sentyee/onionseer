@@ -12,5 +12,9 @@ public enum SyncRejectReason {
   /** No se puede borrar un producto que todavía tiene lotes activos. */
   PRODUCT_HAS_ACTIVE_ITEMS,
   /** Los movimientos son append-only: no se editan ni se borran. */
-  MOVEMENT_IMMUTABLE
+  MOVEMENT_IMMUTABLE,
+  /** Ya existe otro shopping_item PENDING del mismo producto en el hogar. */
+  SHOPPING_ITEM_DUPLICATE,
+  /** Un shopping_item BOUGHT es historial de solo lectura: no se edita ni se borra. */
+  SHOPPING_ITEM_IMMUTABLE
 }

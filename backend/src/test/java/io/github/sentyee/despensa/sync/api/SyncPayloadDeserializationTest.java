@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.sentyee.despensa.inventory.api.UpsertItemRequest;
 import io.github.sentyee.despensa.inventory.api.UpsertProductRequest;
+import io.github.sentyee.despensa.shopping.api.ShoppingItemPayload;
 import org.junit.jupiter.api.Test;
 
 /** La app envía los decimales como strings exactos; Jackson debe aceptarlos como BigDecimal. */
@@ -40,5 +41,16 @@ class SyncPayloadDeserializationTest {
             UpsertItemRequest.class);
     assertThat(item.quantity()).isEqualByComparingTo("2.5");
     assertThat(item.openedAt()).isEqualTo(java.time.Instant.parse("2026-05-01T08:00:00Z"));
+
+    ShoppingItemPayload shopping =
+        objectMapper.readValue(
+            """
+            {"productId":"11111111-1111-4111-8111-111111111111","name":"Leche",\
+            "quantity":"1.5","unit":"L","source":"AUTO_PRIORITY","status":"PENDING"}
+            """,
+            ShoppingItemPayload.class);
+    assertThat(shopping.quantity()).isEqualByComparingTo("1.5");
+    assertThat(shopping.source().name()).isEqualTo("AUTO_PRIORITY");
+    assertThat(shopping.status().name()).isEqualTo("PENDING");
   }
 }

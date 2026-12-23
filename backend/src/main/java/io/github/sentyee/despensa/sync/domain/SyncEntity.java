@@ -10,7 +10,8 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public enum SyncEntity {
   INVENTORY_ITEM("inventory_item"),
   INVENTORY_MOVEMENT("inventory_movement"),
-  PRODUCT("product");
+  PRODUCT("product"),
+  SHOPPING_ITEM("shopping_item");
 
   private final String key;
 

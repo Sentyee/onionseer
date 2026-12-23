@@ -43,6 +43,7 @@ public class ProductService {
   private final CatalogService catalogService;
   private final InventoryMapper mapper;
   private final DatabaseClock clock;
+  private final ShoppingRecalculationPort recalculationPort;
 
   public ProductService(
       ProductRepository productRepository,
@@ -50,13 +51,15 @@ public class ProductService {
       HouseholdAccess access,
       CatalogService catalogService,
       InventoryMapper mapper,
-      DatabaseClock clock) {
+      DatabaseClock clock,
+      ShoppingRecalculationPort recalculationPort) {
     this.productRepository = productRepository;
     this.itemRepository = itemRepository;
     this.access = access;
     this.catalogService = catalogService;
     this.mapper = mapper;
     this.clock = clock;
+    this.recalculationPort = recalculationPort;
   }
 
   @Transactional(readOnly = true)
@@ -76,7 +79,41 @@ public class ProductService {
       UUID householdId, UUID userId, UUID productId, UpsertProductRequest request) {
     access.lockAsMember(householdId, userId);
     Instant now = clock.now();
-    return applyUpsert(householdId, userId, productId, request, now);
+    ProductResponse response = applyUpsert(householdId, userId, productId, request, now);
+    recalculationPort.recalculate(householdId, userId, now);
+    return response;
+  }
+
+  /**
+   * Crea un producto nuevo desde la compra de un ítem de la lista. No recalcula: el caso de uso de
+   * compra recalcula al final, cuando el ítem ya está marcado BOUGHT y el lote ingresado.
+   */
+  public ProductResponse createFromShopping(
+      UUID householdId, UUID userId, UUID productId, UpsertProductRequest request) {
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
+    validateRequest(request);
+    Product existing = productRepository.findById(productId).orElse(null);
+    if (existing != null) {
+      if (!existing.getHouseholdId().equals(householdId)) {
+        throw new ResourceNotFoundException();
+      }
+      throw new InvalidInventoryDataException();
+    }
+    Product product =
+        new Product(
+            productId,
+            householdId,
+            request.catalogFoodId(),
+            request.name().trim(),
+            normalize(request.barcode()),
+            request.defaultUnit(),
+            request.isPriority(),
+            request.minQuantity(),
+            userId,
+            now);
+    productRepository.save(product);
+    return mapper.toProductResponse(product);
   }
 
   /**
@@ -145,6 +182,9 @@ public class ProductService {
       throw new ProductHasActiveItemsException();
     }
     product.softDelete(userId, now);
+    // En sync push no se regeneran automáticos de otros productos; solo se cancelan los
+    // pendientes de este producto. Los manuales quedan como snapshot.
+    recalculationPort.cancelPendingAutomaticItems(householdId, productId, userId, now);
   }
 
   private ProductResponse applyUpsert(
@@ -204,6 +244,7 @@ public class ProductService {
       throw new ProductHasActiveItemsException();
     }
     product.softDelete(userId, now);
+    recalculationPort.recalculate(householdId, userId, now);
   }
 
   private void validateRequest(UpsertProductRequest request) {

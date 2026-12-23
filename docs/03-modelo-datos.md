@@ -46,11 +46,13 @@ Valores: `location` PANTRY|FRIDGE|FREEZER; `state` SEALED|OPENED|THAWED; `kind` 
 ## Lista de la compra
 | Tabla | Campos principales |
 |---|---|
-| `shopping_items` | product_id (opcional), name, quantity, unit, source, status, added_by, bought_by, bought_at |
+| `shopping_items` | product_id (opcional), name, quantity, unit, source, status, added_by, bought_by, bought_at, created_at, updated_at, updated_by, deleted_at |
 
 `source`: AUTO_PRIORITY|MANUAL|RECIPE|DIET_SUGGESTION. `status`: PENDING|BOUGHT.
 
-Sin duplicados: índice único parcial `UNIQUE (product_id) WHERE status = 'PENDING' AND deleted_at IS NULL`. Los ítems automáticos se calculan sumando los lotes de cada producto prioritario; si baja del mínimo, se crea un ítem AUTO_PRIORITY.
+Implementación (`V8__shopping_list.sql`, tramo 4b): tabla sincronizada con UUID generado por el cliente, FK de hogar y FK compuesta `(product_id, household_id)` a `products`; `added_by`/`bought_by`/`updated_by` con `ON DELETE SET NULL`; índice `(household_id, updated_at)` para el pull. `quantity > 0`, `BOUGHT` exige `bought_at` y `PENDING` lo prohíbe; `AUTO_PRIORITY` exige `product_id`. El índice único parcial `uq_shopping_items_pending_product (product_id) WHERE status = 'PENDING' AND deleted_at IS NULL` impide dos pendientes del mismo producto (manual, automático o futuro RECIPE), y al pasar a `BOUGHT` libera el producto para que el recálculo cree el automático del resto si sigue faltando stock.
+
+**Stock y recálculo:** `stock(producto)` es la suma de `quantity` de lotes activos (`deleted_at IS NULL`) `INGREDIENTE` cuya `unit` sea exactamente `product.default_unit`, en todas las ubicaciones (sin conversiones G↔KG ni ML↔L). Si un ítem tiene `product_id`, su unidad debe ser la unidad por defecto del producto. Debe existir un `AUTO_PRIORITY` pendiente si y solo si el producto está activo, es prioritario y `stock < min_quantity`; su cantidad es el déficit y conserva el UUID mientras solo cambie el stock. Un pendiente no automático del mismo producto (p. ej. `MANUAL`) manda y bloquea la creación/actualización del automático; editar un `AUTO_PRIORITY` lo convierte en `MANUAL`. `BOUGHT` es historial de solo lectura (ni edición ni borrado). El servidor recalcula en la misma transacción tras las mutaciones REST de inventario/producto (`upsert`/`delete`/`consume`/`discard` de lote y `upsert`/`delete` de producto), tras `buy` y con `refresh`; `move`/`open`/`thaw`, los PUT/DELETE manuales y el push de sync no recalculan. El borrado de producto (también desde sync) cancela los automáticos pendientes de ese producto y deja los manuales como snapshot. La compra marca el ítem `BOUGHT` con auditoría, crea el producto si hace falta, ingresa un lote `INGREDIENTE` `SEALED` con movimiento `ADD` y recalcula para crear un nuevo automático por el déficit restante.
 
 ## Tickets y precios
 | Tabla | Campos principales |

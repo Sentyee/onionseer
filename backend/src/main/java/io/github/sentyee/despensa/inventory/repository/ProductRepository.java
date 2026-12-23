@@ -24,6 +24,12 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
   List<Product> findByHouseholdIdAndUpdatedAtGreaterThanEqual(UUID householdId, Instant updatedAt);
 
+  /** Productos activos y prioritarios del hogar, para recalcular los automáticos de la compra. */
+  @Query(
+      "select p from Product p"
+          + " where p.householdId = :householdId and p.deletedAt is null and p.priority = true")
+  List<Product> findActivePriorityByHouseholdId(@Param("householdId") UUID householdId);
+
   Optional<Product> findByIdAndHouseholdId(UUID id, UUID householdId);
 
   Optional<Product> findByIdAndHouseholdIdAndDeletedAtIsNull(UUID id, UUID householdId);

@@ -1,7 +1,10 @@
 package io.github.sentyee.despensa.inventory.repository;
 
 import io.github.sentyee.despensa.inventory.domain.InventoryItem;
+import io.github.sentyee.despensa.inventory.domain.ItemKind;
+import io.github.sentyee.despensa.inventory.domain.Unit;
 import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +23,21 @@ public interface InventoryItemRepository
   Optional<InventoryItem> findByIdAndHouseholdId(UUID id, UUID householdId);
 
   long countByHouseholdIdAndProductIdAndDeletedAtIsNull(UUID householdId, UUID productId);
+
+  /**
+   * Suma de cantidades de los lotes activos de un producto con el tipo y la unidad exactos. La usa
+   * el recálculo de la lista automática: sin conversiones entre unidades y en todas las
+   * ubicaciones. Devuelve NULL si no hay lotes que sumen.
+   */
+  @Query(
+      "select sum(i.quantity) from InventoryItem i"
+          + " where i.householdId = :householdId and i.productId = :productId"
+          + " and i.kind = :kind and i.unit = :unit and i.deletedAt is null")
+  BigDecimal sumActiveQuantity(
+      @Param("householdId") UUID householdId,
+      @Param("productId") UUID productId,
+      @Param("kind") ItemKind kind,
+      @Param("unit") Unit unit);
 
   List<InventoryItem> findByHouseholdId(UUID householdId);
 

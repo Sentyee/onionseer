@@ -4,8 +4,11 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
+import io.github.sentyee.despensa.common.domain.InvalidShoppingDataException;
 import io.github.sentyee.despensa.common.domain.ProductHasActiveItemsException;
 import io.github.sentyee.despensa.common.domain.ResourceNotFoundException;
+import io.github.sentyee.despensa.common.domain.ShoppingItemDuplicateException;
+import io.github.sentyee.despensa.common.domain.ShoppingItemImmutableException;
 import io.github.sentyee.despensa.common.service.DatabaseClock;
 import io.github.sentyee.despensa.households.service.HouseholdAccess;
 import io.github.sentyee.despensa.inventory.api.UpsertItemRequest;
@@ -21,6 +24,10 @@ import io.github.sentyee.despensa.inventory.repository.InventoryMovementReposito
 import io.github.sentyee.despensa.inventory.repository.ProductRepository;
 import io.github.sentyee.despensa.inventory.service.InventoryItemService;
 import io.github.sentyee.despensa.inventory.service.ProductService;
+import io.github.sentyee.despensa.shopping.api.ShoppingItemPayload;
+import io.github.sentyee.despensa.shopping.domain.ShoppingItem;
+import io.github.sentyee.despensa.shopping.mapper.ShoppingMapper;
+import io.github.sentyee.despensa.shopping.service.ShoppingService;
 import io.github.sentyee.despensa.sync.api.SyncChange;
 import io.github.sentyee.despensa.sync.api.SyncChangeRequest;
 import io.github.sentyee.despensa.sync.api.SyncMovementPayload;
@@ -79,8 +86,10 @@ public class SyncService {
   private final InventoryMovementRepository movementRepository;
   private final ProductService productService;
   private final InventoryItemService itemService;
+  private final ShoppingService shoppingService;
   private final HouseholdAccess access;
   private final InventoryMapper mapper;
+  private final ShoppingMapper shoppingMapper;
   private final ObjectMapper objectMapper;
   private final Validator validator;
   private final DatabaseClock clock;
@@ -92,8 +101,10 @@ public class SyncService {
       InventoryMovementRepository movementRepository,
       ProductService productService,
       InventoryItemService itemService,
+      ShoppingService shoppingService,
       HouseholdAccess access,
       InventoryMapper mapper,
+      ShoppingMapper shoppingMapper,
       ObjectMapper objectMapper,
       Validator validator,
       DatabaseClock clock,
@@ -103,8 +114,10 @@ public class SyncService {
     this.movementRepository = movementRepository;
     this.productService = productService;
     this.itemService = itemService;
+    this.shoppingService = shoppingService;
     this.access = access;
     this.mapper = mapper;
+    this.shoppingMapper = shoppingMapper;
     this.objectMapper = objectMapper;
     this.validator = validator;
     this.clock = clock;
@@ -165,6 +178,17 @@ public class SyncService {
               movement.getCreatedAt()));
     }
 
+    List<ShoppingItem> shoppingItems = shoppingService.listForSync(householdId, sinceTimestamp);
+    for (ShoppingItem item : shoppingItems) {
+      changes.add(
+          new SyncChange(
+              SyncEntity.SHOPPING_ITEM,
+              item.getId(),
+              item.getDeletedAt() == null ? SyncOperation.UPSERT : SyncOperation.DELETE,
+              shoppingMapper.toResponse(item),
+              item.getUpdatedAt()));
+    }
+
     changes.sort(CHANGE_ORDER);
     if (cursor != null) {
       SyncCursor strictCursor = cursor;
@@ -198,8 +222,14 @@ public class SyncService {
       return SyncResult.applied(change.entity(), change.id());
     } catch (SyncRejectedException ex) {
       return SyncResult.rejected(change.entity(), change.id(), ex.getReason());
-    } catch (InvalidInventoryDataException ex) {
+    } catch (InvalidInventoryDataException | InvalidShoppingDataException ex) {
       return SyncResult.rejected(change.entity(), change.id(), SyncRejectReason.INVALID_PAYLOAD);
+    } catch (ShoppingItemDuplicateException ex) {
+      return SyncResult.rejected(
+          change.entity(), change.id(), SyncRejectReason.SHOPPING_ITEM_DUPLICATE);
+    } catch (ShoppingItemImmutableException ex) {
+      return SyncResult.rejected(
+          change.entity(), change.id(), SyncRejectReason.SHOPPING_ITEM_IMMUTABLE);
     } catch (ResourceNotFoundException ex) {
       return SyncResult.rejected(change.entity(), change.id(), SyncRejectReason.NOT_FOUND);
     } catch (ProductHasActiveItemsException ex) {
@@ -211,8 +241,18 @@ public class SyncService {
           change.entity(),
           change.id(),
           ex);
-      return SyncResult.rejected(change.entity(), change.id(), SyncRejectReason.INVALID_PAYLOAD);
+      SyncRejectReason reason =
+          change.entity() == SyncEntity.SHOPPING_ITEM && violatesShoppingPendingUnique(ex)
+              ? SyncRejectReason.SHOPPING_ITEM_DUPLICATE
+              : SyncRejectReason.INVALID_PAYLOAD;
+      return SyncResult.rejected(change.entity(), change.id(), reason);
     }
+  }
+
+  private boolean violatesShoppingPendingUnique(DataIntegrityViolationException ex) {
+    Throwable cause = ex.getMostSpecificCause();
+    String message = cause == null ? null : cause.getMessage();
+    return message != null && message.contains("uq_shopping_items_pending_product");
   }
 
   private void applyInTransaction(UUID householdId, UUID userId, SyncChangeRequest change) {
@@ -239,6 +279,12 @@ public class SyncService {
               userId,
               change.id(),
               parsePayload(change.payload(), SyncMovementPayload.class));
+      case SHOPPING_ITEM ->
+          shoppingService.syncUpsert(
+              householdId,
+              userId,
+              change.id(),
+              parsePayload(change.payload(), ShoppingItemPayload.class));
     }
   }
 
@@ -248,6 +294,7 @@ public class SyncService {
       case INVENTORY_ITEM -> itemService.syncDelete(householdId, userId, change.id());
       case INVENTORY_MOVEMENT ->
           throw new SyncRejectedException(SyncRejectReason.MOVEMENT_IMMUTABLE);
+      case SHOPPING_ITEM -> shoppingService.syncDelete(householdId, userId, change.id());
     }
   }
 

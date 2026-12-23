@@ -42,4 +42,33 @@ class ArchitectureTest {
             "..users.repository..")
         .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
   }
+
+  @Test
+  void shoppingDoesNotAccessOtherModulesRepositoriesDirectly() {
+    ArchRuleDefinition.noClasses()
+        .that()
+        .resideInAPackage("..shopping..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAnyPackage(
+            "..auth.repository..",
+            "..households.repository..",
+            "..catalog.repository..",
+            "..inventory.repository..",
+            "..notifications.repository..",
+            "..sync.repository..",
+            "..users.repository..")
+        .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
+  }
+
+  @Test
+  void inventoryDoesNotAccessShoppingRepositoriesDirectly() {
+    ArchRuleDefinition.noClasses()
+        .that()
+        .resideInAPackage("..inventory..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAPackage("..shopping.repository..")
+        .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
+  }
 }

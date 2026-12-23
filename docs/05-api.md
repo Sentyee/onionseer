@@ -64,13 +64,17 @@ En la Fase 3 el lote y el sync añaden `openedAt`/`thawedAt` opcionales (instant
 ### Lista de la compra (bajo `/households/{hid}`)
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/shopping-items` | Ver la lista (`?status=PENDING`) |
-| PUT/DELETE | `/shopping-items/{id}` | Añadir/editar a mano y borrar |
-| POST | `/shopping-items/{id}/buy` | Marcar comprado e ingresar al inventario |
-| POST | `/shopping/refresh` | Recalcular ítems automáticos |
-| GET | `/shopping/diet-suggestions` | Sugerencias para equilibrar la dieta |
+| GET | `/shopping-items` | Ver la lista paginada (`?status=PENDING` por defecto; `BOUGHT` para el historial; excluye borrados) |
+| PUT/DELETE | `/shopping-items/{id}` | Upsert manual (deja `source=MANUAL` y convierte un `AUTO_PRIORITY` editado) y borrado lógico |
+| POST | `/shopping-items/{id}/buy` | Marcar comprado e ingresar el lote al inventario en una transacción |
+| POST | `/shopping/refresh` | Recalcular ítems automáticos (204, idempotente sin cambios reales) |
+| GET | `/shopping/diet-suggestions` | Sugerencias para equilibrar la dieta (diferido a la Fase 6; no implementado en 4b) |
 
-La lista automática se reevalúa sola tras cada consumo o descarte; `refresh` fuerza el recálculo.
+Cualquier miembro (MEMBER o ADMIN); hogar o recurso ajeno 404. `PUT /shopping-items/{id}` recibe `productId` opcional, `name`, `quantity` (>0, hasta 9 enteros y 3 decimales) y `unit`; si trae `productId` el producto debe estar activo en el hogar (si no 404) y `unit` debe igualar `product.defaultUnit`. Un pendiente duplicado del mismo producto responde 409 (`error.shopping.item.duplicate`); editar o borrar un `BOUGHT` responde 409 (`error.shopping.item.immutable`). `GET /shopping-items` devuelve `ShoppingItemResponse` (`id`, `productId`, `name`, `quantity`, `unit`, `source`, `status`, `addedBy`, `boughtBy`, `boughtAt`, `createdAt`, `updatedAt`, `deletedAt`).
+
+`POST /shopping-items/{id}/buy` recibe `itemId` (UUID del lote nuevo), `quantity` real comprada, `location`, `purchasedOn`/`printedExpiry`/`expiresOn`/`expirySource` calculados por el cliente y, si el ítem no tenía producto, exactamente uno de `productId` (producto activo existente) o `newProduct` (`id`, `catalogFoodId`, `name`, `barcode`, `defaultUnit`, `isPriority`, `minQuantity`). En una sola transacción crea el producto si hace falta, crea el lote `INGREDIENTE` `SEALED` (unidad del producto) con movimiento `ADD`, marca el ítem `BOUGHT` con `boughtAt`/`boughtBy` del servidor y asigna `productId`; después recalcula los automáticos (si el stock sigue bajo el mínimo aparece un `AUTO_PRIORITY` nuevo por el déficit). Si el ítem ya estaba comprado o el lote ya existe responde 409/400 coherente. Cualquier fallo revierte toda la compra.
+
+**Recálculo y stock:** ver `docs/03-modelo-datos.md`. `stock` suma solo lotes activos `INGREDIENTE` con la unidad exacta `product.defaultUnit` en todas las ubicaciones. `consume`, `discard`, `PUT`/`DELETE` de lote y de producto (REST) disparan el recálculo en la misma transacción; `move`/`open`/`thaw` no. `refresh` fuerza el recálculo. La lista automática se reevalúa sola tras cada consumo o descarte y en la compra.
 
 ### Recetas y nutrición
 | Método | Ruta | Descripción |
@@ -111,7 +115,7 @@ El job diario del servidor (`NotificationJobService`, tick configurable cada 15 
 | POST | `/households/{hid}/sync/push` | Lote de cambios hechos offline; responde el resultado de cada uno |
 
 - Cada cambio del push lleva `entity`, `id`, `operation` (UPSERT|DELETE) y `payload`. La respuesta indica por cada uno si se aplicó o se rechazó y por qué; la app no reintenta los rechazados.
-- Los movimientos de inventario se envían como eventos nuevos, nunca se editan.
+- Entidades: `inventory_item`, `inventory_movement`, `product` y `shopping_item` (orden alfabético para el desempate del cursor). Los movimientos de inventario se envían como eventos nuevos, nunca se editan; los `shopping_item` viajan con `productId`, `name`, `quantity`, `unit`, `source` y `status` (el servidor fija `updated_at` y la auditoría con el usuario autenticado). En el push, el servidor **no** regenera automáticos: acepta los `shopping_item` que calculó el cliente, salvo duplicado pendiente del mismo producto (`SHOPPING_ITEM_DUPLICATE`) o edición/borrado de un `BOUGHT` (`SHOPPING_ITEM_IMMUTABLE`). El borrado de producto por sync cancela los automáticos pendientes de ese producto y deja los manuales como snapshot. Orden de push esperado del cliente: productos UPSERT → lotes UPSERT → movimientos → lotes DELETE → shopping UPSERT → shopping DELETE → productos DELETE.
 - El cursor es un valor opaco construido por el servidor (marca de tiempo + desempate), nunca una hora calculada por el cliente.
 
 ## Permisos

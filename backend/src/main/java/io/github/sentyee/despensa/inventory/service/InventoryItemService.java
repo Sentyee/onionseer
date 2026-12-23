@@ -63,6 +63,7 @@ public class InventoryItemService {
   private final HouseholdAccess access;
   private final InventoryMapper mapper;
   private final DatabaseClock clock;
+  private final ShoppingRecalculationPort recalculationPort;
 
   public InventoryItemService(
       InventoryItemRepository itemRepository,
@@ -70,13 +71,15 @@ public class InventoryItemService {
       InventoryMovementRepository movementRepository,
       HouseholdAccess access,
       InventoryMapper mapper,
-      DatabaseClock clock) {
+      DatabaseClock clock,
+      ShoppingRecalculationPort recalculationPort) {
     this.itemRepository = itemRepository;
     this.productRepository = productRepository;
     this.movementRepository = movementRepository;
     this.access = access;
     this.mapper = mapper;
     this.clock = clock;
+    this.recalculationPort = recalculationPort;
   }
 
   @Transactional(readOnly = true)
@@ -135,7 +138,32 @@ public class InventoryItemService {
       UUID householdId, UUID userId, UUID itemId, UpsertItemRequest request) {
     access.lockAsMember(householdId, userId);
     Instant now = clock.now();
-    return applyUpsert(householdId, userId, itemId, request, now, false, true);
+    InventoryItemResponse response =
+        applyUpsert(householdId, userId, itemId, request, now, false, true);
+    recalculationPort.recalculate(householdId, userId, now);
+    return response;
+  }
+
+  /**
+   * Alta de un lote desde la compra de la lista. Comparte validaciones con el PUT pero exige que el
+   * UUID del lote sea nuevo y no recalcula: el caso de uso de compra recalcula al final, cuando el
+   * ítem de la lista ya está marcado BOUGHT.
+   */
+  public InventoryItemResponse createPurchasedItem(
+      UUID householdId, UUID userId, UUID itemId, UpsertItemRequest request) {
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
+    validateItemRequest(householdId, request, now);
+    InventoryItem existing = itemRepository.findById(itemId).orElse(null);
+    if (existing != null) {
+      if (!existing.getHouseholdId().equals(householdId)) {
+        throw new ResourceNotFoundException();
+      }
+      throw new InvalidInventoryDataException();
+    }
+    String recipeRef = normalize(request.recipeRef());
+    InventoryItem item = createItem(householdId, userId, itemId, request, recipeRef, now, true);
+    return mapper.toItemResponse(item);
   }
 
   /**
@@ -228,6 +256,19 @@ public class InventoryItemService {
     }
 
     InventoryItem item =
+        createItem(householdId, userId, itemId, request, recipeRef, now, recordMovements);
+    return mapper.toItemResponse(item);
+  }
+
+  private InventoryItem createItem(
+      UUID householdId,
+      UUID userId,
+      UUID itemId,
+      UpsertItemRequest request,
+      String recipeRef,
+      Instant now,
+      boolean recordMovements) {
+    InventoryItem item =
         new InventoryItem(
             itemId,
             householdId,
@@ -260,7 +301,7 @@ public class InventoryItemService {
           null,
           now);
     }
-    return mapper.toItemResponse(item);
+    return item;
   }
 
   public void delete(UUID householdId, UUID userId, UUID itemId) {
@@ -268,6 +309,7 @@ public class InventoryItemService {
     Instant now = clock.now();
     InventoryItem item = loadActiveForUpdate(itemId, householdId);
     item.softDelete(userId, now);
+    recalculationPort.recalculate(householdId, userId, now);
   }
 
   public InventoryItemResponse move(
@@ -357,6 +399,7 @@ public class InventoryItemService {
         null,
         null,
         now);
+    recalculationPort.recalculate(householdId, userId, now);
     return mapper.toItemResponse(item);
   }
 
@@ -380,6 +423,7 @@ public class InventoryItemService {
         null,
         cleanReason,
         now);
+    recalculationPort.recalculate(householdId, userId, now);
     return mapper.toItemResponse(item);
   }
 
