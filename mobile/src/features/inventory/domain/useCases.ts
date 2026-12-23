@@ -13,7 +13,6 @@ import {
   type InventoryContext,
   type InventoryItem,
   type InventoryMovement,
-  type InventoryStore,
   type ItemDetailsInput,
   type ItemKind,
   type ItemMutationResult,
@@ -25,6 +24,8 @@ import {
   type QuantityActionResult,
 } from './types';
 import { isReasonableIsoDate, validateBarcode, validateProductName } from './validation';
+import type { AppStore } from '@/src/features/shopping/domain/types';
+import { recalculateAutoPriorityItems } from '@/src/features/shopping/domain/recalculation';
 
 function validationError(key: string): InventoryError {
   return new InventoryError('validation', key);
@@ -214,7 +215,7 @@ interface ProductSelection {
 }
 
 function resolveItemProduct(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   input: ItemDetailsInput,
@@ -321,7 +322,7 @@ function manualExpiry(expiresOn: string | null): {
 }
 
 function resolveCatalogFoodId(
-  store: InventoryStore,
+  store: AppStore,
   householdId: string,
   kind: ItemKind,
   productId: string | null,
@@ -333,238 +334,275 @@ function resolveCatalogFoodId(
 }
 
 export function createProduct(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   input: ProductInput,
 ): Product {
-  const now = context.now();
-  const product = buildNewProduct(context, householdId, input, now);
-  store.saveProduct(product);
-  return product;
+  return store.runInTransaction(householdId, (tx) => {
+    const now = context.now();
+    const product = buildNewProduct(context, householdId, input, now);
+    tx.saveProduct(product);
+    recalculateAutoPriorityItems(tx, context, householdId, now);
+    return product;
+  });
 }
 
 export function updateProduct(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   productId: string,
   input: ProductInput,
 ): Product {
-  const existing = store.getProduct(householdId, productId);
-  if (!existing || existing.deletedAt !== null) {
-    throw new InventoryError('product_not_found');
-  }
-  const now = context.now();
-  const fields = normalizeProductFields(input, existing);
-  const updated: Product = {
-    ...existing,
-    ...fields,
-    updatedAt: now,
-    syncStatus: 'PENDING_UPSERT',
-    localRevision: existing.localRevision + 1,
-    rejectedReason: null,
-  };
-  store.saveProduct(updated);
-  return updated;
+  return store.runInTransaction(householdId, (tx) => {
+    const existing = tx.getProduct(householdId, productId);
+    if (!existing || existing.deletedAt !== null) {
+      throw new InventoryError('product_not_found');
+    }
+    const now = context.now();
+    const fields = normalizeProductFields(input, existing);
+    const updated: Product = {
+      ...existing,
+      ...fields,
+      updatedAt: now,
+      syncStatus: 'PENDING_UPSERT',
+      localRevision: existing.localRevision + 1,
+      rejectedReason: null,
+    };
+    tx.saveProduct(updated);
+    recalculateAutoPriorityItems(tx, context, householdId, now);
+    return updated;
+  });
 }
 
 export function deleteProduct(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   productId: string,
 ): DeleteProductResult {
-  const existing = store.getProduct(householdId, productId);
-  if (!existing || existing.deletedAt !== null) {
-    throw new InventoryError('product_not_found');
-  }
-  if (store.countActiveItems(householdId, productId) > 0) {
-    throw new InventoryError('product_has_active_items');
-  }
+  return store.runInTransaction(householdId, (tx) => {
+    const existing = tx.getProduct(householdId, productId);
+    if (!existing || existing.deletedAt !== null) {
+      throw new InventoryError('product_not_found');
+    }
+    if (tx.countActiveItems(householdId, productId) > 0) {
+      throw new InventoryError('product_has_active_items');
+    }
 
-  // Solo se borra físicamente si el servidor nunca ha conocido la fila. Una
-  // fila ya sincronizada y editada (PENDING_UPSERT) debe enviar DELETE o el
-  // pull posterior la resucitaría.
-  if (!existing.everSynced) {
-    store.deleteProductHard(householdId, productId);
-    return { mode: 'hard' };
-  }
+    // Solo se borra físicamente si el servidor nunca ha conocido la fila. Una
+    // fila ya sincronizada y editada (PENDING_UPSERT) debe enviar DELETE o el
+    // pull posterior la resucitaría.
+    if (!existing.everSynced) {
+      const now = context.now();
+      tx.deleteProductHard(householdId, productId);
+      // Los manuales pendientes que apuntaban a un producto que nunca llegó al
+      // servidor se conservan como snapshot sin vínculo (si no, el push los
+      // rechazaría por producto inexistente).
+      for (const item of tx.listShoppingItems(householdId)) {
+        if (
+          item.productId === productId &&
+          item.status === 'PENDING' &&
+          item.deletedAt === null &&
+          item.source !== 'AUTO_PRIORITY'
+        ) {
+          tx.saveShoppingItem({
+            ...item,
+            productId: null,
+            updatedAt: now,
+            syncStatus: 'PENDING_UPSERT',
+            localRevision: item.localRevision + 1,
+            rejectedReason: null,
+          });
+        }
+      }
+      recalculateAutoPriorityItems(tx, context, householdId, now);
+      return { mode: 'hard' };
+    }
 
-  const now = context.now();
-  const deleted: Product = {
-    ...existing,
-    deletedAt: now,
-    updatedAt: now,
-    syncStatus: 'PENDING_DELETE',
-    localRevision: existing.localRevision + 1,
-    rejectedReason: null,
-  };
-  store.saveProduct(deleted);
-  return { mode: 'soft', product: deleted };
+    const now = context.now();
+    const deleted: Product = {
+      ...existing,
+      deletedAt: now,
+      updatedAt: now,
+      syncStatus: 'PENDING_DELETE',
+      localRevision: existing.localRevision + 1,
+      rejectedReason: null,
+    };
+    tx.saveProduct(deleted);
+    recalculateAutoPriorityItems(tx, context, householdId, now);
+    return { mode: 'soft', product: deleted };
+  });
 }
 
 export function createItem(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   location: Location,
   input: ItemDetailsInput,
 ): ItemMutationResult {
-  if (!isLocation(location)) {
-    throw validationError('inventory.validation.locationInvalid');
-  }
-  const now = context.now();
-  const details = normalizeItemDetails(input, todayFromNow(now));
-  const selection = resolveItemProduct(store, context, householdId, input, details, now);
-  const openedAt = details.state === 'OPENED' ? now : null;
-  const thawedAt = details.state === 'THAWED' ? now : null;
-  const expiryEdited = input.expiryEdited ?? details.expiresOn !== null;
-  const expiry = expiryEdited
-    ? manualExpiry(details.expiresOn)
-    : calculatedExpiry(context, householdId, {
-        kind: details.kind,
-        state: details.state,
-        location,
-        catalogFoodId: selection.product?.catalogFoodId ?? null,
-        purchasedOn: details.purchasedOn,
-        printedExpiry: details.printedExpiry,
-        createdAt: now,
-        locationSince: now,
-        openedAt,
-        thawedAt,
-      });
+  return store.runInTransaction(householdId, (tx) => {
+    if (!isLocation(location)) {
+      throw validationError('inventory.validation.locationInvalid');
+    }
+    const now = context.now();
+    const details = normalizeItemDetails(input, todayFromNow(now));
+    const selection = resolveItemProduct(tx, context, householdId, input, details, now);
+    const openedAt = details.state === 'OPENED' ? now : null;
+    const thawedAt = details.state === 'THAWED' ? now : null;
+    const expiryEdited = input.expiryEdited ?? details.expiresOn !== null;
+    const expiry = expiryEdited
+      ? manualExpiry(details.expiresOn)
+      : calculatedExpiry(context, householdId, {
+          kind: details.kind,
+          state: details.state,
+          location,
+          catalogFoodId: selection.product?.catalogFoodId ?? null,
+          purchasedOn: details.purchasedOn,
+          printedExpiry: details.printedExpiry,
+          createdAt: now,
+          locationSince: now,
+          openedAt,
+          thawedAt,
+        });
 
-  const item: InventoryItem = {
-    id: context.newId(),
-    householdId,
-    productId: selection.product?.id ?? null,
-    kind: details.kind,
-    quantityMilli: details.quantityMilli,
-    unit: details.unit,
-    location,
-    state: details.state,
-    purchasedOn: details.purchasedOn,
-    printedExpiry: details.printedExpiry,
-    locationSince: now,
-    openedAt,
-    thawedAt,
-    expiresOn: expiry.expiresOn,
-    expirySource: expiry.expirySource,
-    recipeRef: details.recipeRef,
-    portions: details.portions,
-    createdAt: now,
-    updatedAt: now,
-    deletedAt: null,
-    syncStatus: 'PENDING_UPSERT',
-    localRevision: 1,
-    rejectedReason: null,
-    everSynced: false,
-  };
-  const movement = buildMovement(context, {
-    householdId,
-    itemId: item.id,
-    type: 'ADD',
-    quantityDeltaMilli: details.quantityMilli,
-    fromLocation: null,
-    toLocation: location,
-    reason: null,
-    now,
+    const item: InventoryItem = {
+      id: context.newId(),
+      householdId,
+      productId: selection.product?.id ?? null,
+      kind: details.kind,
+      quantityMilli: details.quantityMilli,
+      unit: details.unit,
+      location,
+      state: details.state,
+      purchasedOn: details.purchasedOn,
+      printedExpiry: details.printedExpiry,
+      locationSince: now,
+      openedAt,
+      thawedAt,
+      expiresOn: expiry.expiresOn,
+      expirySource: expiry.expirySource,
+      recipeRef: details.recipeRef,
+      portions: details.portions,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      syncStatus: 'PENDING_UPSERT',
+      localRevision: 1,
+      rejectedReason: null,
+      everSynced: false,
+    };
+    const movement = buildMovement(context, {
+      householdId,
+      itemId: item.id,
+      type: 'ADD',
+      quantityDeltaMilli: details.quantityMilli,
+      fromLocation: null,
+      toLocation: location,
+      reason: null,
+      now,
+    });
+
+    if (selection.created) {
+      tx.saveProductAndItem(selection.created, item, movement);
+    } else {
+      tx.saveItem(item, movement);
+    }
+    recalculateAutoPriorityItems(tx, context, householdId, now);
+    return { item, movement, product: selection.product };
   });
-
-  if (selection.created) {
-    store.saveProductAndItem(selection.created, item, movement);
-  } else {
-    store.saveItem(item, movement);
-  }
-  return { item, movement, product: selection.product };
 }
 
 export function updateItem(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   itemId: string,
   input: ItemDetailsInput,
 ): ItemMutationResult {
-  const existing = store.getItem(householdId, itemId);
-  if (!existing || existing.deletedAt !== null) {
-    throw new InventoryError('item_not_found');
-  }
-  const now = context.now();
-  const details = normalizeItemDetails(input, todayFromNow(now));
-  const selection = resolveItemProduct(store, context, householdId, input, details, now);
-  const openedAt =
-    details.state === 'OPENED' && existing.state !== 'OPENED' && existing.openedAt === null
-      ? now
-      : existing.openedAt;
-  const thawedAt =
-    details.state === 'THAWED' && existing.state !== 'THAWED' && existing.thawedAt === null
-      ? now
-      : existing.thawedAt;
-  const expiryEdited = input.expiryEdited ?? details.expiresOn !== null;
-  const expiry = expiryEdited
-    ? manualExpiry(details.expiresOn)
-    : existing.expirySource === 'USER'
-      ? { expiresOn: existing.expiresOn, expirySource: existing.expirySource }
-      : calculatedExpiry(context, householdId, {
-          kind: details.kind,
-          state: details.state,
-          // La edición no cambia la ubicación ni su fecha: para eso está moveItem.
-          location: existing.location,
-          catalogFoodId: selection.product?.catalogFoodId ?? null,
-          purchasedOn: details.purchasedOn,
-          printedExpiry: details.printedExpiry,
-          createdAt: existing.createdAt,
-          locationSince: existing.locationSince,
-          openedAt,
-          thawedAt,
-        });
+  return store.runInTransaction(householdId, (tx) => {
+    const existing = tx.getItem(householdId, itemId);
+    if (!existing || existing.deletedAt !== null) {
+      throw new InventoryError('item_not_found');
+    }
+    const now = context.now();
+    const details = normalizeItemDetails(input, todayFromNow(now));
+    const selection = resolveItemProduct(tx, context, householdId, input, details, now);
+    const openedAt =
+      details.state === 'OPENED' && existing.state !== 'OPENED' && existing.openedAt === null
+        ? now
+        : existing.openedAt;
+    const thawedAt =
+      details.state === 'THAWED' && existing.state !== 'THAWED' && existing.thawedAt === null
+        ? now
+        : existing.thawedAt;
+    const expiryEdited = input.expiryEdited ?? details.expiresOn !== null;
+    const expiry = expiryEdited
+      ? manualExpiry(details.expiresOn)
+      : existing.expirySource === 'USER'
+        ? { expiresOn: existing.expiresOn, expirySource: existing.expirySource }
+        : calculatedExpiry(context, householdId, {
+            kind: details.kind,
+            state: details.state,
+            // La edición no cambia la ubicación ni su fecha: para eso está moveItem.
+            location: existing.location,
+            catalogFoodId: selection.product?.catalogFoodId ?? null,
+            purchasedOn: details.purchasedOn,
+            printedExpiry: details.printedExpiry,
+            createdAt: existing.createdAt,
+            locationSince: existing.locationSince,
+            openedAt,
+            thawedAt,
+          });
 
-  const item: InventoryItem = {
-    ...existing,
-    productId: selection.product?.id ?? null,
-    kind: details.kind,
-    quantityMilli: details.quantityMilli,
-    unit: details.unit,
-    state: details.state,
-    purchasedOn: details.purchasedOn,
-    printedExpiry: details.printedExpiry,
-    openedAt,
-    thawedAt,
-    expiresOn: expiry.expiresOn,
-    expirySource: expiry.expirySource,
-    recipeRef: details.recipeRef,
-    portions: details.portions,
-    updatedAt: now,
-    syncStatus: 'PENDING_UPSERT',
-    localRevision: existing.localRevision + 1,
-    rejectedReason: null,
-    // La edición no cambia la ubicación ni su fecha: para eso está moveItem.
-    location: existing.location,
-    locationSince: existing.locationSince,
-  };
-  const movement = buildMovement(context, {
-    householdId,
-    itemId: item.id,
-    type: 'ADJUST',
-    quantityDeltaMilli: details.quantityMilli - existing.quantityMilli,
-    fromLocation: null,
-    toLocation: null,
-    reason: null,
-    now,
+    const item: InventoryItem = {
+      ...existing,
+      productId: selection.product?.id ?? null,
+      kind: details.kind,
+      quantityMilli: details.quantityMilli,
+      unit: details.unit,
+      state: details.state,
+      purchasedOn: details.purchasedOn,
+      printedExpiry: details.printedExpiry,
+      openedAt,
+      thawedAt,
+      expiresOn: expiry.expiresOn,
+      expirySource: expiry.expirySource,
+      recipeRef: details.recipeRef,
+      portions: details.portions,
+      updatedAt: now,
+      syncStatus: 'PENDING_UPSERT',
+      localRevision: existing.localRevision + 1,
+      rejectedReason: null,
+      // La edición no cambia la ubicación ni su fecha: para eso está moveItem.
+      location: existing.location,
+      locationSince: existing.locationSince,
+    };
+    const movement = buildMovement(context, {
+      householdId,
+      itemId: item.id,
+      type: 'ADJUST',
+      quantityDeltaMilli: details.quantityMilli - existing.quantityMilli,
+      fromLocation: null,
+      toLocation: null,
+      reason: null,
+      now,
+    });
+
+    if (selection.created) {
+      tx.saveProductAndItem(selection.created, item, movement);
+    } else {
+      tx.saveItem(item, movement);
+    }
+    recalculateAutoPriorityItems(tx, context, householdId, now);
+    return { item, movement, product: selection.product };
   });
-
-  if (selection.created) {
-    store.saveProductAndItem(selection.created, item, movement);
-  } else {
-    store.saveItem(item, movement);
-  }
-  return { item, movement, product: selection.product };
 }
 
 export function moveItem(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   itemId: string,
@@ -633,7 +671,7 @@ export function moveItem(
  * también en congelador por si llega un estado así desde la sincronización.
  */
 export function openItem(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   itemId: string,
@@ -688,7 +726,7 @@ export function openItem(
  * `thawed_at = ahora`, conserva la ubicación y aplica la regla de descongelado.
  */
 export function thawItem(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   itemId: string,
@@ -739,7 +777,7 @@ export function thawItem(
 }
 
 export function consumeItem(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   itemId: string,
@@ -749,7 +787,7 @@ export function consumeItem(
 }
 
 export function discardItem(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   itemId: string,
@@ -775,7 +813,7 @@ export function discardItem(
 }
 
 function reduceItemQuantity(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   itemId: string,
@@ -783,89 +821,98 @@ function reduceItemQuantity(
   type: 'CONSUME' | 'DISCARD',
   reason: string | null,
 ): QuantityActionResult {
-  const existing = store.getItem(householdId, itemId);
-  if (!existing || existing.deletedAt !== null) {
-    throw new InventoryError('item_not_found');
-  }
-  if (!isValidQuantityMilli(quantityMilli)) {
-    throw validationError('inventory.validation.quantityInvalid');
-  }
-  if (quantityMilli > existing.quantityMilli) {
-    throw new InventoryError('insufficient_quantity');
-  }
-  const now = context.now();
-  const remaining = existing.quantityMilli - quantityMilli;
+  return store.runInTransaction(householdId, (tx) => {
+    const existing = tx.getItem(householdId, itemId);
+    if (!existing || existing.deletedAt !== null) {
+      throw new InventoryError('item_not_found');
+    }
+    if (!isValidQuantityMilli(quantityMilli)) {
+      throw validationError('inventory.validation.quantityInvalid');
+    }
+    if (quantityMilli > existing.quantityMilli) {
+      throw new InventoryError('insufficient_quantity');
+    }
+    const now = context.now();
+    const remaining = existing.quantityMilli - quantityMilli;
 
-  if (remaining === 0 && !existing.everSynced) {
-    // Nunca llegó al servidor: se borra físicamente igual que deleteItem, y el
-    // movimiento tampoco se guarda porque no habría lote al que referenciarlo.
-    store.deleteItemHard(householdId, itemId);
-    return { mode: 'hard_deleted', item: null, movement: null };
-  }
+    if (remaining === 0 && !existing.everSynced) {
+      // Nunca llegó al servidor: se borra físicamente igual que deleteItem, y el
+      // movimiento tampoco se guarda porque no habría lote al que referenciarlo.
+      tx.deleteItemHard(householdId, itemId);
+      recalculateAutoPriorityItems(tx, context, householdId, now);
+      return { mode: 'hard_deleted' as const, item: null, movement: null };
+    }
 
-  const movement = buildMovement(context, {
-    householdId,
-    itemId: itemId,
-    type,
-    quantityDeltaMilli: -quantityMilli,
-    fromLocation: null,
-    toLocation: null,
-    reason,
-    now,
-  });
+    const movement = buildMovement(context, {
+      householdId,
+      itemId: itemId,
+      type,
+      quantityDeltaMilli: -quantityMilli,
+      fromLocation: null,
+      toLocation: null,
+      reason,
+      now,
+    });
 
-  if (remaining > 0) {
+    if (remaining > 0) {
+      const item: InventoryItem = {
+        ...existing,
+        quantityMilli: remaining,
+        updatedAt: now,
+        syncStatus: 'PENDING_UPSERT',
+        localRevision: existing.localRevision + 1,
+        rejectedReason: null,
+      };
+      tx.saveItem(item, movement);
+      recalculateAutoPriorityItems(tx, context, householdId, now);
+      return { mode: 'updated' as const, item, movement };
+    }
+
     const item: InventoryItem = {
       ...existing,
-      quantityMilli: remaining,
+      quantityMilli: 0,
+      deletedAt: now,
       updatedAt: now,
-      syncStatus: 'PENDING_UPSERT',
+      syncStatus: 'PENDING_DELETE',
       localRevision: existing.localRevision + 1,
       rejectedReason: null,
     };
-    store.saveItem(item, movement);
-    return { mode: 'updated', item, movement };
-  }
-
-  const item: InventoryItem = {
-    ...existing,
-    quantityMilli: 0,
-    deletedAt: now,
-    updatedAt: now,
-    syncStatus: 'PENDING_DELETE',
-    localRevision: existing.localRevision + 1,
-    rejectedReason: null,
-  };
-  store.saveItem(item, movement);
-  return { mode: 'soft_deleted', item, movement };
+    tx.saveItem(item, movement);
+    recalculateAutoPriorityItems(tx, context, householdId, now);
+    return { mode: 'soft_deleted' as const, item, movement };
+  });
 }
 
 export function deleteItem(
-  store: InventoryStore,
+  store: AppStore,
   context: InventoryContext,
   householdId: string,
   itemId: string,
 ): DeleteItemResult {
-  const existing = store.getItem(householdId, itemId);
-  if (!existing || existing.deletedAt !== null) {
-    throw new InventoryError('item_not_found');
-  }
+  return store.runInTransaction(householdId, (tx) => {
+    const existing = tx.getItem(householdId, itemId);
+    if (!existing || existing.deletedAt !== null) {
+      throw new InventoryError('item_not_found');
+    }
+    const now = context.now();
 
-  if (!existing.everSynced) {
-    // Nunca llegó al servidor: se borra físicamente (y con él sus movimientos pendientes).
-    store.deleteItemHard(householdId, itemId);
-    return { mode: 'hard' };
-  }
+    if (!existing.everSynced) {
+      // Nunca llegó al servidor: se borra físicamente (y con él sus movimientos pendientes).
+      tx.deleteItemHard(householdId, itemId);
+      recalculateAutoPriorityItems(tx, context, householdId, now);
+      return { mode: 'hard' as const };
+    }
 
-  const now = context.now();
-  const deleted: InventoryItem = {
-    ...existing,
-    deletedAt: now,
-    updatedAt: now,
-    syncStatus: 'PENDING_DELETE',
-    localRevision: existing.localRevision + 1,
-    rejectedReason: null,
-  };
-  store.saveItem(deleted, null);
-  return { mode: 'soft', item: deleted };
+    const deleted: InventoryItem = {
+      ...existing,
+      deletedAt: now,
+      updatedAt: now,
+      syncStatus: 'PENDING_DELETE',
+      localRevision: existing.localRevision + 1,
+      rejectedReason: null,
+    };
+    tx.saveItem(deleted, null);
+    recalculateAutoPriorityItems(tx, context, householdId, now);
+    return { mode: 'soft' as const, item: deleted };
+  });
 }

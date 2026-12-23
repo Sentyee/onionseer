@@ -22,7 +22,8 @@ import { createSqliteSyncRepository } from '@/src/features/inventory/data/sync/s
 import { SyncScheduler } from '@/src/features/inventory/data/sync/syncScheduler';
 import { useSyncRuntimeStore } from '@/src/features/inventory/data/sync/syncStateStore';
 import type { SyncApi, SyncRepository } from '@/src/features/inventory/data/sync/syncTypes';
-import type { InventoryContext, InventoryStore } from '@/src/features/inventory/domain/types';
+import type { InventoryContext } from '@/src/features/inventory/domain/types';
+import type { AppStore } from '@/src/features/shopping/domain/types';
 import {
   createDeviceTokenApi,
   type DeviceTokenApi,
@@ -49,7 +50,7 @@ let tokenManager: TokenManager | null = null;
 let apiClient: ApiClient | null = null;
 let authApi: AuthApi | null = null;
 let householdApi: HouseholdApi | null = null;
-let inventoryStore: InventoryStore | null = null;
+let inventoryStore: AppStore | null = null;
 let syncApi: SyncApi | null = null;
 let syncRepository: SyncRepository | null = null;
 let syncEngine: SyncEngine | null = null;
@@ -187,7 +188,7 @@ export function getAppDatabase(): AppDatabase {
 }
 
 /** Repositorio local de inventario (SQLite). Las pantallas nunca lo usan con red. */
-export function getInventoryStore(): InventoryStore {
+export function getInventoryStore(): AppStore {
   if (!inventoryStore) {
     inventoryStore = withLocalChangeNotifier(
       createSqliteInventoryStore(getDatabase()),

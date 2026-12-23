@@ -48,6 +48,12 @@ export type MovementType = (typeof MOVEMENT_TYPES)[number];
 export const HOUSEHOLD_ROLES = ['ADMIN', 'MEMBER'] as const;
 export type HouseholdRole = (typeof HOUSEHOLD_ROLES)[number];
 
+export const SHOPPING_SOURCES = ['AUTO_PRIORITY', 'MANUAL', 'RECIPE', 'DIET_SUGGESTION'] as const;
+export type ShoppingSource = (typeof SHOPPING_SOURCES)[number];
+
+export const SHOPPING_STATUSES = ['PENDING', 'BOUGHT'] as const;
+export type ShoppingStatus = (typeof SHOPPING_STATUSES)[number];
+
 export const FOOD_GROUPS = [
   'FRUTA',
   'VERDURA',
@@ -223,6 +229,58 @@ export const inventoryMovements = sqliteTable(
   ],
 );
 
+// Lista de la compra compartida: tabla sincronizada (entidad shopping_item).
+// Un AUTO_PRIORITY siempre pertenece a un producto; BOUGHT exige bought_at.
+export const shoppingItems = sqliteTable(
+  'shopping_items',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    productId: text('product_id'),
+    name: text('name').notNull(),
+    // Equivalente a quantity NUMERIC(12,3), en milésimas.
+    quantityMilli: integer('quantity_milli').notNull(),
+    unit: text('unit', { enum: UNITS }).notNull(),
+    source: text('source', { enum: SHOPPING_SOURCES }).notNull(),
+    status: text('status', { enum: SHOPPING_STATUSES }).notNull(),
+    addedBy: text('added_by'),
+    boughtBy: text('bought_by'),
+    boughtAt: text('bought_at'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    deletedAt: text('deleted_at'),
+    syncStatus: text('sync_status', { enum: SYNC_STATUSES }).notNull().default('SYNCED'),
+    localRevision: integer('local_revision').notNull().default(0),
+    rejectedReason: text('rejected_reason'),
+    everSynced: integer('ever_synced', { mode: 'boolean' }).notNull().default(false),
+  },
+  (table) => [
+    index('idx_shopping_items_household_updated').on(table.householdId, table.updatedAt),
+    index('idx_shopping_items_household_status').on(table.householdId, table.status),
+    check('ck_shopping_items_unit', sql`unit IN ('UNIT', 'G', 'KG', 'ML', 'L')`),
+    check(
+      'ck_shopping_items_source',
+      sql`source IN ('AUTO_PRIORITY', 'MANUAL', 'RECIPE', 'DIET_SUGGESTION')`,
+    ),
+    check('ck_shopping_items_status', sql`status IN ('PENDING', 'BOUGHT')`),
+    check('ck_shopping_items_quantity', sql`quantity_milli > 0`),
+    check(
+      'ck_shopping_items_bought_at',
+      sql`(status = 'BOUGHT' AND bought_at IS NOT NULL) OR (status = 'PENDING' AND bought_at IS NULL)`,
+    ),
+    check(
+      'ck_shopping_items_auto_product',
+      sql`source <> 'AUTO_PRIORITY' OR product_id IS NOT NULL`,
+    ),
+    check(
+      'ck_shopping_items_sync_status',
+      sql`sync_status IN ('SYNCED', 'PENDING_UPSERT', 'PENDING_DELETE', 'REJECTED')`,
+    ),
+  ],
+);
+
 // Catálogo global de solo lectura: se sincroniza por REST, no viaja en el
 // pull/push de ningún hogar. El upsert es idempotente por UUID.
 export const foodCatalog = sqliteTable(
@@ -292,6 +350,7 @@ export const databaseSchema = {
   products,
   inventoryItems,
   inventoryMovements,
+  shoppingItems,
   foodCatalog,
   shelfLifeRules,
   catalogSyncState,

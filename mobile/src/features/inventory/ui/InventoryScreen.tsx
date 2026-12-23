@@ -166,6 +166,14 @@ export default function InventoryScreen() {
             {t('inventory.productsButton')}
           </Button>
           <Button
+            testID="inventory-shopping"
+            mode="outlined"
+            onPress={() => router.push('/shopping')}
+            disabled={loggingOut}
+          >
+            {t('inventory.shoppingButton')}
+          </Button>
+          <Button
             testID="inventory-notifications"
             mode="outlined"
             onPress={() => router.push('/notifications')}

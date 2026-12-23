@@ -3,8 +3,14 @@ import type {
   InventoryMovement,
   Product,
 } from '@/src/features/inventory/domain/types';
+import type { ShoppingItem } from '@/src/features/shopping/domain/types';
 
-export const SYNC_ENTITIES = ['product', 'inventory_item', 'inventory_movement'] as const;
+export const SYNC_ENTITIES = [
+  'product',
+  'inventory_item',
+  'inventory_movement',
+  'shopping_item',
+] as const;
 export type SyncEntity = (typeof SYNC_ENTITIES)[number];
 
 export const SYNC_OPERATIONS = ['UPSERT', 'DELETE'] as const;
@@ -63,6 +69,23 @@ export interface RemoteMovement {
   createdAt: string;
 }
 
+/** Ítem de la lista tal y como lo devuelve el pull (cantidad en milésimas). */
+export interface RemoteShoppingItem {
+  id: string;
+  productId: string | null;
+  name: string;
+  quantityMilli: number;
+  unit: ShoppingItem['unit'];
+  source: ShoppingItem['source'];
+  status: ShoppingItem['status'];
+  addedBy: string | null;
+  boughtBy: string | null;
+  boughtAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
 export type PullChange =
   | {
       entity: 'product';
@@ -81,6 +104,12 @@ export type PullChange =
       id: string;
       operation: SyncOperation;
       movement: RemoteMovement;
+    }
+  | {
+      entity: 'shopping_item';
+      id: string;
+      operation: SyncOperation;
+      shoppingItem: RemoteShoppingItem;
     };
 
 export interface PullResponse {
@@ -131,6 +160,13 @@ export type PendingSyncChange =
       operation: 'UPSERT';
       revision: null;
       movement: InventoryMovement;
+    }
+  | {
+      entity: 'shopping_item';
+      id: string;
+      operation: SyncOperation;
+      revision: number;
+      shoppingItem: ShoppingItem;
     };
 
 export interface PushResultMark {

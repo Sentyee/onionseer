@@ -6,6 +6,7 @@ import {
   inventoryItems,
   inventoryMovements,
   products,
+  shoppingItems,
   syncState,
 } from '@/src/core/database/schema';
 import {
@@ -18,11 +19,17 @@ import {
   productToRow,
   productUpdateSet,
 } from '@/src/features/inventory/data/mappers';
+import {
+  shoppingItemFromRow,
+  shoppingItemToRow,
+  shoppingItemUpdateSet,
+} from '@/src/features/shopping/data/mappers';
 import type {
   InventoryItem,
   InventoryMovement,
   Product,
 } from '@/src/features/inventory/domain/types';
+import type { ShoppingItem } from '@/src/features/shopping/domain/types';
 import type {
   ApplyPullParams,
   PendingSyncChange,
@@ -114,6 +121,32 @@ function applyMovementPushResult(tx: Tx, householdId: string, result: PushResult
   }
 }
 
+function applyShoppingPushResult(tx: Tx, householdId: string, result: PushResultMark): void {
+  const row = tx
+    .select()
+    .from(shoppingItems)
+    .where(and(eq(shoppingItems.householdId, householdId), eq(shoppingItems.id, result.id)))
+    .get();
+  if (!row) {
+    return;
+  }
+  const expected = result.operation === 'UPSERT' ? 'PENDING_UPSERT' : 'PENDING_DELETE';
+  if (row.localRevision !== result.revision || row.syncStatus !== expected) {
+    return;
+  }
+  if (result.status === 'APPLIED') {
+    tx.update(shoppingItems)
+      .set({ syncStatus: 'SYNCED', localRevision: 0, rejectedReason: null, everSynced: true })
+      .where(and(eq(shoppingItems.householdId, householdId), eq(shoppingItems.id, result.id)))
+      .run();
+  } else {
+    tx.update(shoppingItems)
+      .set({ syncStatus: 'REJECTED', rejectedReason: result.reason ?? 'INVALID_PAYLOAD' })
+      .where(and(eq(shoppingItems.householdId, householdId), eq(shoppingItems.id, result.id)))
+      .run();
+  }
+}
+
 export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
   function isHouseholdPresent(householdId: string): boolean {
     const row = db
@@ -190,6 +223,18 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
         .orderBy(asc(inventoryMovements.createdAt), asc(inventoryMovements.id))
         .all()
         .map(movementFromRow);
+      const pendingShopping = db
+        .select()
+        .from(shoppingItems)
+        .where(
+          and(
+            eq(shoppingItems.householdId, householdId),
+            inArray(shoppingItems.syncStatus, ['PENDING_UPSERT', 'PENDING_DELETE']),
+          ),
+        )
+        .orderBy(asc(shoppingItems.updatedAt), asc(shoppingItems.id))
+        .all()
+        .map(shoppingItemFromRow);
 
       const result: PendingSyncChange[] = [];
       for (const product of pendingProducts) {
@@ -231,6 +276,28 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
             operation: 'DELETE',
             revision: item.localRevision,
             item,
+          });
+        }
+      }
+      for (const shoppingItem of pendingShopping) {
+        if (shoppingItem.syncStatus === 'PENDING_UPSERT') {
+          result.push({
+            entity: 'shopping_item',
+            id: shoppingItem.id,
+            operation: 'UPSERT',
+            revision: shoppingItem.localRevision,
+            shoppingItem,
+          });
+        }
+      }
+      for (const shoppingItem of pendingShopping) {
+        if (shoppingItem.syncStatus === 'PENDING_DELETE') {
+          result.push({
+            entity: 'shopping_item',
+            id: shoppingItem.id,
+            operation: 'DELETE',
+            revision: shoppingItem.localRevision,
+            shoppingItem,
           });
         }
       }
@@ -279,7 +346,17 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
           ),
         )
         .all().length;
-      return pendingProducts + pendingItems + pendingMovements;
+      const pendingShopping = db
+        .select({ id: shoppingItems.id })
+        .from(shoppingItems)
+        .where(
+          and(
+            eq(shoppingItems.householdId, householdId),
+            inArray(shoppingItems.syncStatus, ['PENDING_UPSERT', 'PENDING_DELETE']),
+          ),
+        )
+        .all().length;
+      return pendingProducts + pendingItems + pendingMovements + pendingShopping;
     },
 
     countRejectedChanges(householdId) {
@@ -308,7 +385,14 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
           ),
         )
         .all().length;
-      return rejectedProducts + rejectedItems + rejectedMovements;
+      const rejectedShopping = db
+        .select({ id: shoppingItems.id })
+        .from(shoppingItems)
+        .where(
+          and(eq(shoppingItems.householdId, householdId), eq(shoppingItems.syncStatus, 'REJECTED')),
+        )
+        .all().length;
+      return rejectedProducts + rejectedItems + rejectedMovements + rejectedShopping;
     },
 
     getSyncState,
@@ -336,8 +420,10 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
             applyProductPushResult(tx, householdId, result);
           } else if (result.entity === 'inventory_item') {
             applyItemPushResult(tx, householdId, result);
-          } else {
+          } else if (result.entity === 'inventory_movement') {
             applyMovementPushResult(tx, householdId, result);
+          } else {
+            applyShoppingPushResult(tx, householdId, result);
           }
         }
       });
@@ -357,6 +443,7 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
         const returnedProducts = new Set<string>();
         const returnedItems = new Set<string>();
         const returnedMovements = new Set<string>();
+        const returnedShopping = new Set<string>();
 
         for (const change of params.changes) {
           if (change.entity === 'product') {
@@ -458,7 +545,7 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
             } else {
               tx.insert(inventoryItems).values(itemToRow(item)).run();
             }
-          } else {
+          } else if (change.entity === 'inventory_movement') {
             returnedMovements.add(change.id);
             const remote = change.movement;
             const existing = tx
@@ -497,6 +584,56 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
               rejectedReason: null,
             };
             tx.insert(inventoryMovements).values(movementToRow(movement)).run();
+          } else {
+            returnedShopping.add(change.id);
+            const remote = change.shoppingItem;
+            const existingRow = tx
+              .select()
+              .from(shoppingItems)
+              .where(eq(shoppingItems.id, remote.id))
+              .get();
+            const existing = existingRow ? shoppingItemFromRow(existingRow) : null;
+            if (existing && existing.householdId !== householdId) {
+              continue;
+            }
+            if (
+              existing &&
+              (existing.syncStatus === 'PENDING_UPSERT' || existing.syncStatus === 'PENDING_DELETE')
+            ) {
+              continue;
+            }
+            const deletedAt =
+              change.operation === 'DELETE'
+                ? (remote.deletedAt ?? remote.updatedAt)
+                : remote.deletedAt;
+            const shoppingItem: ShoppingItem = {
+              id: remote.id,
+              householdId,
+              productId: remote.productId,
+              name: remote.name,
+              quantityMilli: remote.quantityMilli,
+              unit: remote.unit,
+              source: remote.source,
+              status: remote.status,
+              addedBy: remote.addedBy,
+              boughtBy: remote.boughtBy,
+              boughtAt: remote.boughtAt,
+              createdAt: remote.createdAt,
+              updatedAt: remote.updatedAt,
+              deletedAt,
+              syncStatus: 'SYNCED',
+              localRevision: 0,
+              rejectedReason: null,
+              everSynced: true,
+            };
+            if (existingRow) {
+              tx.update(shoppingItems)
+                .set(shoppingItemUpdateSet(shoppingItem))
+                .where(eq(shoppingItems.id, shoppingItem.id))
+                .run();
+            } else {
+              tx.insert(shoppingItems).values(shoppingItemToRow(shoppingItem)).run();
+            }
           }
         }
 
@@ -533,6 +670,18 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
             .all()
             .map((row) => row.id)
             .filter((id) => !returnedMovements.has(id));
+          const ghostShoppingIds = tx
+            .select({ id: shoppingItems.id })
+            .from(shoppingItems)
+            .where(
+              and(
+                eq(shoppingItems.householdId, householdId),
+                eq(shoppingItems.syncStatus, 'REJECTED'),
+              ),
+            )
+            .all()
+            .map((row) => row.id)
+            .filter((id) => !returnedShopping.has(id));
 
           const movementIdsToDelete = new Set<string>(ghostMovementIds);
           if (ghostItemIds.length > 0) {
@@ -579,6 +728,17 @@ export function createSqliteSyncRepository(db: AppDatabase): SyncRepository {
               )
               .run();
             ghostsRemoved += ghostProductIds.length;
+          }
+          if (ghostShoppingIds.length > 0) {
+            tx.delete(shoppingItems)
+              .where(
+                and(
+                  eq(shoppingItems.householdId, householdId),
+                  inArray(shoppingItems.id, ghostShoppingIds),
+                ),
+              )
+              .run();
+            ghostsRemoved += ghostShoppingIds.length;
           }
         }
 

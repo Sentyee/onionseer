@@ -330,6 +330,9 @@ describe('InventoryScreen', () => {
     await fireEvent.press(getByTestId('inventory-products'));
     expect(mockPush).toHaveBeenCalledWith('/products');
 
+    await fireEvent.press(getByTestId('inventory-shopping'));
+    expect(mockPush).toHaveBeenCalledWith('/shopping');
+
     await fireEvent.press(getByTestId('inventory-notifications'));
     expect(mockPush).toHaveBeenCalledWith('/notifications');
 

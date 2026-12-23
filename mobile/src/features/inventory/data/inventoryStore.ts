@@ -1,7 +1,12 @@
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import type { AppDatabase } from '@/src/core/database/client';
-import { inventoryItems, inventoryMovements, products } from '@/src/core/database/schema';
+import {
+  inventoryItems,
+  inventoryMovements,
+  products,
+  shoppingItems,
+} from '@/src/core/database/schema';
 import {
   itemFromRow,
   itemToRow,
@@ -11,22 +16,25 @@ import {
   productToRow,
   productUpdateSet,
 } from './mappers';
-import type {
-  InventoryMovement,
-  InventoryStore,
-  Location,
-  Product,
-} from '@/src/features/inventory/domain/types';
+import {
+  shoppingItemFromRow,
+  shoppingItemToRow,
+  shoppingItemUpdateSet,
+} from '@/src/features/shopping/data/mappers';
+import type { AppStore } from '@/src/features/shopping/domain/types';
+import type { Location, Product } from '@/src/features/inventory/domain/types';
 
 /**
- * Implementación del repositorio local sobre SQLite con Drizzle.
- * Todas las escrituras se agrupan en una transacción síncrona y las lecturas
- * nunca tocan la red: las pantallas funcionan igual en modo avión.
+ * Ejecutor de consultas común entre la conexión raíz y una transacción de
+ * Drizzle. El store "crudo" no abre transacciones: las abre la capa pública o
+ * `runInTransaction`, y así inventario y lista comparten la misma transacción.
  */
-export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
-  return {
+type QueryExecutor = Pick<AppDatabase, 'select' | 'insert' | 'update' | 'delete'>;
+
+function createRawStore(exec: QueryExecutor): AppStore {
+  const raw: AppStore = {
     listProducts(householdId) {
-      return db
+      return exec
         .select()
         .from(products)
         .where(and(eq(products.householdId, householdId), isNull(products.deletedAt)))
@@ -36,7 +44,7 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
     },
 
     getProduct(householdId, productId) {
-      const row = db
+      const row = exec
         .select()
         .from(products)
         .where(and(eq(products.householdId, householdId), eq(products.id, productId)))
@@ -45,7 +53,7 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
     },
 
     listItems(householdId: string, location: Location) {
-      return db
+      return exec
         .select()
         .from(inventoryItems)
         .where(
@@ -61,7 +69,7 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
     },
 
     getItem(householdId, itemId) {
-      const row = db
+      const row = exec
         .select()
         .from(inventoryItems)
         .where(and(eq(inventoryItems.householdId, householdId), eq(inventoryItems.id, itemId)))
@@ -70,7 +78,7 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
     },
 
     countActiveItems(householdId, productId) {
-      return db
+      return exec
         .select({ id: inventoryItems.id })
         .from(inventoryItems)
         .where(
@@ -84,7 +92,7 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
     },
 
     countPendingChanges(householdId) {
-      const pendingProducts = db
+      const pendingProducts = exec
         .select({ id: products.id })
         .from(products)
         .where(
@@ -94,7 +102,7 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
           ),
         )
         .all().length;
-      const pendingItems = db
+      const pendingItems = exec
         .select({ id: inventoryItems.id })
         .from(inventoryItems)
         .where(
@@ -104,7 +112,7 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
           ),
         )
         .all().length;
-      const pendingMovements = db
+      const pendingMovements = exec
         .select({ id: inventoryMovements.id })
         .from(inventoryMovements)
         .where(
@@ -114,16 +122,26 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
           ),
         )
         .all().length;
-      return pendingProducts + pendingItems + pendingMovements;
+      const pendingShopping = exec
+        .select({ id: shoppingItems.id })
+        .from(shoppingItems)
+        .where(
+          and(
+            eq(shoppingItems.householdId, householdId),
+            inArray(shoppingItems.syncStatus, ['PENDING_UPSERT', 'PENDING_DELETE']),
+          ),
+        )
+        .all().length;
+      return pendingProducts + pendingItems + pendingMovements + pendingShopping;
     },
 
     countRejectedChanges(householdId) {
-      const rejectedProducts = db
+      const rejectedProducts = exec
         .select({ id: products.id })
         .from(products)
         .where(and(eq(products.householdId, householdId), eq(products.syncStatus, 'REJECTED')))
         .all().length;
-      const rejectedItems = db
+      const rejectedItems = exec
         .select({ id: inventoryItems.id })
         .from(inventoryItems)
         .where(
@@ -133,7 +151,7 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
           ),
         )
         .all().length;
-      const rejectedMovements = db
+      const rejectedMovements = exec
         .select({ id: inventoryMovements.id })
         .from(inventoryMovements)
         .where(
@@ -143,78 +161,155 @@ export function createSqliteInventoryStore(db: AppDatabase): InventoryStore {
           ),
         )
         .all().length;
-      return rejectedProducts + rejectedItems + rejectedMovements;
+      const rejectedShopping = exec
+        .select({ id: shoppingItems.id })
+        .from(shoppingItems)
+        .where(
+          and(eq(shoppingItems.householdId, householdId), eq(shoppingItems.syncStatus, 'REJECTED')),
+        )
+        .all().length;
+      return rejectedProducts + rejectedItems + rejectedMovements + rejectedShopping;
+    },
+
+    listShoppingItems(householdId) {
+      return exec
+        .select()
+        .from(shoppingItems)
+        .where(eq(shoppingItems.householdId, householdId))
+        .orderBy(asc(shoppingItems.createdAt), asc(shoppingItems.id))
+        .all()
+        .map(shoppingItemFromRow);
+    },
+
+    getShoppingItem(householdId, itemId) {
+      const row = exec
+        .select()
+        .from(shoppingItems)
+        .where(and(eq(shoppingItems.householdId, householdId), eq(shoppingItems.id, itemId)))
+        .get();
+      return row ? shoppingItemFromRow(row) : null;
     },
 
     saveProduct(product: Product) {
       const row = productToRow(product);
       const update = productUpdateSet(product);
-      db.transaction((tx) => {
-        tx.insert(products)
-          .values(row)
-          .onConflictDoUpdate({ target: products.id, set: update })
-          .run();
-      });
+      exec
+        .insert(products)
+        .values(row)
+        .onConflictDoUpdate({ target: products.id, set: update })
+        .run();
     },
 
     saveItem(item, movement) {
-      const itemRow = itemToRow(item);
-      const itemSet = itemUpdateSet(item);
-      db.transaction((tx) => {
-        tx.insert(inventoryItems)
-          .values(itemRow)
-          .onConflictDoUpdate({ target: inventoryItems.id, set: itemSet })
-          .run();
-        if (movement) {
-          tx.insert(inventoryMovements).values(movementToRow(movement)).run();
-        }
-      });
+      exec
+        .insert(inventoryItems)
+        .values(itemToRow(item))
+        .onConflictDoUpdate({ target: inventoryItems.id, set: itemUpdateSet(item) })
+        .run();
+      if (movement) {
+        exec.insert(inventoryMovements).values(movementToRow(movement)).run();
+      }
     },
 
-    saveProductAndItem(product: Product, item, movement: InventoryMovement | null) {
-      const productRow = productToRow(product);
-      const productSet = productUpdateSet(product);
-      const itemRow = itemToRow(item);
-      const itemSet = itemUpdateSet(item);
-      db.transaction((tx) => {
-        tx.insert(products)
-          .values(productRow)
-          .onConflictDoUpdate({ target: products.id, set: productSet })
-          .run();
-        tx.insert(inventoryItems)
-          .values(itemRow)
-          .onConflictDoUpdate({ target: inventoryItems.id, set: itemSet })
-          .run();
-        if (movement) {
-          tx.insert(inventoryMovements).values(movementToRow(movement)).run();
-        }
-      });
+    saveProductAndItem(product: Product, item, movement) {
+      exec
+        .insert(products)
+        .values(productToRow(product))
+        .onConflictDoUpdate({ target: products.id, set: productUpdateSet(product) })
+        .run();
+      exec
+        .insert(inventoryItems)
+        .values(itemToRow(item))
+        .onConflictDoUpdate({ target: inventoryItems.id, set: itemUpdateSet(item) })
+        .run();
+      if (movement) {
+        exec.insert(inventoryMovements).values(movementToRow(movement)).run();
+      }
     },
 
     deleteItemHard(householdId, itemId) {
-      db.transaction((tx) => {
-        // Los movimientos pendientes del lote desaparecen con él; la FK en
-        // cascada también lo haría, pero lo hacemos explícito.
-        tx.delete(inventoryMovements)
-          .where(
-            and(
-              eq(inventoryMovements.householdId, householdId),
-              eq(inventoryMovements.itemId, itemId),
-            ),
-          )
-          .run();
-        tx.delete(inventoryItems)
-          .where(and(eq(inventoryItems.householdId, householdId), eq(inventoryItems.id, itemId)))
-          .run();
-      });
+      // Los movimientos pendientes del lote desaparecen con él; la FK en
+      // cascada también lo haría, pero lo hacemos explícito.
+      exec
+        .delete(inventoryMovements)
+        .where(
+          and(
+            eq(inventoryMovements.householdId, householdId),
+            eq(inventoryMovements.itemId, itemId),
+          ),
+        )
+        .run();
+      exec
+        .delete(inventoryItems)
+        .where(and(eq(inventoryItems.householdId, householdId), eq(inventoryItems.id, itemId)))
+        .run();
     },
 
     deleteProductHard(householdId, productId) {
-      db.transaction((tx) => {
-        tx.delete(products)
-          .where(and(eq(products.householdId, householdId), eq(products.id, productId)))
-          .run();
-      });
+      exec
+        .delete(products)
+        .where(and(eq(products.householdId, householdId), eq(products.id, productId)))
+        .run();
     },
+
+    saveShoppingItem(item) {
+      exec
+        .insert(shoppingItems)
+        .values(shoppingItemToRow(item))
+        .onConflictDoUpdate({
+          target: shoppingItems.id,
+          set: shoppingItemUpdateSet(item),
+        })
+        .run();
+    },
+
+    deleteShoppingItemHard(householdId, itemId) {
+      exec
+        .delete(shoppingItems)
+        .where(and(eq(shoppingItems.householdId, householdId), eq(shoppingItems.id, itemId)))
+        .run();
+    },
+
+    runInTransaction<T>(_householdId: string, work: (store: AppStore) => T): T {
+      return work(raw);
+    },
+  };
+  return raw;
+}
+
+/**
+ * Implementación del repositorio local sobre SQLite con Drizzle.
+ * - Las lecturas nunca tocan la red.
+ * - Cada escritura directa es atómica; `runInTransaction` permite agrupar
+ *   inventario + lista de la compra (y el recálculo) en una sola transacción.
+ */
+export function createSqliteInventoryStore(db: AppDatabase): AppStore {
+  const top = createRawStore(db);
+  const inTransaction = <T>(work: (store: AppStore) => T): T =>
+    db.transaction((tx) => work(createRawStore(tx)));
+
+  return {
+    listProducts: (householdId) => top.listProducts(householdId),
+    getProduct: (householdId, productId) => top.getProduct(householdId, productId),
+    listItems: (householdId, location) => top.listItems(householdId, location),
+    getItem: (householdId, itemId) => top.getItem(householdId, itemId),
+    countActiveItems: (householdId, productId) => top.countActiveItems(householdId, productId),
+    countPendingChanges: (householdId) => top.countPendingChanges(householdId),
+    countRejectedChanges: (householdId) => top.countRejectedChanges(householdId),
+    listShoppingItems: (householdId) => top.listShoppingItems(householdId),
+    getShoppingItem: (householdId, itemId) => top.getShoppingItem(householdId, itemId),
+
+    saveProduct: (product) => inTransaction((tx) => tx.saveProduct(product)),
+    saveItem: (item, movement) => inTransaction((tx) => tx.saveItem(item, movement)),
+    saveProductAndItem: (product, item, movement) =>
+      inTransaction((tx) => tx.saveProductAndItem(product, item, movement)),
+    deleteItemHard: (householdId, itemId) =>
+      inTransaction((tx) => tx.deleteItemHard(householdId, itemId)),
+    deleteProductHard: (householdId, productId) =>
+      inTransaction((tx) => tx.deleteProductHard(householdId, productId)),
+    saveShoppingItem: (item) => inTransaction((tx) => tx.saveShoppingItem(item)),
+    deleteShoppingItemHard: (householdId, itemId) =>
+      inTransaction((tx) => tx.deleteShoppingItemHard(householdId, itemId)),
+    runInTransaction: (_householdId, work) => inTransaction(work),
   };
 }

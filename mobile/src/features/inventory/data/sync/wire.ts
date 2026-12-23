@@ -12,6 +12,7 @@ import {
   type ExpirySource,
   type MovementType,
 } from '@/src/features/inventory/domain/types';
+import { isShoppingSource, isShoppingStatus } from '@/src/features/shopping/domain/types';
 import {
   isSyncEntity,
   isSyncOperation,
@@ -23,6 +24,7 @@ import {
   type RemoteItem,
   type RemoteMovement,
   type RemoteProduct,
+  type RemoteShoppingItem,
   type SyncOperation,
 } from './syncTypes';
 
@@ -145,18 +147,35 @@ export function toPushChange(change: PendingSyncChange): PushChangeRequest {
     };
   }
 
-  const movement = change.movement;
+  if (change.entity === 'inventory_movement') {
+    const movement = change.movement;
+    return {
+      entity: 'inventory_movement',
+      id: change.id,
+      operation: 'UPSERT',
+      payload: {
+        itemId: movement.itemId,
+        type: movement.type,
+        quantityDelta: nullableMilliToDecimal(movement.quantityDeltaMilli),
+        fromLocation: movement.fromLocation,
+        toLocation: movement.toLocation,
+        reason: movement.reason,
+      },
+    };
+  }
+
+  const shopping = change.shoppingItem;
   return {
-    entity: 'inventory_movement',
+    entity: 'shopping_item',
     id: change.id,
     operation: 'UPSERT',
     payload: {
-      itemId: movement.itemId,
-      type: movement.type,
-      quantityDelta: nullableMilliToDecimal(movement.quantityDeltaMilli),
-      fromLocation: movement.fromLocation,
-      toLocation: movement.toLocation,
-      reason: movement.reason,
+      productId: shopping.productId,
+      name: shopping.name,
+      quantity: milliToDecimalString(shopping.quantityMilli),
+      unit: shopping.unit,
+      source: shopping.source,
+      status: shopping.status,
     },
   };
 }
@@ -300,6 +319,40 @@ function parseRemoteMovement(payload: Record<string, unknown>): RemoteMovement {
   };
 }
 
+function parseRemoteShoppingItem(payload: Record<string, unknown>): RemoteShoppingItem {
+  const unit = payload.unit;
+  const source = payload.source;
+  const status = payload.status;
+  if (!isUnit(unit)) {
+    throw new Error('Respuesta de sync inválida: unit');
+  }
+  if (!isShoppingSource(source)) {
+    throw new Error('Respuesta de sync inválida: source');
+  }
+  if (!isShoppingStatus(status)) {
+    throw new Error('Respuesta de sync inválida: status');
+  }
+  const quantityMilli = decimalToMilli(payload.quantity);
+  if (quantityMilli === null || quantityMilli <= 0) {
+    throw new Error('Respuesta de sync inválida: quantity');
+  }
+  return {
+    id: readString(payload, 'id'),
+    productId: readNullableString(payload, 'productId'),
+    name: readString(payload, 'name'),
+    quantityMilli,
+    unit,
+    source,
+    status,
+    addedBy: readNullableString(payload, 'addedBy'),
+    boughtBy: readNullableString(payload, 'boughtBy'),
+    boughtAt: readNullableString(payload, 'boughtAt'),
+    createdAt: readString(payload, 'createdAt'),
+    updatedAt: readString(payload, 'updatedAt'),
+    deletedAt: readNullableString(payload, 'deletedAt'),
+  };
+}
+
 function parsePullChange(raw: unknown): PullChange {
   if (!isRecord(raw)) {
     throw new Error('Cambio de pull inválido');
@@ -320,7 +373,10 @@ function parsePullChange(raw: unknown): PullChange {
   if (entity === 'inventory_item') {
     return { entity, id, operation, item: parseRemoteItem(payload) };
   }
-  return { entity, id, operation, movement: parseRemoteMovement(payload) };
+  if (entity === 'inventory_movement') {
+    return { entity, id, operation, movement: parseRemoteMovement(payload) };
+  }
+  return { entity, id, operation, shoppingItem: parseRemoteShoppingItem(payload) };
 }
 
 export function parsePullResponse(body: unknown): PullResponse {

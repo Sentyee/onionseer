@@ -2,24 +2,30 @@ import type {
   InventoryContext,
   InventoryItem,
   InventoryMovement,
-  InventoryStore,
   Location,
   Product,
 } from '@/src/features/inventory/domain/types';
 import type {
+  AppStore,
+  ShoppingItem,
+} from '@/src/features/shopping/domain/types';
+import type {
   PendingSyncChange,
   PullApplySummary,
+  PushResultMark,
   SyncRepository,
   SyncState,
 } from '@/src/features/inventory/data/sync/syncTypes';
 
 /** Repositorio en memoria para tests de dominio, pantallas y sincronización. */
-export class MemoryInventoryStore implements InventoryStore, SyncRepository {
+export class MemoryInventoryStore implements AppStore, SyncRepository {
   readonly products = new Map<string, Product>();
   readonly items = new Map<string, InventoryItem>();
   readonly movements = new Map<string, InventoryMovement>();
+  readonly shoppingItems = new Map<string, ShoppingItem>();
   readonly syncStates = new Map<string, SyncState>();
   readonly households = new Set<string>();
+  private transactionDepth = 0;
 
   addHousehold(householdId: string): void {
     this.households.add(householdId);
@@ -43,14 +49,21 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
         this.movements.delete(id);
       }
     }
+    for (const [id, item] of [...this.shoppingItems.entries()]) {
+      if (item.householdId === householdId) {
+        this.shoppingItems.delete(id);
+      }
+    }
   }
 
   clear(): void {
     this.products.clear();
     this.items.clear();
     this.movements.clear();
+    this.shoppingItems.clear();
     this.syncStates.clear();
     this.households.clear();
+    this.transactionDepth = 0;
   }
 
   isHouseholdPresent(householdId: string): boolean {
@@ -104,7 +117,12 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
       (movement) =>
         movement.householdId === householdId && movement.syncStatus === 'PENDING_UPSERT',
     ).length;
-    return pendingProducts + pendingItems + pendingMovements;
+    const pendingShopping = [...this.shoppingItems.values()].filter(
+      (item) =>
+        item.householdId === householdId &&
+        (item.syncStatus === 'PENDING_UPSERT' || item.syncStatus === 'PENDING_DELETE'),
+    ).length;
+    return pendingProducts + pendingItems + pendingMovements + pendingShopping;
   }
 
   countRejectedChanges(householdId: string): number {
@@ -117,7 +135,65 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
     const rejectedMovements = [...this.movements.values()].filter(
       (movement) => movement.householdId === householdId && movement.syncStatus === 'REJECTED',
     ).length;
-    return rejectedProducts + rejectedItems + rejectedMovements;
+    const rejectedShopping = [...this.shoppingItems.values()].filter(
+      (item) => item.householdId === householdId && item.syncStatus === 'REJECTED',
+    ).length;
+    return rejectedProducts + rejectedItems + rejectedMovements + rejectedShopping;
+  }
+
+  listShoppingItems(householdId: string): ShoppingItem[] {
+    return [...this.shoppingItems.values()]
+      .filter((item) => item.householdId === householdId)
+      .sort((left, right) => {
+        const byCreated = left.createdAt.localeCompare(right.createdAt);
+        return byCreated !== 0 ? byCreated : left.id.localeCompare(right.id);
+      });
+  }
+
+  getShoppingItem(householdId: string, itemId: string): ShoppingItem | null {
+    const item = this.shoppingItems.get(itemId);
+    return item && item.householdId === householdId ? item : null;
+  }
+
+  saveShoppingItem(item: ShoppingItem): void {
+    this.shoppingItems.set(item.id, item);
+  }
+
+  deleteShoppingItemHard(householdId: string, itemId: string): void {
+    const item = this.shoppingItems.get(itemId);
+    if (item && item.householdId === householdId) {
+      this.shoppingItems.delete(itemId);
+    }
+  }
+
+  runInTransaction<T>(_householdId: string, work: (store: AppStore) => T): T {
+    if (this.transactionDepth > 0) {
+      return work(this);
+    }
+    const snapshot = {
+      products: new Map(this.products),
+      items: new Map(this.items),
+      movements: new Map(this.movements),
+      shoppingItems: new Map(this.shoppingItems),
+    };
+    const restoreMap = <V>(target: Map<string, V>, source: Map<string, V>) => {
+      target.clear();
+      for (const [key, value] of source.entries()) {
+        target.set(key, value);
+      }
+    };
+    this.transactionDepth += 1;
+    try {
+      return work(this);
+    } catch (error) {
+      restoreMap(this.products, snapshot.products);
+      restoreMap(this.items, snapshot.items);
+      restoreMap(this.movements, snapshot.movements);
+      restoreMap(this.shoppingItems, snapshot.shoppingItems);
+      throw error;
+    } finally {
+      this.transactionDepth -= 1;
+    }
   }
 
   saveProduct(product: Product): void {
@@ -205,6 +281,31 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
         });
       }
     }
+    for (const shoppingItem of this.shoppingItems.values()) {
+      if (shoppingItem.householdId === householdId && shoppingItem.syncStatus === 'PENDING_UPSERT') {
+        result.push({
+          entity: 'shopping_item',
+          id: shoppingItem.id,
+          operation: 'UPSERT',
+          revision: shoppingItem.localRevision,
+          shoppingItem,
+        });
+      }
+    }
+    for (const shoppingItem of this.shoppingItems.values()) {
+      if (
+        shoppingItem.householdId === householdId &&
+        shoppingItem.syncStatus === 'PENDING_DELETE'
+      ) {
+        result.push({
+          entity: 'shopping_item',
+          id: shoppingItem.id,
+          operation: 'DELETE',
+          revision: shoppingItem.localRevision,
+          shoppingItem,
+        });
+      }
+    }
     for (const product of this.products.values()) {
       if (product.householdId === householdId && product.syncStatus === 'PENDING_DELETE') {
         result.push({
@@ -238,17 +339,7 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
     }
   }
 
-  applyPushResults(
-    householdId: string,
-    results: readonly {
-      entity: 'product' | 'inventory_item' | 'inventory_movement';
-      id: string;
-      operation: 'UPSERT' | 'DELETE';
-      revision: number | null;
-      status: 'APPLIED' | 'REJECTED';
-      reason: string | null;
-    }[],
-  ): void {
+  applyPushResults(householdId: string, results: readonly PushResultMark[]): void {
     if (!this.isHouseholdPresent(householdId)) {
       return;
     }
@@ -301,7 +392,7 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
             rejectedReason: result.reason ?? 'INVALID_PAYLOAD',
           });
         }
-      } else {
+      } else if (result.entity === 'inventory_movement') {
         const row = this.movements.get(result.id);
         if (!row || row.householdId !== householdId || row.syncStatus !== 'PENDING_UPSERT') {
           continue;
@@ -314,6 +405,30 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
           });
         } else {
           this.movements.set(result.id, {
+            ...row,
+            syncStatus: 'REJECTED',
+            rejectedReason: result.reason ?? 'INVALID_PAYLOAD',
+          });
+        }
+      } else {
+        const row = this.shoppingItems.get(result.id);
+        if (!row || row.householdId !== householdId) {
+          continue;
+        }
+        const expected = result.operation === 'UPSERT' ? 'PENDING_UPSERT' : 'PENDING_DELETE';
+        if (row.localRevision !== result.revision || row.syncStatus !== expected) {
+          continue;
+        }
+        if (result.status === 'APPLIED') {
+          this.shoppingItems.set(result.id, {
+            ...row,
+            syncStatus: 'SYNCED',
+            localRevision: 0,
+            rejectedReason: null,
+            everSynced: true,
+          });
+        } else {
+          this.shoppingItems.set(result.id, {
             ...row,
             syncStatus: 'REJECTED',
             rejectedReason: result.reason ?? 'INVALID_PAYLOAD',
@@ -333,6 +448,7 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
     const returnedProducts = new Set<string>();
     const returnedItems = new Set<string>();
     const returnedMovements = new Set<string>();
+    const returnedShopping = new Set<string>();
 
     for (const change of params.changes) {
       if (change.entity === 'product') {
@@ -410,7 +526,7 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
           everSynced: true,
         };
         this.items.set(item.id, item);
-      } else {
+      } else if (change.entity === 'inventory_movement') {
         returnedMovements.add(change.id);
         const remote = change.movement;
         if (this.movements.has(remote.id)) {
@@ -435,6 +551,42 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
           rejectedReason: null,
         };
         this.movements.set(movement.id, movement);
+      } else {
+        returnedShopping.add(change.id);
+        const remote = change.shoppingItem;
+        const existing = this.shoppingItems.get(remote.id);
+        if (existing && existing.householdId !== householdId) {
+          continue;
+        }
+        if (
+          existing &&
+          (existing.syncStatus === 'PENDING_UPSERT' || existing.syncStatus === 'PENDING_DELETE')
+        ) {
+          continue;
+        }
+        const deletedAt =
+          change.operation === 'DELETE' ? (remote.deletedAt ?? remote.updatedAt) : remote.deletedAt;
+        const shoppingItem: ShoppingItem = {
+          id: remote.id,
+          householdId,
+          productId: remote.productId,
+          name: remote.name,
+          quantityMilli: remote.quantityMilli,
+          unit: remote.unit,
+          source: remote.source,
+          status: remote.status,
+          addedBy: remote.addedBy,
+          boughtBy: remote.boughtBy,
+          boughtAt: remote.boughtAt,
+          createdAt: remote.createdAt,
+          updatedAt: remote.updatedAt,
+          deletedAt,
+          syncStatus: 'SYNCED',
+          localRevision: 0,
+          rejectedReason: null,
+          everSynced: true,
+        };
+        this.shoppingItems.set(shoppingItem.id, shoppingItem);
       }
     }
 
@@ -457,6 +609,14 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
         )
         .map((item) => item.id);
       const ghostItemSet = new Set(ghostItemIds);
+      const ghostShoppingIds = [...this.shoppingItems.values()]
+        .filter(
+          (item) =>
+            item.householdId === householdId &&
+            item.syncStatus === 'REJECTED' &&
+            !returnedShopping.has(item.id),
+        )
+        .map((item) => item.id);
       const ghostMovementIds = new Set(
         [...this.movements.values()]
           .filter(
@@ -479,6 +639,10 @@ export class MemoryInventoryStore implements InventoryStore, SyncRepository {
         this.products.delete(id);
       }
       ghostsRemoved += ghostProductIds.length;
+      for (const id of ghostShoppingIds) {
+        this.shoppingItems.delete(id);
+      }
+      ghostsRemoved += ghostShoppingIds.length;
     }
 
     this.syncStates.set(householdId, {
