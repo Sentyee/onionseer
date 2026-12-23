@@ -4,6 +4,7 @@ export type InventoryErrorCode =
   | 'item_not_found'
   | 'product_has_active_items'
   | 'same_location'
+  | 'insufficient_quantity'
   | 'invalid_state_transition';
 
 const DEFAULT_KEYS: Record<InventoryErrorCode, string> = {
@@ -12,6 +13,7 @@ const DEFAULT_KEYS: Record<InventoryErrorCode, string> = {
   item_not_found: 'inventory.errors.itemNotFound',
   product_has_active_items: 'inventory.errors.productHasActiveItems',
   same_location: 'inventory.errors.sameLocation',
+  insufficient_quantity: 'inventory.errors.insufficientQuantity',
   invalid_state_transition: 'inventory.errors.invalidStateTransition',
 };
 

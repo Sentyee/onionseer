@@ -907,6 +907,112 @@ describe('ItemFormScreen (edición)', () => {
       true,
     );
   });
+
+  it('consume parte de un lote y actualiza la cantidad sin salir del formulario', async () => {
+    mockStore.items.set('i1', seedItem({ quantityMilli: 1000 }));
+    mockSearchParams = { id: 'i1' };
+    const { getByTestId } = await renderWithProviders(<ItemEditScreen />);
+
+    await fireEvent.press(getByTestId('item-consume'));
+    expect(getByTestId('item-consume-quantity').props.value).toBe('1');
+    await fireEvent.changeText(getByTestId('item-consume-quantity'), '0.4');
+    await fireEvent.press(getByTestId('confirm-consume-item'));
+
+    expect(mockStore.items.get('i1')).toMatchObject({
+      quantityMilli: 600,
+      deletedAt: null,
+      syncStatus: 'PENDING_UPSERT',
+      localRevision: 1,
+    });
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(getByTestId('item-quantity').props.value).toBe('0.6');
+    const movement = [...mockStore.movements.values()].find(
+      (candidate) => candidate.type === 'CONSUME',
+    );
+    expect(movement).toMatchObject({
+      type: 'CONSUME',
+      quantityDeltaMilli: -400,
+      reason: null,
+      syncStatus: 'PENDING_UPSERT',
+    });
+  });
+
+  it('al consumir lo último de un lote sincronizado lo borra lógicamente y vuelve atrás', async () => {
+    mockStore.items.set('i1', seedItem({ quantityMilli: 1000 }));
+    mockSearchParams = { id: 'i1' };
+    const { getByTestId } = await renderWithProviders(<ItemEditScreen />);
+
+    await fireEvent.press(getByTestId('item-consume'));
+    await fireEvent.press(getByTestId('confirm-consume-item'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockStore.items.get('i1')).toMatchObject({
+      quantityMilli: 0,
+      syncStatus: 'PENDING_DELETE',
+      localRevision: 1,
+    });
+    expect(mockStore.items.get('i1')?.deletedAt).not.toBeNull();
+    expect(
+      [...mockStore.movements.values()].find((candidate) => candidate.type === 'CONSUME'),
+    ).toMatchObject({ quantityDeltaMilli: -1000 });
+  });
+
+  it('no permite consumir más cantidad de la que queda en el lote', async () => {
+    mockStore.items.set('i1', seedItem({ quantityMilli: 1000 }));
+    mockSearchParams = { id: 'i1' };
+    const { getByTestId, getByText } = await renderWithProviders(<ItemEditScreen />);
+
+    await fireEvent.press(getByTestId('item-consume'));
+    await fireEvent.changeText(getByTestId('item-consume-quantity'), '2');
+    await fireEvent.press(getByTestId('confirm-consume-item'));
+
+    expect(getByText('La cantidad no puede superar lo que queda en el lote.')).toBeTruthy();
+    expect(mockStore.items.get('i1')?.quantityMilli).toBe(1000);
+    expect(mockStore.movements.size).toBe(0);
+  });
+
+  it('descartar exige motivo, guarda DISCARD parcial y vuelve atrás al agotar el lote', async () => {
+    mockStore.items.set('i1', seedItem({ quantityMilli: 1000 }));
+    mockSearchParams = { id: 'i1' };
+    const { getByTestId, getByText } = await renderWithProviders(<ItemEditScreen />);
+
+    await fireEvent.press(getByTestId('item-discard'));
+    expect(getByTestId('item-discard-quantity').props.value).toBe('1');
+    await fireEvent.changeText(getByTestId('item-discard-quantity'), '0.5');
+    await fireEvent.press(getByTestId('confirm-discard-item'));
+    expect(getByText('Indica por qué lo tiras.')).toBeTruthy();
+    expect(mockStore.items.get('i1')?.quantityMilli).toBe(1000);
+    expect(mockStore.movements.size).toBe(0);
+
+    await fireEvent.changeText(getByTestId('item-discard-reason'), ' Caducado ');
+    await fireEvent.press(getByTestId('confirm-discard-item'));
+
+    expect(mockStore.items.get('i1')).toMatchObject({
+      quantityMilli: 500,
+      syncStatus: 'PENDING_UPSERT',
+      localRevision: 1,
+    });
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(
+      [...mockStore.movements.values()].find((candidate) => candidate.type === 'DISCARD'),
+    ).toMatchObject({ type: 'DISCARD', quantityDeltaMilli: -500, reason: 'Caducado' });
+
+    await fireEvent.press(getByTestId('item-discard'));
+    expect(getByTestId('item-discard-quantity').props.value).toBe('0.5');
+    await fireEvent.changeText(getByTestId('item-discard-reason'), 'Malo');
+    await fireEvent.press(getByTestId('confirm-discard-item'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockStore.items.get('i1')).toMatchObject({
+      quantityMilli: 0,
+      syncStatus: 'PENDING_DELETE',
+      localRevision: 2,
+    });
+    expect(mockStore.items.get('i1')?.deletedAt).not.toBeNull();
+    expect(
+      [...mockStore.movements.values()].filter((candidate) => candidate.type === 'DISCARD'),
+    ).toHaveLength(2);
+  });
 });
 
 describe('ProductsScreen', () => {
@@ -1049,5 +1155,57 @@ describe('ProductsScreen', () => {
       localRevision: 1,
     });
     expect(queryByTestId('product-p1')).toBeNull();
+  });
+
+  it('exige un mínimo válido al marcar un producto como prioritario y muestra la etiqueta', async () => {
+    mockStore.products.clear();
+    const { getByTestId, getByText } = await renderWithProviders(<ProductsScreen />);
+
+    await fireEvent.press(getByTestId('products-new'));
+    await fireEvent.changeText(getByTestId('product-name'), 'Leche');
+    await fireEvent.press(getByTestId('product-unit-L'));
+    await fireEvent(getByTestId('product-priority'), 'valueChange', true);
+    expect(getByTestId('product-min-quantity')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('product-save'));
+    expect(getByText('Indica una cantidad mínima para un producto prioritario.')).toBeTruthy();
+    expect(mockStore.products.size).toBe(0);
+
+    await fireEvent.changeText(getByTestId('product-min-quantity'), '1.2345');
+    await fireEvent.press(getByTestId('product-save'));
+    expect(getByText('La cantidad mínima debe ser mayor que 0.')).toBeTruthy();
+    expect(mockStore.products.size).toBe(0);
+
+    await fireEvent.changeText(getByTestId('product-min-quantity'), '2');
+    await fireEvent.press(getByTestId('product-save'));
+    await waitFor(() => expect(mockStore.products.size).toBe(1));
+    const product = [...mockStore.products.values()][0];
+    expect(product).toMatchObject({
+      name: 'Leche',
+      defaultUnit: 'L',
+      isPriority: true,
+      minQuantityMilli: 2000,
+      syncStatus: 'PENDING_UPSERT',
+    });
+    expect(getByText('Prioritario · mínimo 2 L')).toBeTruthy();
+  });
+
+  it('al editar un prioritario precarga el mínimo y al desactivar la prioridad lo limpia', async () => {
+    mockStore.products.set('p1', seedProduct({ isPriority: true, minQuantityMilli: 1500 }));
+    const { getByTestId, queryByTestId } = await renderWithProviders(<ProductsScreen />);
+
+    await fireEvent.press(getByTestId('product-edit-p1'));
+    expect(getByTestId('product-min-quantity').props.value).toBe('1.5');
+    await fireEvent(getByTestId('product-priority'), 'valueChange', false);
+    expect(queryByTestId('product-min-quantity')).toBeNull();
+    await fireEvent.press(getByTestId('product-save'));
+
+    await waitFor(() => expect(mockStore.products.get('p1')?.isPriority).toBe(false));
+    expect(mockStore.products.get('p1')).toMatchObject({
+      isPriority: false,
+      minQuantityMilli: null,
+      syncStatus: 'PENDING_UPSERT',
+      localRevision: 1,
+    });
   });
 });

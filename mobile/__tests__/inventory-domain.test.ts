@@ -213,12 +213,16 @@ describe('validaciones de formularios de inventario', () => {
       barcode: null,
       defaultUnit: 'L',
       catalogFoodId: null,
+      isPriority: false,
+      minQuantityMilli: null,
     });
     expect(normalizeProductForm({ name: ' Leche ', barcode: ' 123 ', defaultUnit: 'L' })).toEqual({
       name: 'Leche',
       barcode: '123',
       defaultUnit: 'L',
       catalogFoodId: null,
+      isPriority: false,
+      minQuantityMilli: null,
     });
     expect(
       normalizeProductForm({
@@ -232,6 +236,8 @@ describe('validaciones de formularios de inventario', () => {
       barcode: null,
       defaultUnit: 'L',
       catalogFoodId: 'food-1',
+      isPriority: false,
+      minQuantityMilli: null,
     });
   });
 

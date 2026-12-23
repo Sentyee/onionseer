@@ -1,7 +1,16 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, HelperText, Surface, Text, TextInput, useTheme } from 'react-native-paper';
+import {
+  Button,
+  Card,
+  HelperText,
+  Surface,
+  Switch,
+  Text,
+  TextInput,
+  useTheme,
+} from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
 import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
@@ -10,6 +19,7 @@ import { suggestFoodForProductName } from '@/src/features/catalog/domain/foodSug
 import { listCachedHouseholds } from '@/src/features/household/data/householdRepository';
 import { inventoryErrorKey } from '@/src/features/inventory/domain/errors';
 import { unitLabelKey } from '@/src/features/inventory/domain/labels';
+import { formatMilliToQuantity } from '@/src/features/inventory/domain/quantity';
 import { UNITS, type Product, type Unit } from '@/src/features/inventory/domain/types';
 import {
   createProduct,
@@ -49,6 +59,8 @@ export default function ProductsScreen() {
   const [unit, setUnit] = useState<Unit>('UNIT');
   const [catalogFoodId, setCatalogFoodId] = useState<string | null>(null);
   const [catalogMode, setCatalogMode] = useState<'auto' | 'manual'>('auto');
+  const [isPriority, setIsPriority] = useState(false);
+  const [minQuantity, setMinQuantity] = useState('');
   const [formErrors, setFormErrors] = useState<FormErrors<ProductFormField>>({});
   const [pageError, setPageError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -85,6 +97,8 @@ export default function ProductsScreen() {
     setUnit('UNIT');
     setCatalogFoodId(null);
     setCatalogMode('auto');
+    setIsPriority(false);
+    setMinQuantity('');
     setFormErrors({});
   };
 
@@ -104,6 +118,10 @@ export default function ProductsScreen() {
     setUnit(product.defaultUnit);
     setCatalogFoodId(product.catalogFoodId);
     setCatalogMode(product.catalogFoodId ? 'manual' : 'auto');
+    setIsPriority(product.isPriority);
+    setMinQuantity(
+      product.minQuantityMilli !== null ? formatMilliToQuantity(product.minQuantityMilli) : '',
+    );
     setFormErrors({});
     setFormOpen(true);
   };
@@ -124,6 +142,8 @@ export default function ProductsScreen() {
       barcode,
       defaultUnit: unit,
       catalogFoodId,
+      isPriority,
+      minQuantity,
     };
     const errors = validateProductForm(values);
     setFormErrors(errors);
@@ -265,6 +285,50 @@ export default function ProductsScreen() {
             </HelperText>
           ) : null}
 
+          <View style={styles.priorityRow}>
+            <Text variant="titleSmall">{t('inventory.products.priorityLabel')}</Text>
+            <Switch
+              testID="product-priority"
+              value={isPriority}
+              onValueChange={(value) => {
+                setIsPriority(value);
+                if (!value) {
+                  setMinQuantity('');
+                }
+                setFormErrors((previous) => ({ ...previous, minQuantity: undefined }));
+                setPageError(null);
+              }}
+              disabled={saving}
+            />
+          </View>
+          {isPriority ? (
+            <>
+              <TextInput
+                testID="product-min-quantity"
+                mode="outlined"
+                label={t('inventory.products.minQuantityLabel')}
+                placeholder={t('inventory.products.minQuantityPlaceholder')}
+                value={minQuantity}
+                onChangeText={(value) => {
+                  setMinQuantity(value);
+                  setFormErrors((previous) => ({ ...previous, minQuantity: undefined }));
+                  setPageError(null);
+                }}
+                keyboardType="decimal-pad"
+                error={Boolean(formErrors.minQuantity)}
+              />
+              {formErrors.minQuantity ? (
+                <HelperText type="error" visible testID="product-min-quantity-error">
+                  {t(formErrors.minQuantity)}
+                </HelperText>
+              ) : (
+                <HelperText type="info" visible>
+                  {t('inventory.products.minQuantityHelper', { unit: t(unitLabelKey(unit)) })}
+                </HelperText>
+              )}
+            </>
+          ) : null}
+
           <Button
             testID="product-save"
             mode="contained"
@@ -297,6 +361,14 @@ export default function ProductsScreen() {
                   {t(unitLabelKey(product.defaultUnit))}
                   {product.barcode ? ` · ${product.barcode}` : ''}
                 </Text>
+                {product.isPriority && product.minQuantityMilli !== null ? (
+                  <Text testID={`product-priority-badge-${product.id}`} variant="labelMedium">
+                    {t('inventory.products.priorityBadge', {
+                      quantity: formatMilliToQuantity(product.minQuantityMilli),
+                      unit: t(unitLabelKey(product.defaultUnit)),
+                    })}
+                  </Text>
+                ) : null}
                 <View style={styles.cardActions}>
                   <Button
                     testID={`product-edit-${product.id}`}
@@ -365,6 +437,12 @@ const styles = StyleSheet.create({
   subtitle: { opacity: 0.75 },
   form: { padding: 16, borderRadius: 16, gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  priorityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   empty: { padding: 20, borderRadius: 16, gap: 8 },
   list: { gap: 12 },
   cardContent: { gap: 6 },

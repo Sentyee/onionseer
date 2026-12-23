@@ -78,9 +78,11 @@ export interface ProductFormValues {
   barcode: string;
   defaultUnit: Unit;
   catalogFoodId?: string | null;
+  isPriority?: boolean;
+  minQuantity?: string;
 }
 
-export type ProductFormField = 'name' | 'barcode' | 'defaultUnit';
+export type ProductFormField = 'name' | 'barcode' | 'defaultUnit' | 'minQuantity';
 
 export function validateProductForm(values: ProductFormValues): FormErrors<ProductFormField> {
   const errors: FormErrors<ProductFormField> = {};
@@ -95,18 +97,59 @@ export function validateProductForm(values: ProductFormValues): FormErrors<Produ
   if (!isUnit(values.defaultUnit)) {
     errors.defaultUnit = 'inventory.validation.unitInvalid';
   }
+  if (values.isPriority ?? false) {
+    const minQuantity = (values.minQuantity ?? '').trim();
+    if (minQuantity.length === 0) {
+      errors.minQuantity = 'inventory.validation.minQuantityRequired';
+    } else if (parseQuantityToMilli(minQuantity) === null) {
+      errors.minQuantity = 'inventory.validation.minQuantityInvalid';
+    }
+  }
   return errors;
 }
 
 /** Normaliza los datos del formulario de producto al input de dominio. */
 export function normalizeProductForm(values: ProductFormValues): ProductInput {
   const barcode = values.barcode.trim();
+  const isPriority = values.isPriority ?? false;
   return {
     name: values.name.trim(),
     barcode: barcode.length === 0 ? null : barcode,
     defaultUnit: values.defaultUnit,
     catalogFoodId: emptyToNull(values.catalogFoodId ?? ''),
+    isPriority,
+    minQuantityMilli: isPriority ? parseQuantityToMilli((values.minQuantity ?? '').trim()) : null,
   };
+}
+
+/** Valida la cantidad de una acción de consumo o descarte frente a lo que queda en el lote. */
+export function validateQuantityToUse(
+  raw: string,
+  availableMilli: number,
+): { quantityMilli: number | null; error: string | null } {
+  if (raw.trim().length === 0) {
+    return { quantityMilli: null, error: 'inventory.validation.quantityRequired' };
+  }
+  const quantityMilli = parseQuantityToMilli(raw);
+  if (quantityMilli === null) {
+    return { quantityMilli: null, error: 'inventory.validation.quantityInvalid' };
+  }
+  if (quantityMilli > availableMilli) {
+    return { quantityMilli: null, error: 'inventory.validation.quantityExceedsRemaining' };
+  }
+  return { quantityMilli, error: null };
+}
+
+/** Motivo obligatorio del descarte: no vacío y como máximo 255 caracteres. */
+export function validateDiscardReason(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return 'inventory.validation.discardReasonRequired';
+  }
+  if (trimmed.length > 255) {
+    return 'inventory.validation.discardReasonLength';
+  }
+  return null;
 }
 
 export interface ItemFormValues {

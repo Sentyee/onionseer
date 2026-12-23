@@ -36,8 +36,10 @@ import {
   type Unit,
 } from '@/src/features/inventory/domain/types';
 import {
+  consumeItem,
   createItem,
   deleteItem,
+  discardItem,
   moveItem,
   openItem,
   thawItem,
@@ -46,7 +48,9 @@ import {
 import {
   buildItemDetailsInput,
   hasFormErrors,
+  validateDiscardReason,
   validateItemForm,
+  validateQuantityToUse,
   type ItemFormField,
   type ItemFormValues,
 } from '@/src/features/inventory/domain/validation';
@@ -155,6 +159,14 @@ function ItemForm({ mode }: ItemFormProps) {
   const [saving, setSaving] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [deletingOpen, setDeletingOpen] = useState(false);
+  const [consumeOpen, setConsumeOpen] = useState(false);
+  const [consumeQuantity, setConsumeQuantity] = useState('');
+  const [consumeError, setConsumeError] = useState<string | null>(null);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [discardQuantity, setDiscardQuantity] = useState('');
+  const [discardReason, setDiscardReason] = useState('');
+  const [discardQuantityError, setDiscardQuantityError] = useState<string | null>(null);
+  const [discardReasonError, setDiscardReasonError] = useState<string | null>(null);
 
   const updateField = <K extends keyof ItemFormValues>(
     key: K,
@@ -379,6 +391,103 @@ function ItemForm({ mode }: ItemFormProps) {
       }));
       setExpiryTouched(result.item.expirySource === 'USER');
       setActionError(null);
+    } catch (error) {
+      setActionError(inventoryErrorKey(error));
+    }
+  };
+
+  const toggleConsume = () => {
+    const next = !consumeOpen;
+    setConsumeOpen(next);
+    if (next && existingItem) {
+      setConsumeQuantity(formatMilliToQuantity(existingItem.quantityMilli));
+    }
+    setConsumeError(null);
+    setActionError(null);
+    setDiscardOpen(false);
+    setMoveOpen(false);
+    setDeletingOpen(false);
+  };
+
+  const toggleDiscard = () => {
+    const next = !discardOpen;
+    setDiscardOpen(next);
+    if (next && existingItem) {
+      setDiscardQuantity(formatMilliToQuantity(existingItem.quantityMilli));
+      setDiscardReason('');
+    }
+    setDiscardQuantityError(null);
+    setDiscardReasonError(null);
+    setActionError(null);
+    setConsumeOpen(false);
+    setMoveOpen(false);
+    setDeletingOpen(false);
+  };
+
+  const applyQuantityResult = (result: ReturnType<typeof consumeItem>): void => {
+    if (result.mode === 'updated') {
+      setItemVersion((value) => value + 1);
+      setValues((previous) => ({
+        ...previous,
+        quantity: formatMilliToQuantity(result.item.quantityMilli),
+      }));
+      return;
+    }
+    setUiLocation(itemLocation);
+    router.back();
+  };
+
+  const onConsume = () => {
+    if (!existingItem) {
+      return;
+    }
+    const validation = validateQuantityToUse(consumeQuantity, existingItem.quantityMilli);
+    if (validation.error !== null || validation.quantityMilli === null) {
+      setConsumeError(validation.error ?? 'inventory.validation.quantityInvalid');
+      return;
+    }
+    try {
+      const result = consumeItem(
+        store,
+        inventoryContext,
+        activeHouseholdId,
+        existingItem.id,
+        validation.quantityMilli,
+      );
+      setConsumeOpen(false);
+      setConsumeError(null);
+      setActionError(null);
+      applyQuantityResult(result);
+    } catch (error) {
+      setActionError(inventoryErrorKey(error));
+    }
+  };
+
+  const onDiscard = () => {
+    if (!existingItem) {
+      return;
+    }
+    const validation = validateQuantityToUse(discardQuantity, existingItem.quantityMilli);
+    const reasonError = validateDiscardReason(discardReason);
+    setDiscardQuantityError(validation.error);
+    setDiscardReasonError(reasonError);
+    if (validation.error !== null || validation.quantityMilli === null || reasonError !== null) {
+      return;
+    }
+    try {
+      const result = discardItem(
+        store,
+        inventoryContext,
+        activeHouseholdId,
+        existingItem.id,
+        validation.quantityMilli,
+        discardReason,
+      );
+      setDiscardOpen(false);
+      setDiscardQuantityError(null);
+      setDiscardReasonError(null);
+      setActionError(null);
+      applyQuantityResult(result);
     } catch (error) {
       setActionError(inventoryErrorKey(error));
     }
@@ -746,12 +855,98 @@ function ItemForm({ mode }: ItemFormProps) {
             </Button>
           ) : null}
 
+          <Button testID="item-consume" mode="outlined" onPress={toggleConsume}>
+            {t('inventory.item.consumeButton')}
+          </Button>
+          {consumeOpen ? (
+            <View style={styles.confirm}>
+              <Text variant="titleSmall">{t('inventory.item.consumeTitle')}</Text>
+              <TextInput
+                testID="item-consume-quantity"
+                mode="outlined"
+                label={t('inventory.item.quantityLabel')}
+                value={consumeQuantity}
+                onChangeText={(value) => {
+                  setConsumeQuantity(value);
+                  setConsumeError(null);
+                  setActionError(null);
+                }}
+                keyboardType="decimal-pad"
+                error={consumeError !== null}
+              />
+              {consumeError ? (
+                <HelperText type="error" visible testID="item-consume-error">
+                  {t(consumeError)}
+                </HelperText>
+              ) : null}
+              <Button testID="confirm-consume-item" mode="contained" onPress={onConsume}>
+                {t('inventory.item.consumeConfirm')}
+              </Button>
+              <Button testID="cancel-consume" mode="text" onPress={() => setConsumeOpen(false)}>
+                {t('inventory.item.cancel')}
+              </Button>
+            </View>
+          ) : null}
+
+          <Button testID="item-discard" mode="outlined" onPress={toggleDiscard}>
+            {t('inventory.item.discardButton')}
+          </Button>
+          {discardOpen ? (
+            <View style={styles.confirm}>
+              <Text variant="titleSmall">{t('inventory.item.discardTitle')}</Text>
+              <TextInput
+                testID="item-discard-quantity"
+                mode="outlined"
+                label={t('inventory.item.quantityLabel')}
+                value={discardQuantity}
+                onChangeText={(value) => {
+                  setDiscardQuantity(value);
+                  setDiscardQuantityError(null);
+                  setActionError(null);
+                }}
+                keyboardType="decimal-pad"
+                error={discardQuantityError !== null}
+              />
+              {discardQuantityError ? (
+                <HelperText type="error" visible testID="item-discard-quantity-error">
+                  {t(discardQuantityError)}
+                </HelperText>
+              ) : null}
+              <TextInput
+                testID="item-discard-reason"
+                mode="outlined"
+                label={t('inventory.item.discardReasonLabel')}
+                placeholder={t('inventory.item.discardReasonPlaceholder')}
+                value={discardReason}
+                onChangeText={(value) => {
+                  setDiscardReason(value);
+                  setDiscardReasonError(null);
+                  setActionError(null);
+                }}
+                error={discardReasonError !== null}
+              />
+              {discardReasonError ? (
+                <HelperText type="error" visible testID="item-discard-reason-error">
+                  {t(discardReasonError)}
+                </HelperText>
+              ) : null}
+              <Button testID="confirm-discard-item" mode="contained" onPress={onDiscard}>
+                {t('inventory.item.discardConfirm')}
+              </Button>
+              <Button testID="cancel-discard" mode="text" onPress={() => setDiscardOpen(false)}>
+                {t('inventory.item.cancel')}
+              </Button>
+            </View>
+          ) : null}
+
           <Button
             testID="item-move"
             mode="outlined"
             onPress={() => {
               setMoveOpen((open) => !open);
               setDeletingOpen(false);
+              setConsumeOpen(false);
+              setDiscardOpen(false);
               setActionError(null);
             }}
           >
@@ -790,6 +985,8 @@ function ItemForm({ mode }: ItemFormProps) {
             onPress={() => {
               setDeletingOpen((open) => !open);
               setMoveOpen(false);
+              setConsumeOpen(false);
+              setDiscardOpen(false);
               setActionError(null);
             }}
           >

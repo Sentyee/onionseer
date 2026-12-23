@@ -22,6 +22,7 @@ import {
   type MovementType,
   type Product,
   type ProductInput,
+  type QuantityActionResult,
 } from './types';
 import { isReasonableIsoDate, validateBarcode, validateProductName } from './validation';
 
@@ -735,6 +736,108 @@ export function thawItem(
   });
   store.saveItem(item, movement);
   return { item, movement, product: null };
+}
+
+export function consumeItem(
+  store: InventoryStore,
+  context: InventoryContext,
+  householdId: string,
+  itemId: string,
+  quantityMilli: number,
+): QuantityActionResult {
+  return reduceItemQuantity(store, context, householdId, itemId, quantityMilli, 'CONSUME', null);
+}
+
+export function discardItem(
+  store: InventoryStore,
+  context: InventoryContext,
+  householdId: string,
+  itemId: string,
+  quantityMilli: number,
+  reason: string,
+): QuantityActionResult {
+  const cleanReason = trimToNull(reason);
+  if (cleanReason === null) {
+    throw validationError('inventory.validation.discardReasonRequired');
+  }
+  if (cleanReason.length > 255) {
+    throw validationError('inventory.validation.discardReasonLength');
+  }
+  return reduceItemQuantity(
+    store,
+    context,
+    householdId,
+    itemId,
+    quantityMilli,
+    'DISCARD',
+    cleanReason,
+  );
+}
+
+function reduceItemQuantity(
+  store: InventoryStore,
+  context: InventoryContext,
+  householdId: string,
+  itemId: string,
+  quantityMilli: number,
+  type: 'CONSUME' | 'DISCARD',
+  reason: string | null,
+): QuantityActionResult {
+  const existing = store.getItem(householdId, itemId);
+  if (!existing || existing.deletedAt !== null) {
+    throw new InventoryError('item_not_found');
+  }
+  if (!isValidQuantityMilli(quantityMilli)) {
+    throw validationError('inventory.validation.quantityInvalid');
+  }
+  if (quantityMilli > existing.quantityMilli) {
+    throw new InventoryError('insufficient_quantity');
+  }
+  const now = context.now();
+  const remaining = existing.quantityMilli - quantityMilli;
+
+  if (remaining === 0 && !existing.everSynced) {
+    // Nunca llegó al servidor: se borra físicamente igual que deleteItem, y el
+    // movimiento tampoco se guarda porque no habría lote al que referenciarlo.
+    store.deleteItemHard(householdId, itemId);
+    return { mode: 'hard_deleted', item: null, movement: null };
+  }
+
+  const movement = buildMovement(context, {
+    householdId,
+    itemId: itemId,
+    type,
+    quantityDeltaMilli: -quantityMilli,
+    fromLocation: null,
+    toLocation: null,
+    reason,
+    now,
+  });
+
+  if (remaining > 0) {
+    const item: InventoryItem = {
+      ...existing,
+      quantityMilli: remaining,
+      updatedAt: now,
+      syncStatus: 'PENDING_UPSERT',
+      localRevision: existing.localRevision + 1,
+      rejectedReason: null,
+    };
+    store.saveItem(item, movement);
+    return { mode: 'updated', item, movement };
+  }
+
+  const item: InventoryItem = {
+    ...existing,
+    quantityMilli: 0,
+    deletedAt: now,
+    updatedAt: now,
+    syncStatus: 'PENDING_DELETE',
+    localRevision: existing.localRevision + 1,
+    rejectedReason: null,
+  };
+  store.saveItem(item, movement);
+  return { mode: 'soft_deleted', item, movement };
 }
 
 export function deleteItem(

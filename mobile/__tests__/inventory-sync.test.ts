@@ -33,8 +33,10 @@ import type {
   Product,
 } from '@/src/features/inventory/domain/types';
 import {
+  consumeItem,
   createProduct,
   deleteItem,
+  discardItem,
   updateItem,
   updateProduct,
 } from '@/src/features/inventory/domain/useCases';
@@ -727,6 +729,68 @@ describe('motor de sincronización: ciclo push → pull', () => {
       rejectedCount: 0,
       rejectionNotice: false,
       lastSyncedAt: NOW,
+    });
+  });
+
+  it('consume offline lo último: envía CONSUME antes del DELETE del lote', async () => {
+    const { store, push, engine } = setupEngine();
+    const context = createTestContext();
+    store.products.set(
+      'p1',
+      makeProduct({ syncStatus: 'SYNCED', localRevision: 0, everSynced: true }),
+    );
+    store.items.set(
+      'i1',
+      makeItem({ syncStatus: 'SYNCED', localRevision: 0, everSynced: true, quantityMilli: 1000 }),
+    );
+
+    consumeItem(store, context, HOUSEHOLD, 'i1', 1000);
+    await engine.sync(HOUSEHOLD);
+
+    const sent = push.mock.calls[0][1];
+    expect(sent.map((change) => [change.entity, change.id, change.operation])).toEqual([
+      ['inventory_movement', expect.any(String), 'UPSERT'],
+      ['inventory_item', 'i1', 'DELETE'],
+    ]);
+    expect(sent[0].payload).toMatchObject({
+      itemId: 'i1',
+      type: 'CONSUME',
+      quantityDelta: '-1',
+      reason: null,
+    });
+    expect(store.items.get('i1')).toMatchObject({
+      quantityMilli: 0,
+      syncStatus: 'SYNCED',
+      everSynced: true,
+    });
+  });
+
+  it('descarta offline con motivo: envía el lote reducido y el movimiento DISCARD', async () => {
+    const { store, push, engine } = setupEngine();
+    const context = createTestContext();
+    store.products.set(
+      'p1',
+      makeProduct({ syncStatus: 'SYNCED', localRevision: 0, everSynced: true }),
+    );
+    store.items.set(
+      'i1',
+      makeItem({ syncStatus: 'SYNCED', localRevision: 0, everSynced: true, quantityMilli: 1000 }),
+    );
+
+    discardItem(store, context, HOUSEHOLD, 'i1', 250, ' Caducado ');
+    await engine.sync(HOUSEHOLD);
+
+    const sent = push.mock.calls[0][1];
+    expect(sent.map((change) => [change.entity, change.id, change.operation])).toEqual([
+      ['inventory_item', 'i1', 'UPSERT'],
+      ['inventory_movement', expect.any(String), 'UPSERT'],
+    ]);
+    expect(sent[0].payload).toMatchObject({ quantity: '0.75' });
+    expect(sent[1].payload).toMatchObject({
+      itemId: 'i1',
+      type: 'DISCARD',
+      quantityDelta: '-0.25',
+      reason: 'Caducado',
     });
   });
 

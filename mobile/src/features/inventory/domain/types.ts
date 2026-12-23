@@ -156,6 +156,16 @@ export type DeleteItemResult = { mode: 'hard' } | { mode: 'soft'; item: Inventor
 export type DeleteProductResult = { mode: 'hard' } | { mode: 'soft'; product: Product };
 
 /**
+ * Resultado de consumir o tirar una cantidad de un lote. Si el lote nunca se
+ * sincronizó y se agota, se borra físicamente en local (sin movimiento que
+ * enviar al servidor). En el resto de casos queda el lote y el movimiento.
+ */
+export type QuantityActionResult =
+  | { mode: 'updated'; item: InventoryItem; movement: InventoryMovement }
+  | { mode: 'soft_deleted'; item: InventoryItem; movement: InventoryMovement }
+  | { mode: 'hard_deleted'; item: null; movement: null };
+
+/**
  * Contrato entre los casos de uso (dominio) y el repositorio local (SQLite/Drizzle).
  * Cada método de escritura es una única transacción atómica en la implementación.
  */
