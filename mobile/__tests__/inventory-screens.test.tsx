@@ -331,8 +331,11 @@ describe('InventoryScreen', () => {
     await fireEvent.press(getByTestId('inventory-products'));
     expect(mockPush).toHaveBeenCalledWith('/products');
 
-    await fireEvent.press(getByTestId('inventory-shopping'));
+    await fireEvent.press(getByTestId('nav-shopping'));
     expect(mockPush).toHaveBeenCalledWith('/shopping');
+
+    await fireEvent.press(getByTestId('nav-settings'));
+    expect(mockPush).toHaveBeenCalledWith('/settings');
 
     await fireEvent.press(getByTestId('inventory-notifications'));
     expect(mockPush).toHaveBeenCalledWith('/notifications');
@@ -342,9 +345,6 @@ describe('InventoryScreen', () => {
 
     await fireEvent.press(getByTestId('inventory-scan'));
     expect(mockPush).toHaveBeenCalledWith('/scan');
-
-    await fireEvent.press(getByTestId('inventory-logout'));
-    await waitFor(() => expect(mockLogout).toHaveBeenCalled());
 
     mockUseIsOnline.mockReturnValue(false);
     const offline = await renderWithProviders(<InventoryScreen />);

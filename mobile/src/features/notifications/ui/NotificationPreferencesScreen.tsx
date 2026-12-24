@@ -1,21 +1,20 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import {
-  ActivityIndicator,
-  Button,
-  HelperText,
-  Surface,
-  Switch,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { IconButton, Switch } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
 import { apiErrorKey } from '@/src/core/network/apiError';
 import { useIsOnline } from '@/src/core/network/useIsOnline';
-import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
+import { AppCard } from '@/src/core/ui/AppCard';
+import { AppScreen } from '@/src/core/ui/AppScreen';
+import { AppText } from '@/src/core/ui/AppText';
+import { FormField } from '@/src/core/ui/FormField';
+import { HeroHeader } from '@/src/core/ui/HeroHeader';
+import { PillButton } from '@/src/core/ui/PillButton';
+import { LoadingState, NoticeBanner } from '@/src/core/ui/StateViews';
+import { useAppTheme } from '@/src/core/ui/theme';
+import { spacing } from '@/src/core/ui/tokens';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
 import { listCachedHouseholds } from '@/src/features/household/data/householdRepository';
 import {
@@ -30,7 +29,7 @@ import { getAppDatabase, getNotificationPreferencesApi } from '@/src/services';
 export default function NotificationPreferencesScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const theme = useTheme();
+  const theme = useAppTheme();
   const isOnline = useIsOnline();
   const activeHouseholdId = useSessionStore((state) => state.activeHouseholdId);
 
@@ -144,80 +143,74 @@ export default function NotificationPreferencesScreen() {
   };
 
   return (
-    <ScreenContainer testID="notifications-scroll">
-      <View style={styles.header}>
-        <Button
-          testID="notifications-back"
-          mode="text"
-          compact
-          onPress={() => router.back()}
-          style={styles.backButton}
-        >
-          {t('notifications.preferences.back')}
-        </Button>
-        <Text variant="headlineSmall">{t('notifications.preferences.title')}</Text>
-        <Text variant="bodyMedium" style={styles.subtitle}>
-          {t('notifications.preferences.subtitle', { household: household.name })}
-        </Text>
-      </View>
-
+    <AppScreen
+      testID="notifications-scroll"
+      header={
+        <HeroHeader
+          title={t('notifications.preferences.title')}
+          subtitle={t('notifications.preferences.subtitle', { household: household.name })}
+          actions={
+            <IconButton
+              testID="notifications-back"
+              icon="arrow-left"
+              iconColor={theme.tokens.onPrimary}
+              accessibilityLabel={t('notifications.preferences.back')}
+              onPress={() => router.back()}
+            />
+          }
+        />
+      }
+    >
       {!isOnline ? (
-        <Surface
-          elevation={0}
-          style={[styles.notice, { backgroundColor: theme.colors.secondaryContainer }]}
-        >
-          <Text testID="notifications-offline">{t('notifications.preferences.offline')}</Text>
-        </Surface>
+        <NoticeBanner
+          tone="info"
+          testID="notifications-offline"
+          message={t('notifications.preferences.offline')}
+        />
       ) : null}
 
       {loading ? (
-        <View testID="notifications-loading" style={styles.loading}>
-          <ActivityIndicator />
-          <Text variant="bodyMedium">{t('notifications.preferences.loading')}</Text>
-        </View>
+        <LoadingState
+          testID="notifications-loading"
+          label={t('notifications.preferences.loading')}
+        />
       ) : loadError ? (
-        <Surface elevation={1} style={styles.card}>
-          <Text testID="notifications-load-error" variant="bodyMedium">
+        <AppCard>
+          <AppText testID="notifications-load-error" variant="body" color={theme.tokens.dangerText}>
             {t(loadError)}
-          </Text>
-          <Button
+          </AppText>
+          <PillButton
             testID="notifications-retry"
-            mode="outlined"
+            variant="outline"
             onPress={() => void load()}
             disabled={!isOnline}
           >
             {t('notifications.preferences.retry')}
-          </Button>
-        </Surface>
+          </PillButton>
+        </AppCard>
       ) : (
-        <Surface elevation={1} style={styles.card}>
-          <Text variant="bodyMedium">{t('notifications.preferences.intro')}</Text>
+        <AppCard style={styles.card}>
+          <AppText variant="body" color={theme.tokens.textMuted}>
+            {t('notifications.preferences.intro')}
+          </AppText>
 
-          <TextInput
+          <FormField
             testID="notifications-days"
-            mode="outlined"
             label={t('notifications.preferences.daysLabel')}
             value={values.daysBeforeDefault}
             onChangeText={updateDays}
             keyboardType="number-pad"
-            error={Boolean(errors.daysBeforeDefault)}
+            errorText={errors.daysBeforeDefault ? t(errors.daysBeforeDefault) : null}
+            errorTestID="notifications-days-error"
+            helperText={t('notifications.preferences.daysHelper')}
           />
-          {errors.daysBeforeDefault ? (
-            <HelperText type="error" testID="notifications-days-error" visible>
-              {t(errors.daysBeforeDefault)}
-            </HelperText>
-          ) : (
-            <HelperText type="info" visible>
-              {t('notifications.preferences.daysHelper')}
-            </HelperText>
-          )}
 
           <View style={styles.switchRow}>
             <View style={styles.switchText}>
-              <Text variant="titleSmall">{t('notifications.preferences.summaryLabel')}</Text>
-              <Text variant="bodySmall" style={styles.subtitle}>
+              <AppText variant="itemTitle">{t('notifications.preferences.summaryLabel')}</AppText>
+              <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
                 {t('notifications.preferences.summaryHelper')}
-              </Text>
+              </AppText>
             </View>
             <Switch
               testID="notifications-summary"
@@ -226,73 +219,60 @@ export default function NotificationPreferencesScreen() {
             />
           </View>
 
-          <TextInput
+          <FormField
             testID="notifications-time"
-            mode="outlined"
             label={t('notifications.preferences.timeLabel')}
             value={values.summaryTime}
             onChangeText={updateTime}
             placeholder="09:00"
             autoCapitalize="none"
             autoCorrect={false}
-            error={Boolean(errors.summaryTime)}
+            errorText={errors.summaryTime ? t(errors.summaryTime) : null}
+            errorTestID="notifications-time-error"
+            helperText={t('notifications.preferences.timeHelper')}
           />
-          {errors.summaryTime ? (
-            <HelperText type="error" testID="notifications-time-error" visible>
-              {t(errors.summaryTime)}
-            </HelperText>
-          ) : (
-            <HelperText type="info" visible>
-              {t('notifications.preferences.timeHelper')}
-            </HelperText>
-          )}
 
           {saveError ? (
-            <HelperText type="error" testID="notifications-save-error" visible>
+            <AppText
+              testID="notifications-save-error"
+              variant="bodySecondary"
+              color={theme.tokens.dangerText}
+            >
               {t(saveError)}
-            </HelperText>
+            </AppText>
           ) : null}
 
           {saved ? (
-            <Surface
-              elevation={0}
-              style={[styles.saved, { backgroundColor: theme.colors.primaryContainer }]}
-            >
-              <Text testID="notifications-saved" variant="bodySmall">
-                {t('notifications.preferences.saved')}
-              </Text>
-            </Surface>
+            <NoticeBanner
+              tone="success"
+              testID="notifications-saved"
+              message={t('notifications.preferences.saved')}
+            />
           ) : null}
 
-          <Button
+          <PillButton
             testID="notifications-save"
-            mode="contained"
+            variant="primary"
             onPress={() => void onSave()}
             loading={saving}
             disabled={saving || !isOnline}
           >
             {saving ? t('notifications.preferences.saving') : t('notifications.preferences.save')}
-          </Button>
-        </Surface>
+          </PillButton>
+        </AppCard>
       )}
-    </ScreenContainer>
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 4 },
-  backButton: { alignSelf: 'flex-start' },
-  subtitle: { opacity: 0.75 },
-  notice: { padding: 12, borderRadius: 12 },
-  loading: { alignItems: 'center', gap: 8, paddingVertical: 24 },
-  card: { padding: 16, borderRadius: 16, gap: 8 },
+  card: { gap: spacing.sm },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 4,
+    gap: spacing.sm,
+    paddingVertical: spacing.xxs,
   },
   switchText: { flex: 1, gap: 2 },
-  saved: { padding: 10, borderRadius: 12 },
 });

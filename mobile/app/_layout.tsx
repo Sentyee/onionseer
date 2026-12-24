@@ -4,13 +4,18 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState, useColorScheme } from 'react-native';
-import { Button, PaperProvider, Text } from 'react-native-paper';
+import { PaperProvider } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initializeI18n } from '@/src/core/i18n';
-import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
-import { getPaperTheme } from '@/src/core/ui/theme';
+import { AppCard } from '@/src/core/ui/AppCard';
+import { AppScreen } from '@/src/core/ui/AppScreen';
+import { AppText } from '@/src/core/ui/AppText';
+import { useAppFonts } from '@/src/core/ui/fonts';
+import { HeroHeader } from '@/src/core/ui/HeroHeader';
+import { PillButton } from '@/src/core/ui/PillButton';
+import { getPaperTheme, useAppTheme } from '@/src/core/ui/theme';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
 import { configureForegroundNotificationHandler } from '@/src/features/notifications/data/pushDeviceClient';
 
@@ -21,14 +26,19 @@ export { ErrorBoundary } from 'expo-router';
 
 function DatabaseErrorScreen({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
+  const theme = useAppTheme();
   return (
-    <ScreenContainer>
-      <Text variant="headlineSmall">{t('session.dbErrorTitle')}</Text>
-      <Text variant="bodyMedium">{t('session.dbErrorBody')}</Text>
-      <Button mode="contained" onPress={onRetry} testID="db-error-retry">
-        {t('common.retry')}
-      </Button>
-    </ScreenContainer>
+    <AppScreen header={<HeroHeader title={t('common.appName')} />}>
+      <AppCard>
+        <AppText variant="sectionTitle">{t('session.dbErrorTitle')}</AppText>
+        <AppText variant="body" color={theme.tokens.textMuted}>
+          {t('session.dbErrorBody')}
+        </AppText>
+        <PillButton testID="db-error-retry" variant="primary" onPress={onRetry}>
+          {t('common.retry')}
+        </PillButton>
+      </AppCard>
+    </AppScreen>
   );
 }
 
@@ -51,6 +61,7 @@ export default function RootLayout() {
   const bootstrap = useSessionStore((state) => state.bootstrap);
   const colorScheme = useColorScheme();
   const theme = getPaperTheme(colorScheme);
+  const fonts = useAppFonts();
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -76,7 +87,7 @@ export default function RootLayout() {
     return () => subscription.remove();
   }, []);
 
-  const ready = status !== 'loading';
+  const ready = status !== 'loading' && (fonts.loaded || fonts.error !== null);
   useEffect(() => {
     if (ready) {
       void SplashScreen.hideAsync().catch(() => {});

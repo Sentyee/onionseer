@@ -1,13 +1,22 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Card, HelperText, Surface, Text, TextInput, useTheme } from 'react-native-paper';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { apiErrorKey } from '@/src/core/network/apiError';
 import { useIsOnline } from '@/src/core/network/useIsOnline';
-import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
+import { AppCard } from '@/src/core/ui/AppCard';
+import { AppScreen } from '@/src/core/ui/AppScreen';
+import { AppText } from '@/src/core/ui/AppText';
+import { Badge } from '@/src/core/ui/Badge';
+import { FormField } from '@/src/core/ui/FormField';
+import { HeroHeader } from '@/src/core/ui/HeroHeader';
+import { ListRow } from '@/src/core/ui/ListRow';
+import { PillButton } from '@/src/core/ui/PillButton';
+import { EmptyState, NoticeBanner } from '@/src/core/ui/StateViews';
+import { useAppTheme } from '@/src/core/ui/theme';
+import { spacing } from '@/src/core/ui/tokens';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
 import {
   listCachedHouseholds,
@@ -24,7 +33,7 @@ import { getAppDatabase, getHouseholdApi } from '@/src/services';
 export default function HouseholdsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const theme = useTheme();
+  const theme = useAppTheme();
   const isOnline = useIsOnline();
 
   const activeHouseholdId = useSessionStore((state) => state.activeHouseholdId);
@@ -147,90 +156,70 @@ export default function HouseholdsScreen() {
     loggingOut || refreshMutation.isPending || createMutation.isPending || joinMutation.isPending;
 
   return (
-    <ScreenContainer>
-      <View style={styles.header}>
-        <Text variant="headlineMedium">{t('households.title')}</Text>
-        <Text variant="bodyMedium" style={styles.subtitle}>
-          {t('households.subtitle')}
-        </Text>
-      </View>
-
+    <AppScreen
+      testID="households-scroll"
+      header={<HeroHeader title={t('households.title')} subtitle={t('households.subtitle')} />}
+    >
       {!isOnline ? (
-        <Surface
-          elevation={0}
-          style={[styles.notice, { backgroundColor: theme.colors.secondaryContainer }]}
-        >
-          <Text variant="bodySmall" testID="offline-notice">
-            {t('households.offlineNotice')}
-          </Text>
-        </Surface>
+        <NoticeBanner tone="info" message={t('households.offlineNotice')} testID="offline-notice" />
       ) : null}
 
       {households.length === 0 ? (
-        <Surface elevation={1} style={[styles.empty, { backgroundColor: theme.colors.surface }]}>
-          <Text variant="titleMedium">{t('households.emptyTitle')}</Text>
-          <Text variant="bodyMedium" style={styles.subtitle}>
-            {t('households.emptyBody')}
-          </Text>
-        </Surface>
+        <EmptyState title={t('households.emptyTitle')} description={t('households.emptyBody')} />
       ) : (
         <View style={styles.list}>
           {households.map((household) => {
             const isActive = household.id === activeHouseholdId;
             return (
-              <Pressable
+              <ListRow
                 key={household.id}
                 testID={`household-${household.id}`}
-                accessibilityRole="button"
+                title={household.name}
+                subtitle={
+                  household.role === 'ADMIN'
+                    ? t('households.roleAdmin')
+                    : t('households.roleMember')
+                }
+                style={isActive ? { backgroundColor: theme.tokens.primarySoft } : undefined}
+                right={
+                  isActive ? (
+                    <Badge
+                      label={t('households.activeBadge')}
+                      tone="success"
+                      labelTestID="active-household-badge"
+                    />
+                  ) : (
+                    <AppText variant="button" color={theme.tokens.primary}>
+                      {t('households.selectButton')}
+                    </AppText>
+                  )
+                }
                 onPress={() => onSelect(household.id)}
-              >
-                <Card
-                  mode={isActive ? 'contained' : 'outlined'}
-                  style={isActive ? { backgroundColor: theme.colors.primaryContainer } : undefined}
-                >
-                  <Card.Content style={styles.cardContent}>
-                    <View style={styles.cardText}>
-                      <Text variant="titleMedium">{household.name}</Text>
-                      <Text variant="bodySmall">
-                        {household.role === 'ADMIN'
-                          ? t('households.roleAdmin')
-                          : t('households.roleMember')}
-                      </Text>
-                      {isActive ? (
-                        <Text variant="labelMedium" testID="active-household-badge">
-                          {t('households.activeBadge')}
-                        </Text>
-                      ) : null}
-                    </View>
-                    <Text variant="labelLarge">{t('households.selectButton')}</Text>
-                  </Card.Content>
-                </Card>
-              </Pressable>
+              />
             );
           })}
         </View>
       )}
 
-      <Button
+      <PillButton
         testID="households-refresh"
-        mode="text"
+        variant="text"
         onPress={() => refresh()}
         loading={refreshMutation.isPending}
         disabled={!isOnline || busy}
       >
         {refreshMutation.isPending ? t('households.refreshing') : t('households.refreshButton')}
-      </Button>
+      </PillButton>
       {refreshError ? (
-        <HelperText type="error" visible testID="refresh-error">
+        <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID="refresh-error">
           {t(refreshError)}
-        </HelperText>
+        </AppText>
       ) : null}
 
-      <Surface elevation={1} style={styles.form}>
-        <Text variant="titleMedium">{t('households.createTitle')}</Text>
-        <TextInput
+      <AppCard style={styles.form}>
+        <AppText variant="sectionTitle">{t('households.createTitle')}</AppText>
+        <FormField
           testID="create-household-name"
-          mode="outlined"
           label={t('households.nameLabel')}
           placeholder={t('households.namePlaceholder')}
           value={createName}
@@ -238,29 +227,24 @@ export default function HouseholdsScreen() {
             setCreateName(value);
             setCreateError(null);
           }}
-          error={Boolean(createError)}
+          errorText={createError ? t(createError) : null}
+          errorTestID="create-household-error"
         />
-        {createError ? (
-          <HelperText type="error" visible testID="create-household-error">
-            {t(createError)}
-          </HelperText>
-        ) : null}
-        <Button
+        <PillButton
           testID="create-household-submit"
-          mode="contained"
+          variant="primary"
           onPress={onCreate}
           loading={createMutation.isPending}
           disabled={!isOnline || busy}
         >
           {createMutation.isPending ? t('households.creating') : t('households.createButton')}
-        </Button>
-      </Surface>
+        </PillButton>
+      </AppCard>
 
-      <Surface elevation={1} style={styles.form}>
-        <Text variant="titleMedium">{t('households.joinTitle')}</Text>
-        <TextInput
+      <AppCard style={styles.form}>
+        <AppText variant="sectionTitle">{t('households.joinTitle')}</AppText>
+        <FormField
           testID="join-household-code"
-          mode="outlined"
           label={t('households.codeLabel')}
           placeholder={t('households.codePlaceholder')}
           value={joinCode}
@@ -270,49 +254,34 @@ export default function HouseholdsScreen() {
           }}
           autoCapitalize="characters"
           autoCorrect={false}
-          error={Boolean(joinError)}
+          errorText={joinError ? t(joinError) : null}
+          errorTestID="join-household-error"
         />
-        {joinError ? (
-          <HelperText type="error" visible testID="join-household-error">
-            {t(joinError)}
-          </HelperText>
-        ) : null}
-        <Button
+        <PillButton
           testID="join-household-submit"
-          mode="contained-tonal"
+          variant="tonal"
           onPress={onJoin}
           loading={joinMutation.isPending}
           disabled={!isOnline || busy}
         >
           {joinMutation.isPending ? t('households.joining') : t('households.joinButton')}
-        </Button>
-      </Surface>
+        </PillButton>
+      </AppCard>
 
-      <Button
+      <PillButton
         testID="households-logout"
-        mode="outlined"
+        variant="dangerText"
         onPress={() => void onLogout()}
         loading={loggingOut}
         disabled={busy && !loggingOut}
       >
         {loggingOut ? t('home.loggingOut') : t('home.logout')}
-      </Button>
-    </ScreenContainer>
+      </PillButton>
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 8 },
-  subtitle: { opacity: 0.75 },
-  notice: { padding: 12, borderRadius: 12 },
-  empty: { padding: 20, borderRadius: 16, gap: 8 },
-  list: { gap: 12 },
-  cardContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  cardText: { gap: 4, flexShrink: 1 },
-  form: { padding: 16, borderRadius: 16, gap: 12 },
+  list: { gap: spacing.sm },
+  form: { gap: spacing.sm },
 });

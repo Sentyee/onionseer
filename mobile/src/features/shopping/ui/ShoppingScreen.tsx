@@ -1,11 +1,21 @@
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, HelperText, Surface, Text, TextInput, useTheme } from 'react-native-paper';
+import { IconButton } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
-import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
 import { useIsOnline } from '@/src/core/network/useIsOnline';
+import { AppBottomNav } from '@/src/core/ui/AppBottomNav';
+import { AppCard } from '@/src/core/ui/AppCard';
+import { AppScreen } from '@/src/core/ui/AppScreen';
+import { AppText } from '@/src/core/ui/AppText';
+import { Badge } from '@/src/core/ui/Badge';
+import { FormField } from '@/src/core/ui/FormField';
+import { HeroHeader } from '@/src/core/ui/HeroHeader';
+import { PillButton } from '@/src/core/ui/PillButton';
+import { EmptyState, NoticeBanner } from '@/src/core/ui/StateViews';
+import { useAppTheme } from '@/src/core/ui/theme';
+import { spacing } from '@/src/core/ui/tokens';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
 import type { FoodCatalogEntry, FoodGroup } from '@/src/features/catalog/domain/catalog';
 import { suggestFoodForProductName } from '@/src/features/catalog/domain/foodSuggestion';
@@ -69,7 +79,7 @@ type BuyFormErrors = Record<string, string | undefined>;
 export default function ShoppingScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const theme = useTheme();
+  const theme = useAppTheme();
   const isOnline = useIsOnline();
 
   const activeHouseholdId = useSessionStore((state) => state.activeHouseholdId);
@@ -477,59 +487,63 @@ export default function ShoppingScreen() {
   };
 
   return (
-    <ScreenContainer>
-      <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <Button testID="shopping-back" mode="text" onPress={() => router.back()}>
-            {t('shopping.back')}
-          </Button>
-          <Text variant="labelMedium">{household.name}</Text>
-        </View>
-        <Text variant="headlineSmall">{t('shopping.title')}</Text>
-        <Text variant="bodyMedium" style={styles.muted}>
-          {t('shopping.subtitle', { household: household.name })}
-        </Text>
-        {!isOnline ? (
-          <Surface
-            elevation={0}
-            style={[styles.notice, { backgroundColor: theme.colors.secondaryContainer }]}
-          >
-            <Text variant="bodySmall" testID="shopping-offline-notice">
-              {t('shopping.offlineNotice')}
-            </Text>
-          </Surface>
-        ) : null}
-      </View>
-
+    <AppScreen
+      bottomNav={<AppBottomNav active="shopping" />}
+      header={
+        <HeroHeader
+          title={t('shopping.title')}
+          subtitle={t('shopping.subtitle', { household: household.name })}
+          actions={
+            <IconButton
+              testID="shopping-back"
+              icon="arrow-left"
+              iconColor={theme.tokens.onPrimary}
+              accessibilityLabel={t('shopping.back')}
+              onPress={() => router.back()}
+            />
+          }
+        >
+          {!isOnline ? (
+            <NoticeBanner
+              tone="info"
+              testID="shopping-offline-notice"
+              message={t('shopping.offlineNotice')}
+            />
+          ) : null}
+        </HeroHeader>
+      }
+    >
       <View style={styles.actions}>
-        <Button testID="shopping-new" mode="contained" icon="plus" onPress={openNewForm}>
+        <PillButton testID="shopping-new" variant="primary" icon="plus" onPress={openNewForm}>
           {t('shopping.newButton')}
-        </Button>
-        <Button
+        </PillButton>
+        <PillButton
           testID="shopping-refresh"
-          mode="outlined"
+          variant="outline"
           onPress={onRefresh}
           loading={refreshing}
           disabled={refreshing}
         >
           {refreshing ? t('shopping.recalculating') : t('shopping.refreshButton')}
-        </Button>
+        </PillButton>
       </View>
 
       {pageError ? (
-        <HelperText type="error" visible testID="shopping-error">
+        <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID="shopping-error">
           {t(pageError)}
-        </HelperText>
+        </AppText>
       ) : null}
 
       {buyingActive ? (
-        <Surface elevation={1} style={styles.form} testID="buy-form">
-          <Text variant="titleMedium">{t('shopping.buy.title', { name: buyingItem.name })}</Text>
-          <Text variant="bodySmall" style={styles.muted}>
+        <AppCard testID="buy-form" style={styles.form}>
+          <AppText variant="sectionTitle">
+            {t('shopping.buy.title', { name: buyingItem.name })}
+          </AppText>
+          <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
             {t('shopping.buy.subtitle')}
-          </Text>
+          </AppText>
 
-          <Text variant="titleSmall">{t('shopping.buy.locationLabel')}</Text>
+          <AppText variant="sectionTitle">{t('shopping.buy.locationLabel')}</AppText>
           <View style={styles.chips}>
             {LOCATIONS.map((entry) => (
               <SelectableChip
@@ -547,14 +561,17 @@ export default function ShoppingScreen() {
             ))}
           </View>
           {buyErrors.location ? (
-            <HelperText type="error" visible testID="buy-location-error">
+            <AppText
+              variant="bodySecondary"
+              color={theme.tokens.dangerText}
+              testID="buy-location-error"
+            >
               {t(buyErrors.location)}
-            </HelperText>
+            </AppText>
           ) : null}
 
-          <TextInput
+          <FormField
             testID="buy-quantity"
-            mode="outlined"
             label={t('shopping.buy.quantityLabel')}
             value={buyQuantity}
             onChangeText={(value) => {
@@ -563,21 +580,14 @@ export default function ShoppingScreen() {
               setPageError(null);
             }}
             keyboardType="decimal-pad"
-            error={Boolean(buyErrors.quantity)}
+            errorText={buyErrors.quantity ? t(buyErrors.quantity) : null}
+            errorTestID="buy-quantity-error"
+            helperText={t('inventory.units.' + buyUnit)}
           />
-          {buyErrors.quantity ? (
-            <HelperText type="error" visible testID="buy-quantity-error">
-              {t(buyErrors.quantity)}
-            </HelperText>
-          ) : (
-            <HelperText type="info" visible>
-              {t('inventory.units.' + buyUnit)}
-            </HelperText>
-          )}
 
           {buyingItem.productId === null ? (
             <>
-              <Text variant="titleSmall">{t('shopping.buy.productLabel')}</Text>
+              <AppText variant="sectionTitle">{t('shopping.buy.productLabel')}</AppText>
               <View style={styles.chips}>
                 {products.map((product) => (
                   <SelectableChip
@@ -606,26 +616,25 @@ export default function ShoppingScreen() {
                 />
               </View>
               {buyErrors.product ? (
-                <HelperText type="error" visible testID="buy-product-error">
+                <AppText
+                  variant="bodySecondary"
+                  color={theme.tokens.dangerText}
+                  testID="buy-product-error"
+                >
                   {t(buyErrors.product)}
-                </HelperText>
+                </AppText>
               ) : null}
               {buyIsNewProduct ? (
                 <>
-                  <TextInput
+                  <FormField
                     testID="buy-new-product-name"
-                    mode="outlined"
                     label={t('inventory.item.productNameLabel')}
                     placeholder={t('inventory.item.productNamePlaceholder')}
                     value={buyNewName}
                     onChangeText={onBuyNewNameChange}
-                    error={Boolean(buyErrors.newProductName)}
+                    errorText={buyErrors.newProductName ? t(buyErrors.newProductName) : null}
+                    errorTestID="buy-new-product-name-error"
                   />
-                  {buyErrors.newProductName ? (
-                    <HelperText type="error" visible testID="buy-new-product-name-error">
-                      {t(buyErrors.newProductName)}
-                    </HelperText>
-                  ) : null}
                   <CatalogFoodPicker
                     testIDPrefix="buy-new-product"
                     selectedFoodId={buyNewCatalogFoodId}
@@ -639,49 +648,57 @@ export default function ShoppingScreen() {
                     selected={buyNewFoodGroup}
                     onSelect={(group) => {
                       setBuyNewFoodGroup(group);
-                      setBuyErrors((previous) => ({ ...previous, newProductFoodGroup: undefined }));
+                      setBuyErrors((previous) => ({
+                        ...previous,
+                        newProductFoodGroup: undefined,
+                      }));
                       setPageError(null);
                     }}
                     locked={buyNewCatalogFoodId !== null}
                     disabled={saving}
                   />
                   {buyErrors.newProductFoodGroup ? (
-                    <HelperText type="error" visible testID="buy-new-product-food-group-error">
+                    <AppText
+                      variant="bodySecondary"
+                      color={theme.tokens.dangerText}
+                      testID="buy-new-product-food-group-error"
+                    >
                       {t(buyErrors.newProductFoodGroup)}
-                    </HelperText>
+                    </AppText>
                   ) : null}
-                  <TextInput
+                  <FormField
                     testID="buy-new-product-barcode"
-                    mode="outlined"
                     label={t('inventory.item.productBarcodeLabel')}
                     value={buyNewBarcode}
                     onChangeText={(value) => {
                       setBuyNewBarcode(value);
-                      setBuyErrors((previous) => ({ ...previous, newProductBarcode: undefined }));
+                      setBuyErrors((previous) => ({
+                        ...previous,
+                        newProductBarcode: undefined,
+                      }));
                       setPageError(null);
                     }}
                     autoCapitalize="none"
                     autoCorrect={false}
-                    error={Boolean(buyErrors.newProductBarcode)}
+                    errorText={buyErrors.newProductBarcode ? t(buyErrors.newProductBarcode) : null}
+                    errorTestID="buy-new-product-barcode-error"
                   />
-                  {buyErrors.newProductBarcode ? (
-                    <HelperText type="error" visible testID="buy-new-product-barcode-error">
-                      {t(buyErrors.newProductBarcode)}
-                    </HelperText>
-                  ) : null}
-                  <HelperText type="info" visible testID="buy-new-product-unit">
+                  <AppText
+                    variant="bodySecondary"
+                    color={theme.tokens.textMuted}
+                    testID="buy-new-product-unit"
+                  >
                     {t('shopping.buy.newProductUnit', {
                       unit: t(unitLabelKey(buyingItem.unit)),
                     })}
-                  </HelperText>
+                  </AppText>
                 </>
               ) : null}
             </>
           ) : null}
 
-          <TextInput
+          <FormField
             testID="buy-purchased-on"
-            mode="outlined"
             label={t('inventory.item.purchasedOnLabel')}
             placeholder={t('inventory.item.datePlaceholder')}
             value={buyPurchasedOn}
@@ -692,17 +709,12 @@ export default function ShoppingScreen() {
             }}
             autoCapitalize="none"
             autoCorrect={false}
-            error={Boolean(buyErrors.purchasedOn)}
+            errorText={buyErrors.purchasedOn ? t(buyErrors.purchasedOn) : null}
+            errorTestID="buy-purchased-on-error"
           />
-          {buyErrors.purchasedOn ? (
-            <HelperText type="error" visible testID="buy-purchased-on-error">
-              {t(buyErrors.purchasedOn)}
-            </HelperText>
-          ) : null}
 
-          <TextInput
+          <FormField
             testID="buy-printed-expiry"
-            mode="outlined"
             label={t('inventory.item.printedExpiryLabel')}
             placeholder={t('inventory.item.datePlaceholder')}
             value={buyPrintedExpiry}
@@ -713,17 +725,12 @@ export default function ShoppingScreen() {
             }}
             autoCapitalize="none"
             autoCorrect={false}
-            error={Boolean(buyErrors.printedExpiry)}
+            errorText={buyErrors.printedExpiry ? t(buyErrors.printedExpiry) : null}
+            errorTestID="buy-printed-expiry-error"
           />
-          {buyErrors.printedExpiry ? (
-            <HelperText type="error" visible testID="buy-printed-expiry-error">
-              {t(buyErrors.printedExpiry)}
-            </HelperText>
-          ) : null}
 
-          <TextInput
+          <FormField
             testID="buy-expires-on"
-            mode="outlined"
             label={t('inventory.item.expiresOnLabel')}
             placeholder={t('inventory.item.datePlaceholder')}
             value={effectiveBuyExpiresOn}
@@ -735,32 +742,36 @@ export default function ShoppingScreen() {
             }}
             autoCapitalize="none"
             autoCorrect={false}
-            error={Boolean(buyErrors.expiresOn)}
+            errorText={buyErrors.expiresOn ? t(buyErrors.expiresOn) : null}
+            errorTestID="buy-expires-on-error"
           />
-          {buyErrors.expiresOn ? (
-            <HelperText type="error" visible testID="buy-expires-on-error">
-              {t(buyErrors.expiresOn)}
-            </HelperText>
-          ) : null}
           {effectiveBuyExpirySource ? (
-            <Text testID="buy-expiry-origin" variant="bodySmall">
+            <AppText
+              testID="buy-expiry-origin"
+              variant="bodySecondary"
+              color={theme.tokens.textMuted}
+            >
               {t('inventory.item.expiryOriginLabel')}:{' '}
               {t(expirySourceLabelKey(effectiveBuyExpirySource))}
-            </Text>
+            </AppText>
           ) : null}
           {showBuyMissingExpiry ? (
-            <HelperText type="error" visible testID="buy-expiry-missing">
+            <AppText
+              testID="buy-expiry-missing"
+              variant="bodySecondary"
+              color={theme.tokens.dangerText}
+            >
               {t(
                 previewExpiry?.status === 'missing' && previewExpiry.reason === 'missing_timestamp'
                   ? 'inventory.item.expiryMissingTimestamp'
                   : 'inventory.item.expiryMissingRule',
               )}
-            </HelperText>
+            </AppText>
           ) : null}
           {buyExpiryTouched ? (
-            <Button
+            <PillButton
               testID="buy-expiry-recalculate"
-              mode="text"
+              variant="text"
               compact
               onPress={() => {
                 setBuyExpiryTouched(false);
@@ -770,25 +781,25 @@ export default function ShoppingScreen() {
               disabled={saving}
             >
               {t('inventory.item.expiryRecalculate')}
-            </Button>
+            </PillButton>
           ) : null}
 
-          <Text variant="bodySmall" style={styles.muted}>
+          <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
             {t('inventory.item.foodSafety')}
-          </Text>
+          </AppText>
 
-          <Button
+          <PillButton
             testID="buy-confirm"
-            mode="contained"
+            variant="primary"
             onPress={onConfirmBuy}
             loading={saving}
             disabled={saving}
           >
             {t('shopping.buy.confirm')}
-          </Button>
-          <Button
+          </PillButton>
+          <PillButton
             testID="buy-cancel"
-            mode="text"
+            variant="text"
             onPress={() => {
               clearForms();
               setPageError(null);
@@ -796,17 +807,17 @@ export default function ShoppingScreen() {
             disabled={saving}
           >
             {t('shopping.buy.cancel')}
-          </Button>
-        </Surface>
+          </PillButton>
+        </AppCard>
       ) : null}
 
       {formMode !== null ? (
-        <Surface elevation={1} style={styles.form} testID="shopping-form">
-          <Text variant="titleMedium">
+        <AppCard testID="shopping-form" style={styles.form}>
+          <AppText variant="sectionTitle">
             {formMode === 'edit' ? t('shopping.form.editTitle') : t('shopping.form.newTitle')}
-          </Text>
+          </AppText>
 
-          <Text variant="titleSmall">{t('shopping.form.productLabel')}</Text>
+          <AppText variant="sectionTitle">{t('shopping.form.productLabel')}</AppText>
           <View style={styles.chips}>
             <SelectableChip
               testID="shopping-form-product-none"
@@ -827,9 +838,8 @@ export default function ShoppingScreen() {
             ))}
           </View>
 
-          <TextInput
+          <FormField
             testID="shopping-form-name"
-            mode="outlined"
             label={t('shopping.form.nameLabel')}
             placeholder={t('shopping.form.namePlaceholder')}
             value={name}
@@ -838,17 +848,12 @@ export default function ShoppingScreen() {
               setFormErrors((previous) => ({ ...previous, name: undefined }));
               setPageError(null);
             }}
-            error={Boolean(formErrors.name)}
+            errorText={formErrors.name ? t(formErrors.name) : null}
+            errorTestID="shopping-form-name-error"
           />
-          {formErrors.name ? (
-            <HelperText type="error" visible testID="shopping-form-name-error">
-              {t(formErrors.name)}
-            </HelperText>
-          ) : null}
 
-          <TextInput
+          <FormField
             testID="shopping-form-quantity"
-            mode="outlined"
             label={t('shopping.form.quantityLabel')}
             placeholder={t('shopping.form.quantityPlaceholder')}
             value={quantity}
@@ -858,15 +863,11 @@ export default function ShoppingScreen() {
               setPageError(null);
             }}
             keyboardType="decimal-pad"
-            error={Boolean(formErrors.quantity)}
+            errorText={formErrors.quantity ? t(formErrors.quantity) : null}
+            errorTestID="shopping-form-quantity-error"
           />
-          {formErrors.quantity ? (
-            <HelperText type="error" visible testID="shopping-form-quantity-error">
-              {t(formErrors.quantity)}
-            </HelperText>
-          ) : null}
 
-          <Text variant="titleSmall">{t('shopping.form.unitLabel')}</Text>
+          <AppText variant="sectionTitle">{t('shopping.form.unitLabel')}</AppText>
           <View style={styles.chips}>
             {UNITS.map((entry) => (
               <SelectableChip
@@ -884,23 +885,23 @@ export default function ShoppingScreen() {
             ))}
           </View>
           {formErrors.unit ? (
-            <HelperText type="error" visible>
+            <AppText variant="bodySecondary" color={theme.tokens.dangerText}>
               {t(formErrors.unit)}
-            </HelperText>
+            </AppText>
           ) : null}
 
-          <Button
+          <PillButton
             testID="shopping-form-save"
-            mode="contained"
+            variant="primary"
             onPress={onSaveManual}
             loading={saving}
             disabled={saving}
           >
             {t('shopping.form.save')}
-          </Button>
-          <Button
+          </PillButton>
+          <PillButton
             testID="shopping-form-cancel"
-            mode="text"
+            variant="text"
             onPress={() => {
               clearForms();
               setPageError(null);
@@ -908,110 +909,104 @@ export default function ShoppingScreen() {
             disabled={saving}
           >
             {t('shopping.form.cancel')}
-          </Button>
-        </Surface>
+          </PillButton>
+        </AppCard>
       ) : null}
 
       {pendingItems.length === 0 ? (
-        <Surface elevation={1} style={styles.empty} testID="shopping-empty">
-          <Text variant="titleMedium">{t('shopping.emptyTitle')}</Text>
-          <Text variant="bodyMedium" style={styles.muted}>
-            {t('shopping.emptyBody')}
-          </Text>
-        </Surface>
+        <EmptyState
+          testID="shopping-empty"
+          title={t('shopping.emptyTitle')}
+          description={t('shopping.emptyBody')}
+        />
       ) : (
         <View style={styles.list}>
           {pendingItems.map((item) => (
-            <Card key={item.id} mode="outlined" testID={`shopping-item-${item.id}`}>
-              <Card.Content style={styles.cardContent}>
-                <Text variant="titleMedium">{item.name}</Text>
-                <Text variant="bodyMedium">
-                  {formatMilliToQuantity(item.quantityMilli)} {t(unitLabelKey(item.unit))}
-                </Text>
-                <Text testID={`shopping-source-${item.id}`} variant="labelMedium">
-                  {t(`shopping.sources.${item.source}`)}
-                </Text>
-                <View style={styles.cardActions}>
-                  <Button
-                    testID={`shopping-edit-${item.id}`}
-                    compact
-                    mode="text"
-                    onPress={() => openEditForm(item.id)}
-                  >
-                    {t('shopping.item.edit')}
-                  </Button>
-                  <Button
-                    testID={`shopping-buy-${item.id}`}
-                    compact
-                    mode="outlined"
-                    onPress={() => openBuy(item.id)}
-                  >
-                    {t('shopping.item.buy')}
-                  </Button>
-                  <Button
-                    testID={`shopping-delete-${item.id}`}
-                    compact
-                    mode="text"
-                    textColor={theme.colors.error}
-                    onPress={() => {
-                      setDeletingId((current) => (current === item.id ? null : item.id));
-                      setPageError(null);
-                    }}
-                  >
-                    {t('shopping.item.delete')}
-                  </Button>
+            <AppCard key={item.id} testID={`shopping-item-${item.id}`} style={styles.card}>
+              <View style={styles.cardHeader}>
+                <View style={styles.cardText}>
+                  <AppText variant="itemTitle">{item.name}</AppText>
+                  <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
+                    {`${formatMilliToQuantity(item.quantityMilli)} ${t(unitLabelKey(item.unit))}`}
+                  </AppText>
                 </View>
-                {deletingId === item.id ? (
-                  <View style={styles.confirm}>
-                    <Text variant="titleSmall">
-                      {t('shopping.item.deleteConfirmTitle', { name: item.name })}
-                    </Text>
-                    <Text variant="bodySmall">{t('shopping.item.deleteConfirmBody')}</Text>
-                    <View style={styles.cardActions}>
-                      <Button
-                        testID={`confirm-delete-shopping-${item.id}`}
-                        mode="contained"
-                        buttonColor={theme.colors.error}
-                        textColor={theme.colors.onError}
-                        onPress={() => onDelete(item.id)}
-                      >
-                        {t('shopping.item.confirmDelete')}
-                      </Button>
-                      <Button
-                        testID={`cancel-delete-shopping-${item.id}`}
-                        mode="text"
-                        onPress={() => setDeletingId(null)}
-                      >
-                        {t('shopping.item.cancelDelete')}
-                      </Button>
-                    </View>
+                <Badge
+                  tone={item.source === 'AUTO_PRIORITY' ? 'warning' : 'success'}
+                  label={t(`shopping.sources.${item.source}`)}
+                  labelTestID={`shopping-source-${item.id}`}
+                />
+              </View>
+              <View style={styles.cardActions}>
+                <PillButton
+                  testID={`shopping-edit-${item.id}`}
+                  compact
+                  variant="text"
+                  onPress={() => openEditForm(item.id)}
+                >
+                  {t('shopping.item.edit')}
+                </PillButton>
+                <PillButton
+                  testID={`shopping-buy-${item.id}`}
+                  compact
+                  variant="primary"
+                  onPress={() => openBuy(item.id)}
+                >
+                  {t('shopping.item.buy')}
+                </PillButton>
+                <PillButton
+                  testID={`shopping-delete-${item.id}`}
+                  compact
+                  variant="dangerText"
+                  onPress={() => {
+                    setDeletingId((current) => (current === item.id ? null : item.id));
+                    setPageError(null);
+                  }}
+                >
+                  {t('shopping.item.delete')}
+                </PillButton>
+              </View>
+              {deletingId === item.id ? (
+                <View style={styles.confirm}>
+                  <AppText variant="itemTitle">
+                    {t('shopping.item.deleteConfirmTitle', { name: item.name })}
+                  </AppText>
+                  <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
+                    {t('shopping.item.deleteConfirmBody')}
+                  </AppText>
+                  <View style={styles.cardActions}>
+                    <PillButton
+                      testID={`confirm-delete-shopping-${item.id}`}
+                      variant="danger"
+                      onPress={() => onDelete(item.id)}
+                    >
+                      {t('shopping.item.confirmDelete')}
+                    </PillButton>
+                    <PillButton
+                      testID={`cancel-delete-shopping-${item.id}`}
+                      variant="text"
+                      onPress={() => setDeletingId(null)}
+                    >
+                      {t('shopping.item.cancelDelete')}
+                    </PillButton>
                   </View>
-                ) : null}
-              </Card.Content>
-            </Card>
+                </View>
+              ) : null}
+            </AppCard>
           ))}
         </View>
       )}
-    </ScreenContainer>
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 4 },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  muted: { opacity: 0.75 },
-  notice: { padding: 10, borderRadius: 12 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  form: { padding: 16, borderRadius: 16, gap: 10 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  empty: { padding: 20, borderRadius: 16, gap: 8 },
-  list: { gap: 12 },
-  cardContent: { gap: 6 },
-  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  confirm: { gap: 8, paddingTop: 4 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  form: { gap: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  list: { gap: spacing.sm },
+  card: { gap: spacing.xs },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  cardText: { flex: 1, gap: 2 },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xxs },
+  confirm: { gap: spacing.xs, paddingTop: spacing.xxs },
 });

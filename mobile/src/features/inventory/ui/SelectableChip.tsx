@@ -1,5 +1,4 @@
-import { Pressable, StyleSheet } from 'react-native';
-import { Text, useTheme } from 'react-native-paper';
+import { SelectablePill } from '@/src/core/ui/SelectablePill';
 
 interface SelectableChipProps {
   testID?: string;
@@ -9,7 +8,7 @@ interface SelectableChipProps {
   disabled?: boolean;
 }
 
-/** Chip seleccionable sencillo (sin dependencias de navegación) y accesible. */
+/** Chip seleccionable de formularios: usa la píldora común de la identidad visual. */
 export function SelectableChip({
   testID,
   label,
@@ -17,39 +16,13 @@ export function SelectableChip({
   onPress,
   disabled = false,
 }: SelectableChipProps) {
-  const theme = useTheme();
   return (
-    <Pressable
+    <SelectablePill
       testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
+      label={label}
+      selected={selected}
       onPress={onPress}
       disabled={disabled}
-      style={[
-        styles.chip,
-        {
-          borderColor: selected ? theme.colors.primary : theme.colors.outline,
-          backgroundColor: selected ? theme.colors.primaryContainer : 'transparent',
-        },
-        disabled ? styles.disabled : null,
-      ]}
-    >
-      <Text
-        variant="labelLarge"
-        style={{ color: selected ? theme.colors.onPrimaryContainer : theme.colors.onSurface }}
-      >
-        {label}
-      </Text>
-    </Pressable>
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  chip: {
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  disabled: { opacity: 0.5 },
-});

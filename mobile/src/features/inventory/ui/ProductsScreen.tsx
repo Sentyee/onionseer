@@ -1,19 +1,19 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import {
-  Button,
-  Card,
-  HelperText,
-  Surface,
-  Switch,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { IconButton, Switch } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
-import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
+import { AppCard } from '@/src/core/ui/AppCard';
+import { AppScreen } from '@/src/core/ui/AppScreen';
+import { AppText } from '@/src/core/ui/AppText';
+import { Badge } from '@/src/core/ui/Badge';
+import { EmptyState } from '@/src/core/ui/StateViews';
+import { FormField } from '@/src/core/ui/FormField';
+import { HeroHeader } from '@/src/core/ui/HeroHeader';
+import { PillButton } from '@/src/core/ui/PillButton';
+import { useAppTheme } from '@/src/core/ui/theme';
+import { spacing } from '@/src/core/ui/tokens';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
 import type { FoodGroup } from '@/src/features/catalog/domain/catalog';
 import { suggestFoodForProductName } from '@/src/features/catalog/domain/foodSuggestion';
@@ -48,7 +48,7 @@ import {
 export default function ProductsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const theme = useTheme();
+  const theme = useAppTheme();
 
   const activeHouseholdId = useSessionStore((state) => state.activeHouseholdId);
   const store = getInventoryStore();
@@ -190,52 +190,56 @@ export default function ProductsScreen() {
   };
 
   return (
-    <ScreenContainer>
-      <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <Button testID="products-back" mode="text" onPress={() => router.back()}>
-            {t('inventory.products.back')}
-          </Button>
-          <Text variant="labelMedium">{household.name}</Text>
-        </View>
-        <Text variant="headlineSmall">{t('inventory.products.title')}</Text>
-        <Text variant="bodyMedium" style={styles.subtitle}>
-          {t('inventory.products.subtitle')}
-        </Text>
-      </View>
-
-      <Button testID="products-new" mode="contained" icon="plus" onPress={openCreate}>
+    <AppScreen
+      header={
+        <HeroHeader
+          title={t('inventory.products.title')}
+          subtitle={t('inventory.products.subtitle')}
+          actions={
+            <IconButton
+              testID="products-back"
+              icon="arrow-left"
+              iconColor={theme.tokens.onPrimary}
+              accessibilityLabel={t('inventory.products.back')}
+              onPress={() => router.back()}
+            />
+          }
+        />
+      }
+    >
+      <PillButton
+        testID="products-new"
+        variant="primary"
+        icon="plus"
+        onPress={openCreate}
+        style={styles.alignStretch}
+      >
         {t('inventory.products.newButton')}
-      </Button>
+      </PillButton>
 
       {pageError ? (
-        <HelperText type="error" visible testID="products-error">
+        <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID="products-error">
           {t(pageError)}
-        </HelperText>
+        </AppText>
       ) : null}
 
       {formOpen ? (
-        <Surface elevation={1} style={styles.form}>
-          <Text variant="titleMedium">
+        <AppCard style={styles.form}>
+          <AppText variant="sectionTitle">
             {editingId
               ? t('inventory.products.formEditTitle')
               : t('inventory.products.formNewTitle')}
-          </Text>
+          </AppText>
 
-          <TextInput
+          <FormField
             testID="product-name"
-            mode="outlined"
             label={t('inventory.products.nameLabel')}
             placeholder={t('inventory.products.namePlaceholder')}
             value={name}
             onChangeText={onNameChange}
-            error={Boolean(formErrors.name)}
+            errorText={formErrors.name ? t(formErrors.name) : null}
+            errorTestID="product-name-error"
           />
-          {formErrors.name ? (
-            <HelperText type="error" visible testID="product-name-error">
-              {t(formErrors.name)}
-            </HelperText>
-          ) : null}
 
           <CatalogFoodPicker
             testIDPrefix="product"
@@ -263,14 +267,17 @@ export default function ProductsScreen() {
             disabled={saving}
           />
           {formErrors.foodGroup ? (
-            <HelperText type="error" visible testID="product-food-group-error">
+            <AppText
+              variant="bodySecondary"
+              color={theme.tokens.dangerText}
+              testID="product-food-group-error"
+            >
               {t(formErrors.foodGroup)}
-            </HelperText>
+            </AppText>
           ) : null}
 
-          <TextInput
+          <FormField
             testID="product-barcode"
-            mode="outlined"
             label={t('inventory.products.barcodeLabel')}
             value={barcode}
             onChangeText={(value) => {
@@ -280,15 +287,11 @@ export default function ProductsScreen() {
             }}
             autoCapitalize="none"
             autoCorrect={false}
-            error={Boolean(formErrors.barcode)}
+            errorText={formErrors.barcode ? t(formErrors.barcode) : null}
+            errorTestID="product-barcode-error"
           />
-          {formErrors.barcode ? (
-            <HelperText type="error" visible testID="product-barcode-error">
-              {t(formErrors.barcode)}
-            </HelperText>
-          ) : null}
 
-          <Text variant="titleSmall">{t('inventory.products.unitLabel')}</Text>
+          <AppText variant="sectionTitle">{t('inventory.products.unitLabel')}</AppText>
           <View style={styles.chips}>
             {UNITS.map((entry) => (
               <SelectableChip
@@ -305,13 +308,13 @@ export default function ProductsScreen() {
             ))}
           </View>
           {formErrors.defaultUnit ? (
-            <HelperText type="error" visible>
+            <AppText variant="bodySecondary" color={theme.tokens.dangerText}>
               {t(formErrors.defaultUnit)}
-            </HelperText>
+            </AppText>
           ) : null}
 
           <View style={styles.priorityRow}>
-            <Text variant="titleSmall">{t('inventory.products.priorityLabel')}</Text>
+            <AppText variant="sectionTitle">{t('inventory.products.priorityLabel')}</AppText>
             <Switch
               testID="product-priority"
               value={isPriority}
@@ -327,150 +330,132 @@ export default function ProductsScreen() {
             />
           </View>
           {isPriority ? (
-            <>
-              <TextInput
-                testID="product-min-quantity"
-                mode="outlined"
-                label={t('inventory.products.minQuantityLabel')}
-                placeholder={t('inventory.products.minQuantityPlaceholder')}
-                value={minQuantity}
-                onChangeText={(value) => {
-                  setMinQuantity(value);
-                  setFormErrors((previous) => ({ ...previous, minQuantity: undefined }));
-                  setPageError(null);
-                }}
-                keyboardType="decimal-pad"
-                error={Boolean(formErrors.minQuantity)}
-              />
-              {formErrors.minQuantity ? (
-                <HelperText type="error" visible testID="product-min-quantity-error">
-                  {t(formErrors.minQuantity)}
-                </HelperText>
-              ) : (
-                <HelperText type="info" visible>
-                  {t('inventory.products.minQuantityHelper', { unit: t(unitLabelKey(unit)) })}
-                </HelperText>
-              )}
-            </>
+            <FormField
+              testID="product-min-quantity"
+              label={t('inventory.products.minQuantityLabel')}
+              placeholder={t('inventory.products.minQuantityPlaceholder')}
+              value={minQuantity}
+              onChangeText={(value) => {
+                setMinQuantity(value);
+                setFormErrors((previous) => ({ ...previous, minQuantity: undefined }));
+                setPageError(null);
+              }}
+              keyboardType="decimal-pad"
+              errorText={formErrors.minQuantity ? t(formErrors.minQuantity) : null}
+              errorTestID="product-min-quantity-error"
+              helperText={t('inventory.products.minQuantityHelper', {
+                unit: t(unitLabelKey(unit)),
+              })}
+            />
           ) : null}
 
-          <Button
+          <PillButton
             testID="product-save"
-            mode="contained"
+            variant="primary"
             onPress={onSave}
             loading={saving}
             disabled={saving}
           >
             {t('inventory.products.save')}
-          </Button>
-          <Button testID="product-cancel" mode="text" onPress={resetForm} disabled={saving}>
+          </PillButton>
+          <PillButton testID="product-cancel" variant="text" onPress={resetForm} disabled={saving}>
             {t('inventory.products.cancel')}
-          </Button>
-        </Surface>
+          </PillButton>
+        </AppCard>
       ) : null}
 
       {products.length === 0 ? (
-        <Surface elevation={1} style={styles.empty} testID="products-empty">
-          <Text variant="titleMedium">{t('inventory.products.emptyTitle')}</Text>
-          <Text variant="bodyMedium" style={styles.subtitle}>
-            {t('inventory.products.emptyBody')}
-          </Text>
-        </Surface>
+        <EmptyState
+          testID="products-empty"
+          title={t('inventory.products.emptyTitle')}
+          description={t('inventory.products.emptyBody')}
+        />
       ) : (
         <View style={styles.list}>
           {products.map((product) => (
-            <Card key={product.id} mode="outlined" testID={`product-${product.id}`}>
-              <Card.Content style={styles.cardContent}>
-                <Text variant="titleMedium">{product.name}</Text>
-                <Text variant="bodySmall" style={styles.subtitle}>
-                  {t(unitLabelKey(product.defaultUnit))}
-                  {product.barcode ? ` · ${product.barcode}` : ''}
-                </Text>
-                {product.isPriority && product.minQuantityMilli !== null ? (
-                  <Text testID={`product-priority-badge-${product.id}`} variant="labelMedium">
-                    {t('inventory.products.priorityBadge', {
-                      quantity: formatMilliToQuantity(product.minQuantityMilli),
-                      unit: t(unitLabelKey(product.defaultUnit)),
-                    })}
-                  </Text>
-                ) : null}
-                <View style={styles.cardActions}>
-                  <Button
-                    testID={`product-edit-${product.id}`}
-                    compact
-                    mode="text"
-                    onPress={() => openEdit(product)}
-                  >
-                    {t('inventory.products.edit')}
-                  </Button>
-                  <Button
-                    testID={`product-delete-${product.id}`}
-                    compact
-                    mode="text"
-                    textColor={theme.colors.error}
-                    onPress={() => {
-                      setDeletingId((current) => (current === product.id ? null : product.id));
-                      setPageError(null);
-                    }}
-                  >
-                    {t('inventory.products.delete')}
-                  </Button>
-                </View>
-                {deletingId === product.id ? (
-                  <View style={styles.confirm}>
-                    <Text variant="titleSmall">
-                      {t('inventory.products.deleteConfirm', { name: product.name })}
-                    </Text>
-                    <Text variant="bodySmall">{t('inventory.products.deleteConfirmBody')}</Text>
-                    <View style={styles.cardActions}>
-                      <Button
-                        testID="confirm-delete-product"
-                        mode="contained"
-                        buttonColor={theme.colors.error}
-                        textColor={theme.colors.onError}
-                        onPress={() => onDelete(product.id)}
-                      >
-                        {t('inventory.products.confirmDelete')}
-                      </Button>
-                      <Button
-                        testID="cancel-delete-product"
-                        mode="text"
-                        onPress={() => setDeletingId(null)}
-                      >
-                        {t('inventory.products.cancel')}
-                      </Button>
-                    </View>
+            <AppCard key={product.id} testID={`product-${product.id}`} style={styles.card}>
+              <AppText variant="itemTitle">{product.name}</AppText>
+              <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
+                {t(unitLabelKey(product.defaultUnit))}
+                {product.barcode ? ` · ${product.barcode}` : ''}
+              </AppText>
+              {product.isPriority && product.minQuantityMilli !== null ? (
+                <Badge
+                  tone="warning"
+                  label={t('inventory.products.priorityBadge', {
+                    quantity: formatMilliToQuantity(product.minQuantityMilli),
+                    unit: t(unitLabelKey(product.defaultUnit)),
+                  })}
+                  labelTestID={`product-priority-badge-${product.id}`}
+                />
+              ) : null}
+              <View style={styles.cardActions}>
+                <PillButton
+                  testID={`product-edit-${product.id}`}
+                  compact
+                  variant="text"
+                  onPress={() => openEdit(product)}
+                >
+                  {t('inventory.products.edit')}
+                </PillButton>
+                <PillButton
+                  testID={`product-delete-${product.id}`}
+                  compact
+                  variant="dangerText"
+                  onPress={() => {
+                    setDeletingId((current) => (current === product.id ? null : product.id));
+                    setPageError(null);
+                  }}
+                >
+                  {t('inventory.products.delete')}
+                </PillButton>
+              </View>
+              {deletingId === product.id ? (
+                <View style={styles.confirm}>
+                  <AppText variant="itemTitle">
+                    {t('inventory.products.deleteConfirm', { name: product.name })}
+                  </AppText>
+                  <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
+                    {t('inventory.products.deleteConfirmBody')}
+                  </AppText>
+                  <View style={styles.cardActions}>
+                    <PillButton
+                      testID="confirm-delete-product"
+                      variant="danger"
+                      onPress={() => onDelete(product.id)}
+                    >
+                      {t('inventory.products.confirmDelete')}
+                    </PillButton>
+                    <PillButton
+                      testID="cancel-delete-product"
+                      variant="text"
+                      onPress={() => setDeletingId(null)}
+                    >
+                      {t('inventory.products.cancel')}
+                    </PillButton>
                   </View>
-                ) : null}
-              </Card.Content>
-            </Card>
+                </View>
+              ) : null}
+            </AppCard>
           ))}
         </View>
       )}
-    </ScreenContainer>
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 4 },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  subtitle: { opacity: 0.75 },
-  form: { padding: 16, borderRadius: 16, gap: 10 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  alignStretch: { alignSelf: 'stretch' },
+  form: { gap: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   priorityRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: spacing.xs,
   },
-  empty: { padding: 20, borderRadius: 16, gap: 8 },
-  list: { gap: 12 },
-  cardContent: { gap: 6 },
-  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  confirm: { gap: 8, paddingTop: 4 },
+  list: { gap: spacing.sm },
+  card: { gap: spacing.xxs },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xxs },
+  confirm: { gap: spacing.xs, paddingTop: spacing.xxs },
 });

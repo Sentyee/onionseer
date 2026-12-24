@@ -2,11 +2,18 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Redirect, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { Button, Surface, Text, useTheme } from 'react-native-paper';
+import { IconButton } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
 import { useIsOnline } from '@/src/core/network/useIsOnline';
-import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
+import { AppCard } from '@/src/core/ui/AppCard';
+import { AppScreen } from '@/src/core/ui/AppScreen';
+import { AppText } from '@/src/core/ui/AppText';
+import { HeroHeader } from '@/src/core/ui/HeroHeader';
+import { PillButton } from '@/src/core/ui/PillButton';
+import { NoticeBanner } from '@/src/core/ui/StateViews';
+import { useAppTheme } from '@/src/core/ui/theme';
+import { spacing } from '@/src/core/ui/tokens';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
 import {
   SCANNER_BARCODE_TYPES,
@@ -44,7 +51,7 @@ function itemParamsForManual(
 export default function ScannerScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const theme = useTheme();
+  const theme = useAppTheme();
   const isOnline = useIsOnline();
   const activeHouseholdId = useSessionStore((state) => state.activeHouseholdId);
   const [permission, requestPermission] = useCameraPermissions();
@@ -105,9 +112,11 @@ export default function ScannerScreen() {
   const renderPermissionState = () => {
     if (!permission) {
       return (
-        <Surface elevation={1} style={styles.panel} testID="scanner-permission-loading">
-          <Text variant="bodyMedium">{t('common.loading')}</Text>
-        </Surface>
+        <AppCard testID="scanner-permission-loading">
+          <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
+            {t('common.loading')}
+          </AppText>
+        </AppCard>
       );
     }
     if (permission.granted) {
@@ -115,62 +124,62 @@ export default function ScannerScreen() {
     }
     const canAskAgain = permission.canAskAgain !== false;
     return (
-      <Surface
-        elevation={1}
-        style={styles.panel}
-        testID={canAskAgain ? 'scanner-permission' : 'scanner-permission-denied'}
-      >
-        <Text variant="titleMedium">
+      <AppCard testID={canAskAgain ? 'scanner-permission' : 'scanner-permission-denied'}>
+        <AppText variant="sectionTitle">
           {t(canAskAgain ? 'scanner.permissionTitle' : 'scanner.permissionDeniedTitle')}
-        </Text>
-        <Text variant="bodyMedium" style={styles.muted}>
+        </AppText>
+        <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
           {t(canAskAgain ? 'scanner.permissionBody' : 'scanner.permissionDeniedBody')}
-        </Text>
+        </AppText>
         {canAskAgain ? (
-          <Button
+          <PillButton
             testID="scanner-grant-permission"
-            mode="contained"
+            variant="primary"
             onPress={() => void requestPermission()}
           >
             {t('scanner.grantPermission')}
-          </Button>
+          </PillButton>
         ) : (
-          <Button
+          <PillButton
             testID="scanner-open-settings"
-            mode="contained"
+            variant="primary"
             onPress={() => void Linking.openSettings()}
           >
             {t('scanner.openSettings')}
-          </Button>
+          </PillButton>
         )}
-      </Surface>
+      </AppCard>
     );
   };
 
   const canRenderCamera = permission?.granted === true && phase === 'scanning';
 
   return (
-    <ScreenContainer>
-      <View style={styles.header}>
-        <Button testID="scanner-back" mode="text" onPress={() => router.back()}>
-          {t('scanner.back')}
-        </Button>
-        <Text variant="headlineSmall">{t('scanner.title')}</Text>
-        <Text variant="bodyMedium" style={styles.muted}>
-          {t('scanner.subtitle')}
-        </Text>
-        {!isOnline ? (
-          <Surface
-            elevation={0}
-            style={[styles.notice, { backgroundColor: theme.colors.secondaryContainer }]}
-          >
-            <Text variant="bodySmall" testID="scanner-offline-notice">
-              {t('scanner.offlineNotice')}
-            </Text>
-          </Surface>
-        ) : null}
-      </View>
-
+    <AppScreen
+      header={
+        <HeroHeader
+          title={t('scanner.title')}
+          subtitle={t('scanner.subtitle')}
+          actions={
+            <IconButton
+              testID="scanner-back"
+              icon="arrow-left"
+              iconColor={theme.tokens.onPrimary}
+              accessibilityLabel={t('scanner.back')}
+              onPress={() => router.back()}
+            />
+          }
+        >
+          {!isOnline ? (
+            <NoticeBanner
+              tone="info"
+              message={t('scanner.offlineNotice')}
+              testID="scanner-offline-notice"
+            />
+          ) : null}
+        </HeroHeader>
+      }
+    >
       {renderPermissionState()}
 
       {permission?.granted && phase !== 'camera_error' ? (
@@ -189,42 +198,40 @@ export default function ScannerScreen() {
             </View>
           ) : null}
           {phase === 'looking_up' ? (
-            <Surface elevation={1} style={styles.panel} testID="scanner-loading">
-              <Text variant="bodyMedium">{t(loaderKey)}</Text>
-            </Surface>
+            <AppCard testID="scanner-loading">
+              <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
+                {t(loaderKey)}
+              </AppText>
+            </AppCard>
           ) : null}
           {phase === 'invalid' ? (
-            <Surface elevation={1} style={styles.panel} testID="scanner-error">
-              <Text variant="bodyMedium">{t('scanner.invalidBarcode')}</Text>
-              <Button testID="scanner-rescan" mode="contained" onPress={rescan}>
+            <AppCard testID="scanner-error">
+              <AppText variant="body">{t('scanner.invalidBarcode')}</AppText>
+              <PillButton testID="scanner-rescan" variant="primary" onPress={rescan}>
                 {t('scanner.rescan')}
-              </Button>
-            </Surface>
+              </PillButton>
+            </AppCard>
           ) : null}
         </>
       ) : null}
 
       {permission?.granted && phase === 'camera_error' ? (
-        <Surface elevation={1} style={styles.panel} testID="scanner-camera-error">
-          <Text variant="bodyMedium">{t('scanner.cameraError')}</Text>
-          <Button testID="scanner-retry-camera" mode="contained" onPress={retryCamera}>
+        <AppCard testID="scanner-camera-error">
+          <AppText variant="body">{t('scanner.cameraError')}</AppText>
+          <PillButton testID="scanner-retry-camera" variant="primary" onPress={retryCamera}>
             {t('common.retry')}
-          </Button>
-        </Surface>
+          </PillButton>
+        </AppCard>
       ) : null}
-    </ScreenContainer>
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 4 },
-  muted: { opacity: 0.75 },
-  notice: { padding: 10, borderRadius: 12 },
-  panel: { padding: 16, borderRadius: 16, gap: 10, alignItems: 'center' },
   cameraBox: {
     height: 420,
-    borderRadius: 16,
+    borderRadius: spacing.md,
     overflow: 'hidden',
-    backgroundColor: '#000',
+    backgroundColor: '#000000',
   },
 });

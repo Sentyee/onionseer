@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
+import { AppText } from '@/src/core/ui/AppText';
+import { FormField } from '@/src/core/ui/FormField';
+import { PillButton } from '@/src/core/ui/PillButton';
+import { NoticeBanner } from '@/src/core/ui/StateViews';
+import { useAppTheme } from '@/src/core/ui/theme';
+import { spacing } from '@/src/core/ui/tokens';
 import type { FoodCatalogEntry } from '@/src/features/catalog/domain/catalog';
 import { getCatalogRepository } from '@/src/services';
 
@@ -32,6 +37,7 @@ export function CatalogFoodPicker({
   disabled = false,
 }: CatalogFoodPickerProps) {
   const { t, i18n } = useTranslation();
+  const theme = useAppTheme();
   const [query, setQuery] = useState('');
   const catalog = getCatalogRepository();
   const selectedFood = selectedFoodId ? catalog.getFood(selectedFoodId) : null;
@@ -45,38 +51,46 @@ export function CatalogFoodPicker({
 
   return (
     <View style={styles.section}>
-      <Text variant="titleSmall">{t('inventory.catalog.label')}</Text>
+      <AppText variant="sectionTitle">{t('inventory.catalog.label')}</AppText>
       {selectedFood ? (
         <View style={styles.selectedRow}>
-          <Text testID={`${testIDPrefix}-catalog-selected`} variant="bodyMedium">
+          <AppText
+            testID={`${testIDPrefix}-catalog-selected`}
+            variant="bodySecondary"
+            color={theme.tokens.text}
+          >
             {foodName(selectedFood)} ·{' '}
             {t(mode === 'auto' ? 'inventory.catalog.suggested' : 'inventory.catalog.manual')}
-          </Text>
-          <Button
+          </AppText>
+          <PillButton
             testID={`${testIDPrefix}-catalog-clear`}
+            variant="text"
             compact
-            mode="text"
             onPress={onClear}
             disabled={disabled}
           >
             {t('inventory.catalog.clear')}
-          </Button>
+          </PillButton>
         </View>
       ) : (
-        <Text testID={`${testIDPrefix}-catalog-selected`} variant="bodySmall" style={styles.muted}>
+        <AppText
+          testID={`${testIDPrefix}-catalog-selected`}
+          variant="bodySecondary"
+          color={theme.tokens.textMuted}
+        >
           {t('inventory.catalog.noCatalog')}
-        </Text>
+        </AppText>
       )}
       {catalogEmpty ? (
-        <HelperText type="info" visible testID={`${testIDPrefix}-catalog-empty`}>
-          {t('inventory.catalog.empty')}
-        </HelperText>
+        <NoticeBanner
+          tone="info"
+          testID={`${testIDPrefix}-catalog-empty`}
+          message={t('inventory.catalog.empty')}
+        />
       ) : (
         <>
-          <TextInput
+          <FormField
             testID={`${testIDPrefix}-catalog-search`}
-            mode="outlined"
-            dense
             label={t('inventory.catalog.searchPlaceholder')}
             value={query}
             onChangeText={setQuery}
@@ -85,18 +99,20 @@ export function CatalogFoodPicker({
             disabled={disabled}
           />
           {trimmedQuery.length > 0 && results.length === 0 ? (
-            <HelperText type="info" visible testID={`${testIDPrefix}-catalog-no-matches`}>
-              {t('inventory.catalog.noMatches')}
-            </HelperText>
+            <NoticeBanner
+              tone="info"
+              testID={`${testIDPrefix}-catalog-no-matches`}
+              message={t('inventory.catalog.noMatches')}
+            />
           ) : null}
           {results.length > 0 ? (
             <View style={styles.results}>
               {results.map((food) => (
-                <Button
+                <PillButton
                   key={food.id}
                   testID={`${testIDPrefix}-catalog-option-${food.id}`}
+                  variant="outline"
                   compact
-                  mode="outlined"
                   disabled={disabled}
                   onPress={() => {
                     onSelect(food);
@@ -104,7 +120,7 @@ export function CatalogFoodPicker({
                   }}
                 >
                   {foodName(food)}
-                </Button>
+                </PillButton>
               ))}
             </View>
           ) : null}
@@ -115,14 +131,13 @@ export function CatalogFoodPicker({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 6 },
+  section: { gap: spacing.xs },
   selectedRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
-    gap: 4,
+    gap: spacing.xxs,
   },
-  muted: { opacity: 0.75 },
-  results: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  results: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.xs },
 });

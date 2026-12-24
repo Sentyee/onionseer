@@ -1,7 +1,9 @@
 import { StyleSheet, View } from 'react-native';
-import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
+import { AppText } from '@/src/core/ui/AppText';
+import { useAppTheme } from '@/src/core/ui/theme';
+import { spacing } from '@/src/core/ui/tokens';
 import { FOOD_GROUPS, type FoodGroup } from '@/src/features/catalog/domain/catalog';
 import { foodGroupLabelKey } from '@/src/features/inventory/domain/labels';
 import { SelectableChip } from '@/src/features/inventory/ui/SelectableChip';
@@ -28,14 +30,19 @@ export function FoodGroupPicker({
   locked = false,
 }: FoodGroupPickerProps) {
   const { t } = useTranslation();
+  const theme = useAppTheme();
   const chipsDisabled = disabled || locked;
   return (
     <View style={styles.section}>
-      <Text variant="titleSmall">{t('inventory.foodGroup.label')}</Text>
+      <AppText variant="sectionTitle">{t('inventory.foodGroup.label')}</AppText>
       {locked ? (
-        <Text variant="bodySmall" style={styles.muted} testID={`${testIDPrefix}-food-group-locked`}>
+        <AppText
+          variant="bodySecondary"
+          color={theme.tokens.textMuted}
+          testID={`${testIDPrefix}-food-group-locked`}
+        >
           {t('inventory.foodGroup.derived')}
-        </Text>
+        </AppText>
       ) : null}
       <View style={styles.chips}>
         <SelectableChip
@@ -61,7 +68,6 @@ export function FoodGroupPicker({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 6 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  muted: { opacity: 0.75 },
+  section: { gap: spacing.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

@@ -1,10 +1,19 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, HelperText, Surface, Text, TextInput, useTheme } from 'react-native-paper';
+import { IconButton } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
-import { ScreenContainer } from '@/src/core/ui/ScreenContainer';
+import { AppCard } from '@/src/core/ui/AppCard';
+import { AppScreen } from '@/src/core/ui/AppScreen';
+import { AppText } from '@/src/core/ui/AppText';
+import { ExpiryCallout, type ExpiryCalloutTone } from '@/src/core/ui/ExpiryCallout';
+import { FormField } from '@/src/core/ui/FormField';
+import { HeroHeader } from '@/src/core/ui/HeroHeader';
+import { PillButton } from '@/src/core/ui/PillButton';
+import { NoticeBanner } from '@/src/core/ui/StateViews';
+import { useAppTheme } from '@/src/core/ui/theme';
+import { spacing } from '@/src/core/ui/tokens';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
 import type { FoodCatalogEntry, FoodGroup } from '@/src/features/catalog/domain/catalog';
 import { isFoodGroup } from '@/src/features/catalog/domain/catalog';
@@ -184,9 +193,9 @@ interface ItemFormProps {
 }
 
 function ItemForm({ mode }: ItemFormProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
-  const theme = useTheme();
+  const theme = useAppTheme();
   const params = useLocalSearchParams<{
     id?: string;
     productId?: string;
@@ -286,15 +295,28 @@ function ItemForm({ mode }: ItemFormProps) {
 
   if (itemMissing) {
     return (
-      <ScreenContainer>
-        <View style={styles.header}>
-          <Button testID="item-back" mode="text" onPress={() => router.back()}>
-            {t('inventory.item.back')}
-          </Button>
-          <Text variant="headlineSmall">{t('inventory.item.notFoundTitle')}</Text>
-          <Text variant="bodyMedium">{t('inventory.item.notFoundBody')}</Text>
-        </View>
-      </ScreenContainer>
+      <AppScreen
+        header={
+          <HeroHeader
+            title={t('inventory.item.notFoundTitle')}
+            actions={
+              <IconButton
+                testID="item-back"
+                icon="arrow-left"
+                iconColor={theme.tokens.onPrimary}
+                accessibilityLabel={t('inventory.item.back')}
+                onPress={() => router.back()}
+              />
+            }
+          />
+        }
+      >
+        <AppCard>
+          <AppText variant="body" color={theme.tokens.textMuted}>
+            {t('inventory.item.notFoundBody')}
+          </AppText>
+        </AppCard>
+      </AppScreen>
     );
   }
 
@@ -630,36 +652,71 @@ function ItemForm({ mode }: ItemFormProps) {
   };
 
   const canShowOrigin = effectiveExpirySource !== null;
+  const validEffectiveExpiry =
+    effectiveExpiresOn.length > 0 && isValidIsoCalendarDate(effectiveExpiresOn);
+  const effectiveExpiryStatus = describeExpiry(
+    validEffectiveExpiry ? effectiveExpiresOn : null,
+    nowIso,
+    household.timezone,
+  );
+  const expiryCalloutTone: ExpiryCalloutTone =
+    effectiveExpiryStatus.kind === 'expired' || effectiveExpiryStatus.kind === 'today'
+      ? 'danger'
+      : effectiveExpiryStatus.kind === 'in_days' && effectiveExpiryStatus.days <= 3
+        ? 'warning'
+        : 'success';
+  const expiryDateLabel = (() => {
+    if (!validEffectiveExpiry) {
+      return '';
+    }
+    const [year, month, day] = effectiveExpiresOn.split('-').map(Number);
+    return new Intl.DateTimeFormat(i18n.language.startsWith('en') ? 'en-GB' : 'es-ES', {
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(year, month - 1, day, 12)));
+  })();
 
   return (
-    <ScreenContainer>
-      <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <Button testID="item-back" mode="text" onPress={() => router.back()}>
-            {t('inventory.item.back')}
-          </Button>
-          <Text variant="labelMedium">{household.name}</Text>
-        </View>
-        <Text variant="headlineSmall">
-          {mode === 'create' ? t('inventory.item.newTitle') : t('inventory.item.editTitle')}
-        </Text>
-        <Text variant="bodyMedium" testID="item-location">
-          {t('inventory.item.locationLabel')}: {t(locationLabelKey(itemLocation))}
-        </Text>
-        {existingItem ? (
-          <Text testID="item-expiry-badge" variant="labelMedium">
-            {existingBadge ?? t('inventory.noExpiry')}
-          </Text>
-        ) : null}
-        {scanNotice ? (
-          <HelperText type="info" visible testID="item-scan-notice">
-            {t(`scanner.notices.${scanNotice}`)}
-          </HelperText>
-        ) : null}
-      </View>
-
-      <Surface elevation={1} style={styles.form}>
-        <Text variant="titleSmall">{t('inventory.item.kindLabel')}</Text>
+    <AppScreen
+      header={
+        <HeroHeader
+          title={mode === 'create' ? t('inventory.item.newTitle') : t('inventory.item.editTitle')}
+          subtitle={household.name}
+          actions={
+            <IconButton
+              testID="item-back"
+              icon="arrow-left"
+              iconColor={theme.tokens.onPrimary}
+              accessibilityLabel={t('inventory.item.back')}
+              onPress={() => router.back()}
+            />
+          }
+        >
+          <AppText variant="subtitle" color={theme.tokens.headerSubtitle} testID="item-location">
+            {t('inventory.item.locationLabel')}: {t(locationLabelKey(itemLocation))}
+          </AppText>
+          {existingItem ? (
+            <AppText
+              variant="subtitle"
+              color={theme.tokens.headerSubtitle}
+              testID="item-expiry-badge"
+            >
+              {existingBadge ?? t('inventory.noExpiry')}
+            </AppText>
+          ) : null}
+          {scanNotice ? (
+            <NoticeBanner
+              tone="info"
+              labelTestID="item-scan-notice"
+              message={t(`scanner.notices.${scanNotice}`)}
+            />
+          ) : null}
+        </HeroHeader>
+      }
+    >
+      <AppCard style={styles.form}>
+        <AppText variant="sectionTitle">{t('inventory.item.kindLabel')}</AppText>
         <View style={styles.chips}>
           {ITEM_KINDS.map((kind) => (
             <SelectableChip
@@ -673,14 +730,14 @@ function ItemForm({ mode }: ItemFormProps) {
           ))}
         </View>
         {fieldErrors.kind ? (
-          <HelperText type="error" visible testID="item-kind-error">
+          <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID="item-kind-error">
             {t(fieldErrors.kind)}
-          </HelperText>
+          </AppText>
         ) : null}
 
         {values.kind === 'INGREDIENT' ? (
           <View style={styles.section}>
-            <Text variant="titleSmall">{t('inventory.item.productLabel')}</Text>
+            <AppText variant="sectionTitle">{t('inventory.item.productLabel')}</AppText>
             <View style={styles.chips}>
               {products.map((product) => (
                 <SelectableChip
@@ -701,27 +758,26 @@ function ItemForm({ mode }: ItemFormProps) {
               />
             </View>
             {fieldErrors.product ? (
-              <HelperText type="error" visible testID="item-product-error">
+              <AppText
+                variant="bodySecondary"
+                color={theme.tokens.dangerText}
+                testID="item-product-error"
+              >
                 {t(fieldErrors.product)}
-              </HelperText>
+              </AppText>
             ) : null}
 
             {values.productId === null ? (
               <View style={styles.section}>
-                <TextInput
+                <FormField
                   testID="item-new-product-name"
-                  mode="outlined"
                   label={t('inventory.item.productNameLabel')}
                   placeholder={t('inventory.item.productNamePlaceholder')}
                   value={values.newProductName}
                   onChangeText={onNewProductNameChange}
-                  error={Boolean(fieldErrors.newProductName)}
+                  errorText={fieldErrors.newProductName ? t(fieldErrors.newProductName) : null}
+                  errorTestID="item-new-product-name-error"
                 />
-                {fieldErrors.newProductName ? (
-                  <HelperText type="error" visible testID="item-new-product-name-error">
-                    {t(fieldErrors.newProductName)}
-                  </HelperText>
-                ) : null}
                 <CatalogFoodPicker
                   testIDPrefix="item-new-product"
                   selectedFoodId={values.newProductCatalogFoodId ?? null}
@@ -740,13 +796,16 @@ function ItemForm({ mode }: ItemFormProps) {
                   disabled={saving}
                 />
                 {fieldErrors.newProductFoodGroup ? (
-                  <HelperText type="error" visible testID="item-new-product-food-group-error">
+                  <AppText
+                    variant="bodySecondary"
+                    color={theme.tokens.dangerText}
+                    testID="item-new-product-food-group-error"
+                  >
                     {t(fieldErrors.newProductFoodGroup)}
-                  </HelperText>
+                  </AppText>
                 ) : null}
-                <TextInput
+                <FormField
                   testID="item-new-product-barcode"
-                  mode="outlined"
                   label={t('inventory.item.productBarcodeLabel')}
                   value={values.newProductBarcode}
                   onChangeText={(value) =>
@@ -754,67 +813,50 @@ function ItemForm({ mode }: ItemFormProps) {
                   }
                   autoCapitalize="none"
                   autoCorrect={false}
-                  error={Boolean(fieldErrors.newProductBarcode)}
+                  errorText={
+                    fieldErrors.newProductBarcode ? t(fieldErrors.newProductBarcode) : null
+                  }
+                  errorTestID="item-new-product-barcode-error"
                 />
-                {fieldErrors.newProductBarcode ? (
-                  <HelperText type="error" visible testID="item-new-product-barcode-error">
-                    {t(fieldErrors.newProductBarcode)}
-                  </HelperText>
-                ) : null}
               </View>
             ) : null}
           </View>
         ) : (
           <View style={styles.section}>
-            <TextInput
+            <FormField
               testID="item-recipe-ref"
-              mode="outlined"
               label={t('inventory.item.recipeRefLabel')}
               placeholder={t('inventory.item.recipeRefPlaceholder')}
               value={values.recipeRef}
               onChangeText={(value) => updateField('recipeRef', value, 'recipeRef')}
-              error={Boolean(fieldErrors.recipeRef)}
+              errorText={fieldErrors.recipeRef ? t(fieldErrors.recipeRef) : null}
+              errorTestID="item-recipe-ref-error"
             />
-            {fieldErrors.recipeRef ? (
-              <HelperText type="error" visible testID="item-recipe-ref-error">
-                {t(fieldErrors.recipeRef)}
-              </HelperText>
-            ) : null}
-            <TextInput
+            <FormField
               testID="item-portions"
-              mode="outlined"
               label={t('inventory.item.portionsLabel')}
               placeholder={t('inventory.item.portionsPlaceholder')}
               value={values.portions}
               onChangeText={(value) => updateField('portions', value, 'portions')}
               keyboardType="number-pad"
-              error={Boolean(fieldErrors.portions)}
+              errorText={fieldErrors.portions ? t(fieldErrors.portions) : null}
+              errorTestID="item-portions-error"
             />
-            {fieldErrors.portions ? (
-              <HelperText type="error" visible testID="item-portions-error">
-                {t(fieldErrors.portions)}
-              </HelperText>
-            ) : null}
           </View>
         )}
 
-        <TextInput
+        <FormField
           testID="item-quantity"
-          mode="outlined"
           label={t('inventory.item.quantityLabel')}
           placeholder={t('inventory.item.quantityPlaceholder')}
           value={values.quantity}
           onChangeText={(value) => updateField('quantity', value, 'quantity')}
           keyboardType="decimal-pad"
-          error={Boolean(fieldErrors.quantity)}
+          errorText={fieldErrors.quantity ? t(fieldErrors.quantity) : null}
+          errorTestID="item-quantity-error"
         />
-        {fieldErrors.quantity ? (
-          <HelperText type="error" visible testID="item-quantity-error">
-            {t(fieldErrors.quantity)}
-          </HelperText>
-        ) : null}
 
-        <Text variant="titleSmall">{t('inventory.item.unitLabel')}</Text>
+        <AppText variant="sectionTitle">{t('inventory.item.unitLabel')}</AppText>
         <View style={styles.chips}>
           {UNITS.map((unit: Unit) => (
             <SelectableChip
@@ -828,12 +870,12 @@ function ItemForm({ mode }: ItemFormProps) {
           ))}
         </View>
         {fieldErrors.unit ? (
-          <HelperText type="error" visible>
+          <AppText variant="bodySecondary" color={theme.tokens.dangerText}>
             {t(fieldErrors.unit)}
-          </HelperText>
+          </AppText>
         ) : null}
 
-        <Text variant="titleSmall">{t('inventory.item.stateLabel')}</Text>
+        <AppText variant="sectionTitle">{t('inventory.item.stateLabel')}</AppText>
         <View style={styles.chips}>
           {ITEM_STATES.map((state: ItemState) => (
             <SelectableChip
@@ -847,48 +889,47 @@ function ItemForm({ mode }: ItemFormProps) {
           ))}
         </View>
         {fieldErrors.state ? (
-          <HelperText type="error" visible>
+          <AppText variant="bodySecondary" color={theme.tokens.dangerText}>
             {t(fieldErrors.state)}
-          </HelperText>
+          </AppText>
         ) : null}
 
-        <TextInput
+        {validEffectiveExpiry ? (
+          <ExpiryCallout
+            testID="item-expiry-callout"
+            tone={expiryCalloutTone}
+            heading={t('inventory.item.expiryEstimateTitle')}
+            dateLabel={expiryDateLabel}
+            helper={t('inventory.item.expiryEstimateHint')}
+          />
+        ) : null}
+
+        <FormField
           testID="item-purchased-on"
-          mode="outlined"
           label={t('inventory.item.purchasedOnLabel')}
           placeholder={t('inventory.item.datePlaceholder')}
           value={values.purchasedOn}
           onChangeText={(value) => updateField('purchasedOn', value, 'purchasedOn')}
           autoCapitalize="none"
           autoCorrect={false}
-          error={Boolean(fieldErrors.purchasedOn)}
+          errorText={fieldErrors.purchasedOn ? t(fieldErrors.purchasedOn) : null}
+          errorTestID="item-purchased-on-error"
         />
-        {fieldErrors.purchasedOn ? (
-          <HelperText type="error" visible testID="item-purchased-on-error">
-            {t(fieldErrors.purchasedOn)}
-          </HelperText>
-        ) : null}
 
-        <TextInput
+        <FormField
           testID="item-printed-expiry"
-          mode="outlined"
           label={t('inventory.item.printedExpiryLabel')}
           placeholder={t('inventory.item.datePlaceholder')}
           value={values.printedExpiry}
           onChangeText={(value) => updateField('printedExpiry', value, 'printedExpiry')}
           autoCapitalize="none"
           autoCorrect={false}
-          error={Boolean(fieldErrors.printedExpiry)}
+          errorText={fieldErrors.printedExpiry ? t(fieldErrors.printedExpiry) : null}
+          errorTestID="item-printed-expiry-error"
         />
-        {fieldErrors.printedExpiry ? (
-          <HelperText type="error" visible testID="item-printed-expiry-error">
-            {t(fieldErrors.printedExpiry)}
-          </HelperText>
-        ) : null}
 
-        <TextInput
+        <FormField
           testID="item-expires-on"
-          mode="outlined"
           label={t('inventory.item.expiresOnLabel')}
           placeholder={t('inventory.item.datePlaceholder')}
           value={effectiveExpiresOn}
@@ -898,32 +939,37 @@ function ItemForm({ mode }: ItemFormProps) {
           }}
           autoCapitalize="none"
           autoCorrect={false}
-          error={Boolean(fieldErrors.expiresOn)}
+          errorText={fieldErrors.expiresOn ? t(fieldErrors.expiresOn) : null}
+          errorTestID="item-expires-on-error"
         />
-        {fieldErrors.expiresOn ? (
-          <HelperText type="error" visible testID="item-expires-on-error">
-            {t(fieldErrors.expiresOn)}
-          </HelperText>
-        ) : null}
+
         {canShowOrigin ? (
-          <Text testID="item-expiry-origin" variant="bodySmall">
+          <AppText
+            testID="item-expiry-origin"
+            variant="bodySecondary"
+            color={theme.tokens.textMuted}
+          >
             {t('inventory.item.expiryOriginLabel')}:{' '}
             {t(expirySourceLabelKey(effectiveExpirySource))}
-          </Text>
+          </AppText>
         ) : null}
         {showMissingExpiry ? (
-          <HelperText type="error" visible testID="item-expiry-missing">
+          <AppText
+            variant="bodySecondary"
+            color={theme.tokens.dangerText}
+            testID="item-expiry-missing"
+          >
             {t(
               previewExpiry.status === 'missing' && previewExpiry.reason === 'missing_timestamp'
                 ? 'inventory.item.expiryMissingTimestamp'
                 : 'inventory.item.expiryMissingRule',
             )}
-          </HelperText>
+          </AppText>
         ) : null}
         {expiryTouched && (mode === 'create' || existingItem?.expirySource !== 'USER') ? (
-          <Button
+          <PillButton
             testID="item-expiry-recalculate"
-            mode="text"
+            variant="text"
             compact
             onPress={() => {
               setExpiryTouched(false);
@@ -932,79 +978,87 @@ function ItemForm({ mode }: ItemFormProps) {
             disabled={saving}
           >
             {t('inventory.item.expiryRecalculate')}
-          </Button>
+          </PillButton>
         ) : null}
 
-        <Text testID="item-food-safety" variant="bodySmall" style={styles.muted}>
+        <AppText variant="bodySecondary" color={theme.tokens.textMuted} testID="item-food-safety">
           {t('inventory.item.foodSafety')}
-        </Text>
+        </AppText>
 
         {submitError ? (
-          <HelperText type="error" visible testID="item-submit-error">
+          <AppText
+            variant="bodySecondary"
+            color={theme.tokens.dangerText}
+            testID="item-submit-error"
+          >
             {t(submitError)}
-          </HelperText>
+          </AppText>
         ) : null}
 
-        <Button
+        <PillButton
           testID="item-save"
-          mode="contained"
+          variant="primary"
           onPress={onSave}
           loading={saving}
           disabled={saving}
         >
           {saving ? t('inventory.item.saving') : t('inventory.item.save')}
-        </Button>
-        <Button testID="item-cancel" mode="text" onPress={() => router.back()} disabled={saving}>
+        </PillButton>
+        <PillButton
+          testID="item-cancel"
+          variant="text"
+          onPress={() => router.back()}
+          disabled={saving}
+        >
           {t('inventory.item.cancel')}
-        </Button>
-      </Surface>
+        </PillButton>
+      </AppCard>
 
       {mode === 'edit' ? (
-        <Surface elevation={1} style={styles.form}>
+        <AppCard style={styles.form}>
           {existingItem && existingItem.state === 'THAWED' ? (
-            <Surface
-              elevation={0}
-              testID="item-thawed-notice"
-              style={[styles.notice, { backgroundColor: theme.colors.secondaryContainer }]}
-            >
-              <Text variant="bodyMedium">{t('inventory.item.thawedNotice')}</Text>
+            <View style={styles.section}>
+              <NoticeBanner
+                tone="info"
+                testID="item-thawed-notice"
+                message={t('inventory.item.thawedNotice')}
+              />
               {existingItem.location === 'FREEZER' ? (
-                <Button
+                <PillButton
                   testID="item-move-fridge"
-                  mode="contained-tonal"
+                  variant="tonal"
                   onPress={() => onMove('FRIDGE')}
                 >
                   {t('inventory.item.moveToFridge')}
-                </Button>
+                </PillButton>
               ) : null}
-            </Surface>
+            </View>
           ) : null}
 
           {existingItem &&
           existingItem.state === 'SEALED' &&
           existingItem.location !== 'FREEZER' ? (
-            <Button testID="item-open" mode="outlined" onPress={onOpenItem}>
+            <PillButton testID="item-open" variant="outline" onPress={onOpenItem}>
               {t('inventory.item.openButton')}
-            </Button>
+            </PillButton>
           ) : null}
 
           {existingItem &&
           existingItem.location === 'FREEZER' &&
           existingItem.state !== 'THAWED' ? (
-            <Button testID="item-thaw" mode="outlined" onPress={onThawItem}>
+            <PillButton testID="item-thaw" variant="outline" onPress={onThawItem}>
               {t('inventory.item.thawButton')}
-            </Button>
+            </PillButton>
           ) : null}
 
-          <Button testID="item-consume" mode="outlined" onPress={toggleConsume}>
+          <PillButton testID="item-consume" variant="outline" onPress={toggleConsume}>
             {t('inventory.item.consumeButton')}
-          </Button>
+          </PillButton>
           {consumeOpen ? (
             <View style={styles.confirm}>
-              <Text variant="titleSmall">{t('inventory.item.consumeTitle')}</Text>
-              <TextInput
+              <AppText variant="itemTitle">{t('inventory.item.consumeTitle')}</AppText>
+              <FormField
                 testID="item-consume-quantity"
-                mode="outlined"
                 label={t('inventory.item.quantityLabel')}
                 value={consumeQuantity}
                 onChangeText={(value) => {
@@ -1013,31 +1067,30 @@ function ItemForm({ mode }: ItemFormProps) {
                   setActionError(null);
                 }}
                 keyboardType="decimal-pad"
-                error={consumeError !== null}
+                errorText={consumeError ? t(consumeError) : null}
+                errorTestID="item-consume-error"
               />
-              {consumeError ? (
-                <HelperText type="error" visible testID="item-consume-error">
-                  {t(consumeError)}
-                </HelperText>
-              ) : null}
-              <Button testID="confirm-consume-item" mode="contained" onPress={onConsume}>
+              <PillButton testID="confirm-consume-item" variant="primary" onPress={onConsume}>
                 {t('inventory.item.consumeConfirm')}
-              </Button>
-              <Button testID="cancel-consume" mode="text" onPress={() => setConsumeOpen(false)}>
+              </PillButton>
+              <PillButton
+                testID="cancel-consume"
+                variant="text"
+                onPress={() => setConsumeOpen(false)}
+              >
                 {t('inventory.item.cancel')}
-              </Button>
+              </PillButton>
             </View>
           ) : null}
 
-          <Button testID="item-discard" mode="outlined" onPress={toggleDiscard}>
+          <PillButton testID="item-discard" variant="outline" onPress={toggleDiscard}>
             {t('inventory.item.discardButton')}
-          </Button>
+          </PillButton>
           {discardOpen ? (
             <View style={styles.confirm}>
-              <Text variant="titleSmall">{t('inventory.item.discardTitle')}</Text>
-              <TextInput
+              <AppText variant="itemTitle">{t('inventory.item.discardTitle')}</AppText>
+              <FormField
                 testID="item-discard-quantity"
-                mode="outlined"
                 label={t('inventory.item.quantityLabel')}
                 value={discardQuantity}
                 onChangeText={(value) => {
@@ -1046,16 +1099,11 @@ function ItemForm({ mode }: ItemFormProps) {
                   setActionError(null);
                 }}
                 keyboardType="decimal-pad"
-                error={discardQuantityError !== null}
+                errorText={discardQuantityError ? t(discardQuantityError) : null}
+                errorTestID="item-discard-quantity-error"
               />
-              {discardQuantityError ? (
-                <HelperText type="error" visible testID="item-discard-quantity-error">
-                  {t(discardQuantityError)}
-                </HelperText>
-              ) : null}
-              <TextInput
+              <FormField
                 testID="item-discard-reason"
-                mode="outlined"
                 label={t('inventory.item.discardReasonLabel')}
                 placeholder={t('inventory.item.discardReasonPlaceholder')}
                 value={discardReason}
@@ -1064,25 +1112,25 @@ function ItemForm({ mode }: ItemFormProps) {
                   setDiscardReasonError(null);
                   setActionError(null);
                 }}
-                error={discardReasonError !== null}
+                errorText={discardReasonError ? t(discardReasonError) : null}
+                errorTestID="item-discard-reason-error"
               />
-              {discardReasonError ? (
-                <HelperText type="error" visible testID="item-discard-reason-error">
-                  {t(discardReasonError)}
-                </HelperText>
-              ) : null}
-              <Button testID="confirm-discard-item" mode="contained" onPress={onDiscard}>
+              <PillButton testID="confirm-discard-item" variant="danger" onPress={onDiscard}>
                 {t('inventory.item.discardConfirm')}
-              </Button>
-              <Button testID="cancel-discard" mode="text" onPress={() => setDiscardOpen(false)}>
+              </PillButton>
+              <PillButton
+                testID="cancel-discard"
+                variant="text"
+                onPress={() => setDiscardOpen(false)}
+              >
                 {t('inventory.item.cancel')}
-              </Button>
+              </PillButton>
             </View>
           ) : null}
 
-          <Button
+          <PillButton
             testID="item-move"
-            mode="outlined"
+            variant="outline"
             onPress={() => {
               setMoveOpen((open) => !open);
               setDeletingOpen(false);
@@ -1092,37 +1140,40 @@ function ItemForm({ mode }: ItemFormProps) {
             }}
           >
             {t('inventory.item.moveButton')}
-          </Button>
+          </PillButton>
           {moveOpen ? (
             <View style={styles.confirm}>
-              <Text variant="titleSmall">{t('inventory.item.moveTitle')}</Text>
+              <AppText variant="itemTitle">{t('inventory.item.moveTitle')}</AppText>
               {existingItem?.state === 'THAWED' ? (
-                <Text testID="item-refreeze-warning" variant="bodySmall">
+                <AppText
+                  testID="item-refreeze-warning"
+                  variant="bodySecondary"
+                  color={theme.tokens.dangerText}
+                >
                   {t('inventory.item.refreezeWarning')}
-                </Text>
+                </AppText>
               ) : null}
               <View style={styles.chips}>
                 {LOCATIONS.filter((candidate) => candidate !== itemLocation).map((candidate) => (
-                  <Button
+                  <PillButton
                     key={candidate}
                     testID={`move-to-${candidate}`}
-                    mode="contained-tonal"
+                    variant="tonal"
                     onPress={() => onMove(candidate)}
                   >
                     {t('inventory.item.moveTo', { location: t(locationLabelKey(candidate)) })}
-                  </Button>
+                  </PillButton>
                 ))}
               </View>
-              <Button testID="cancel-move" mode="text" onPress={() => setMoveOpen(false)}>
+              <PillButton testID="cancel-move" variant="text" onPress={() => setMoveOpen(false)}>
                 {t('inventory.item.cancel')}
-              </Button>
+              </PillButton>
             </View>
           ) : null}
 
-          <Button
+          <PillButton
             testID="item-delete"
-            mode="outlined"
-            textColor={theme.colors.error}
+            variant="dangerText"
             onPress={() => {
               setDeletingOpen((open) => !open);
               setMoveOpen(false);
@@ -1132,38 +1183,38 @@ function ItemForm({ mode }: ItemFormProps) {
             }}
           >
             {t('inventory.item.deleteButton')}
-          </Button>
+          </PillButton>
           {deletingOpen ? (
             <View style={styles.confirm}>
-              <Text variant="titleSmall">{t('inventory.item.deleteConfirmTitle')}</Text>
-              <Text variant="bodyMedium">{t('inventory.item.deleteConfirmBody')}</Text>
-              <Button
-                testID="confirm-delete-item"
-                mode="contained"
-                buttonColor={theme.colors.error}
-                textColor={theme.colors.onError}
-                onPress={onDelete}
-              >
+              <AppText variant="itemTitle">{t('inventory.item.deleteConfirmTitle')}</AppText>
+              <AppText variant="body" color={theme.tokens.textMuted}>
+                {t('inventory.item.deleteConfirmBody')}
+              </AppText>
+              <PillButton testID="confirm-delete-item" variant="danger" onPress={onDelete}>
                 {t('inventory.item.confirmDelete')}
-              </Button>
-              <Button
+              </PillButton>
+              <PillButton
                 testID="cancel-delete-item"
-                mode="text"
+                variant="text"
                 onPress={() => setDeletingOpen(false)}
               >
                 {t('inventory.item.cancel')}
-              </Button>
+              </PillButton>
             </View>
           ) : null}
 
           {actionError ? (
-            <HelperText type="error" visible testID="item-action-error">
+            <AppText
+              variant="bodySecondary"
+              color={theme.tokens.dangerText}
+              testID="item-action-error"
+            >
               {t(actionError)}
-            </HelperText>
+            </AppText>
           ) : null}
-        </Surface>
+        </AppCard>
       ) : null}
-    </ScreenContainer>
+    </AppScreen>
   );
 }
 
@@ -1176,17 +1227,8 @@ export function ItemEditScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 4 },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  form: { padding: 16, borderRadius: 16, gap: 10 },
-  section: { gap: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  confirm: { gap: 8, paddingVertical: 4 },
-  notice: { padding: 12, borderRadius: 12, gap: 8 },
-  muted: { opacity: 0.75 },
+  form: { gap: spacing.sm },
+  section: { gap: spacing.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  confirm: { gap: spacing.xs, paddingVertical: spacing.xxs },
 });

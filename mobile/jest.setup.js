@@ -36,6 +36,12 @@ jest.mock('expo-crypto', () => ({
   ),
 }));
 
+jest.mock('expo-font', () => ({
+  useFonts: jest.fn(() => [true, null]),
+  loadAsync: jest.fn(async () => {}),
+  isLoaded: jest.fn(() => true),
+}));
+
 jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: jest.fn(async () => true),
   hideAsync: jest.fn(async () => true),

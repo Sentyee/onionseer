@@ -17,6 +17,8 @@ export default function AppLayout() {
       <Stack.Screen name="scan" />
       <Stack.Screen name="products" />
       <Stack.Screen name="shopping" />
+      <Stack.Screen name="settings" />
+      <Stack.Screen name="licenses" />
       <Stack.Screen name="notifications" />
     </Stack>
   );
