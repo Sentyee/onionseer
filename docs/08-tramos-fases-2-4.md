@@ -155,7 +155,7 @@ Endpoints bajo `/api/v1/households/{hid}/sync`, con `HouseholdAccess` (hogar aje
 ### Regla y ciclo de vida del automático
 - Debe existir un `AUTO_PRIORITY` pendiente si y solo si el producto está activo, es prioritario y `stock < minQuantity`.
 - Cantidad = `minQuantity - stock`; unidad = `defaultUnit`; nombre = nombre del producto; `source = AUTO_PRIORITY`; `status = PENDING`.
-- Si hay un pendiente no automático del mismo producto (`MANUAL`; en Fase 6 también `RECIPE`/`DIET_SUGGESTION`), manda el manual y no se crea ni actualiza el automático. El índice único parcial garantiza un solo pendiente por producto.
+- Si hay un pendiente no automático del mismo producto (`MANUAL`; `DIET_SUGGESTION` en Fase 6; `RECIPE` reservado sin uso), manda el manual y no se crea ni actualiza el automático. El índice único parcial garantiza un solo pendiente por producto.
 - Si el automático existe y cambia el stock por debajo del mínimo, se actualiza su cantidad conservando el UUID. Si el stock llega al mínimo, el producto deja de ser prioritario o se borra, el automático pendiente se borra (lógico si ya se sincronizó; físico si nunca salió).
 - Editar un `AUTO_PRIORITY` (nombre o cantidad) lo convierte en `MANUAL` para que el recálculo no pise la edición.
 - Borrar un automático no lo recrea en el acto; sí en el siguiente cambio de stock/prioridad o al pulsar "recalcular".

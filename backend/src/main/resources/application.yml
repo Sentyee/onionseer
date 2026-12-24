@@ -71,3 +71,64 @@ barcodes:
     positive-ttl: ${BARCODES_CACHE_POSITIVE_TTL:24h}
     negative-ttl: ${BARCODES_CACHE_NEGATIVE_TTL:1h}
     max-size: ${BARCODES_CACHE_MAX_SIZE:10000}
+
+nutrition:
+  # Configuración versionada de la dieta equilibrada (referencia tipo plato saludable).
+  # La app la cachea en SQLite para calcular sin red; no es una tabla de la base de datos.
+  version: ${NUTRITION_CONFIG_VERSION:1}
+  updated-at: ${NUTRITION_CONFIG_UPDATED_AT:2026-01-01T00:00:00Z}
+  groups:
+    - group: FRUTA
+      weekly-target-rations: 14
+      serving:
+        grams: 120
+        milliliters: 120
+        units: 1
+    - group: VERDURA
+      weekly-target-rations: 21
+      serving:
+        grams: 150
+        milliliters: 150
+        units: 1
+    - group: PROTEINA
+      weekly-target-rations: 7
+      serving:
+        grams: 100
+        milliliters: 100
+        units: 1
+    - group: CEREAL
+      weekly-target-rations: 14
+      serving:
+        grams: 60
+        milliliters: 60
+        units: 1
+    - group: LEGUMBRE
+      weekly-target-rations: 4
+      serving:
+        grams: 70
+        milliliters: 70
+        units: 1
+    - group: LACTEO
+      weekly-target-rations: 7
+      serving:
+        grams: 250
+        milliliters: 250
+        units: 1
+    - group: GRASA
+      weekly-target-rations: 7
+      serving:
+        grams: 15
+        milliliters: 15
+        units: 1
+    - group: PLATO_PREPARADO
+      weekly-target-rations: 3
+      serving:
+        grams: 300
+        milliliters: 300
+        units: 1
+    - group: OTROS
+      weekly-target-rations: 0
+      serving:
+        grams: 100
+        milliliters: 100
+        units: 1

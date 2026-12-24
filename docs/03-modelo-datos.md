@@ -20,7 +20,7 @@
 | `household_members` | household_id, user_id (PK compuesta), role (ADMIN/MEMBER), joined_at |
 | `household_invitations` | household_id, code (10 caracteres, único, mayúsculas), expires_at (7 días por defecto), created_by, used_at, used_by, created_at |
 
-Las alergias se guardan por usuario; al recomendar recetas se usa la UNIÓN de las alergias de todos los miembros del hogar. `diet_type` admite `NULL` y no tiene CHECK porque los valores no están definidos.
+Las alergias se guardan por usuario. Al descartarse las recetas en la Fase 6, ni las alergias ni `diet_type` se usan para filtrar recomendaciones; `diet_type` sigue admitiendo `NULL` y sin CHECK porque sus valores permanecen sin definir.
 
 ## Catálogo global (solo lectura, sincronizado a la app)
 | Tabla | Campos principales |
@@ -51,9 +51,9 @@ Valores: `location` PANTRY|FRIDGE|FREEZER; `state` SEALED|OPENED|THAWED; `kind` 
 |---|---|
 | `shopping_items` | product_id (opcional), name, quantity, unit, source, status, added_by, bought_by, bought_at, created_at, updated_at, updated_by, deleted_at |
 
-`source`: AUTO_PRIORITY|MANUAL|RECIPE|DIET_SUGGESTION. `status`: PENDING|BOUGHT.
+`source`: AUTO_PRIORITY|MANUAL|RECIPE|DIET_SUGGESTION. `status`: PENDING|BOUGHT. `RECIPE` queda reservado sin uso tras descartar las recetas; `DIET_SUGGESTION` se usa en la Fase 6 (dieta equilibrada).
 
-Implementación (`V8__shopping_list.sql`, tramo 4b): tabla sincronizada con UUID generado por el cliente, FK de hogar y FK compuesta `(product_id, household_id)` a `products`; `added_by`/`bought_by`/`updated_by` con `ON DELETE SET NULL`; índice `(household_id, updated_at)` para el pull. `quantity > 0`, `BOUGHT` exige `bought_at` y `PENDING` lo prohíbe; `AUTO_PRIORITY` exige `product_id`. El índice único parcial `uq_shopping_items_pending_product (product_id) WHERE status = 'PENDING' AND deleted_at IS NULL` impide dos pendientes del mismo producto (manual, automático o futuro RECIPE), y al pasar a `BOUGHT` libera el producto para que el recálculo cree el automático del resto si sigue faltando stock.
+Implementación (`V8__shopping_list.sql`, tramo 4b): tabla sincronizada con UUID generado por el cliente, FK de hogar y FK compuesta `(product_id, household_id)` a `products`; `added_by`/`bought_by`/`updated_by` con `ON DELETE SET NULL`; índice `(household_id, updated_at)` para el pull. `quantity > 0`, `BOUGHT` exige `bought_at` y `PENDING` lo prohíbe; `AUTO_PRIORITY` exige `product_id`. El índice único parcial `uq_shopping_items_pending_product (product_id) WHERE status = 'PENDING' AND deleted_at IS NULL` impide dos pendientes del mismo producto (manual, automático o de dieta), y al pasar a `BOUGHT` libera el producto para que el recálculo cree el automático del resto si sigue faltando stock.
 
 **Stock y recálculo:** `stock(producto)` es la suma de `quantity` de lotes activos (`deleted_at IS NULL`) `INGREDIENTE` cuya `unit` sea exactamente `product.default_unit`, en todas las ubicaciones (sin conversiones G↔KG ni ML↔L). Si un ítem tiene `product_id`, su unidad debe ser la unidad por defecto del producto. Debe existir un `AUTO_PRIORITY` pendiente si y solo si el producto está activo, es prioritario y `stock < min_quantity`; su cantidad es el déficit y conserva el UUID mientras solo cambie el stock. Un pendiente no automático del mismo producto (p. ej. `MANUAL`) manda y bloquea la creación/actualización del automático; editar un `AUTO_PRIORITY` lo convierte en `MANUAL`. `BOUGHT` es historial de solo lectura (ni edición ni borrado). El servidor recalcula en la misma transacción tras las mutaciones REST de inventario/producto (`upsert`/`delete`/`consume`/`discard` de lote y `upsert`/`delete` de producto), tras `buy` y con `refresh`; `move`/`open`/`thaw`, los PUT/DELETE manuales y el push de sync no recalculan. El borrado de producto (también desde sync) cancela los automáticos pendientes de ese producto y deja los manuales como snapshot. La compra marca el ítem `BOUGHT` con auditoría, crea el producto si hace falta, ingresa un lote `INGREDIENTE` `SEALED` con movimiento `ADD` y recalcula para crear un nuevo automático por el déficit restante. En la app, el dominio puro y la transacción compartida inventario+lista implementan la misma regla (migración Drizzle `0004`).
 
@@ -67,10 +67,9 @@ Implementación (`V8__shopping_list.sql`, tramo 4b): tabla sincronizada con UUID
 
 `price_observations` se rellena SOLO al confirmar el ticket. El precio normalizado (por kg, litro o unidad) permite comparar "1 L" con "pack de 6 x 1 L".
 
-## Recetas y notificaciones
+## Notificaciones
 | Tabla | Campos principales |
 |---|---|
-| `recipe_cache` | provider, external_id, locale, payload (JSONB), fetched_at — planificado Fase 6, no implementado |
 | `notification_preferences` | user_id + household_id (PK), days_before_default (por defecto 3), daily_summary (por defecto false), summary_time (por defecto 09:00), created_at, updated_at |
 | `notification_log` | id, user_id, household_id, item_id (NULL para resumen diario), kind (EXPIRING/DAILY_SUMMARY), sent_on (fecha local del hogar), created_at; unicidad por usuario/lote/tipo/día y por usuario/tipo/día para el resumen |
 
@@ -79,6 +78,9 @@ Las notificaciones de caducidad se envían por usuario destinatario (cada miembr
 Implementación (V7, tramo 3c): `notification_preferences` tiene PK `(user_id, household_id)`, `summary_time VARCHAR(5)` con CHECK `HH:mm` y FK en cascada con usuario/hogar. `notification_log` guarda `kind` con CHECK, `item_id` obligatorio en `EXPIRING` y `NULL` en `DAILY_SUMMARY`, y usa índices únicos parciales `(user_id, household_id, item_id, sent_on) WHERE kind = 'EXPIRING'` y `(user_id, household_id, sent_on) WHERE kind = 'DAILY_SUMMARY'`. `device_tokens` mantiene el único `(user_id, fcm_token)` y el endpoint de alta hace upsert de `last_seen`.
 
 Los objetivos nutricionales por grupo de alimentos son configuración del backend, no tabla.
+
+## Dieta equilibrada (Fase 6, planificada; no implementada)
+No hay tablas nuevas en el backend: el análisis por grupos se calcula desde `inventory_movements` (`CONSUME`), `inventory_items` (incluidos `PREPARED_DISH`/`portions`), `products` y `food_catalog`/`food_group`, con los objetivos y equivalencias de raciones en configuración (`nutrition.*`). En la app la configuración se cachea en SQLite para calcular offline; las sugerencias de compra usan `shopping_items.source = DIET_SUGGESTION`. El borrador de `recipe_cache` se descartó al retirar las recetas y el proveedor externo. Ver `docs/11-fase-6-tramos.md`.
 
 ## Códigos de barras y caché (Fase 5, tramo 5a)
 No hay tabla nueva para el catálogo de Open Food Facts: la consulta por código de barras (`GET /api/v1/barcodes/{code}`) se resuelve con un proveedor externo detrás de `BarcodeProductProvider` (`OpenFoodFactsBarcodeProvider`, API v3) y una caché Caffeine en memoria en el backend (clave por código; TTL para encontrados y para no encontrados, tamaño máximo y timeouts configurables por entorno; los errores del proveedor no se cachean). El mapeo de `categories_tags` de OFF a `food_group` y, cuando es claro, a un alimento concreto del catálogo es determinista (`OffCategoryMapper` + `CatalogFoodMatcher`) y nunca inventa datos. Los productos del hogar siguen guardando solo `barcode` (ya existía desde `V4`) y `food_group` opcional.

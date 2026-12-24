@@ -4,7 +4,7 @@ El MVP son las fases 0 a 4 más una versión reducida de la 9. Las fases 7 y 8 s
 
 Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 
-**Estado:** Fases 0–5 completadas. Siguiente: Fase 6 (recetas y dieta equilibrada).
+**Estado:** Fases 0–5 completadas. Siguiente: Fase 6 (dieta equilibrada), pendiente de confirmación expresa antes de programar.
 
 | Fase | Contenido | Tamaño | MVP | Estado |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un de
 | 3 | Caducidad inteligente y notificaciones | M | Sí | Completada |
 | 4 | Lista de la compra y prioritarios | M | Sí | Completada |
 | 5 | Código de barras y catálogo ampliado | S | | Completada (5a–5b) |
-| 6 | Recetas y dieta equilibrada | L | | Pendiente |
+| 6 | Dieta equilibrada | M | | Pendiente |
 | 7 | Escaneo de tickets | L | Opcional | Pendiente |
 | 8 | Historial y comparador de precios | M | Opcional | Pendiente |
 | 9 | Pulido, estadísticas y presentación | M | Sí | Pendiente |
@@ -49,9 +49,10 @@ Escáner con expo-camera (librería nativa: requiere un development build nuevo 
 **Hecho cuando:** escanear un producto común lo añade con nombre y categoría, y si no se encuentra se puede rellenar a mano.
 **Completada:** tramos 5a y 5b; backend con 122 tests en `mvn verify` (5a) y app con 279 tests en 25 suites con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`). 5b añade `expo-camera` con plugin sin micrófono, `features/scanner` (permisos, escaneo único bloqueado, tipos EAN-8/13 y UPC-A/E), flujo local-first de relleno/fallback manual y migración Drizzle `0005_products_food_group.sql` (`products.food_group` como respaldo de caducidad). El criterio de hecho con un producto real y cámara física queda pendiente de prueba manual en un dispositivo con el development build nuevo de EAS.
 
-## Fase 6 — Recetas y dieta equilibrada
-Integración con la API de recetas tras `RecipeProvider` (decidir proveedor en esta fase), caché y traducción, sugerencias priorizando lo que caduca, filtro por alergias del hogar, acción "cocinar", análisis por grupos y sugerencias de compra.
-**Hecho cuando:** la app propone recetas realistas con la despensa y avisa de lo que falta para equilibrar.
+## Fase 6 — Dieta equilibrada
+Análisis por grupos de alimentos (referencia tipo «plato saludable», sin calorías ni vitaminas detalladas) con datos propios y sin proveedores externos; cuarta pestaña Dieta con calendario de semanas naturales hasta 1 mes atrás, cálculo offline-first desde SQLite con paridad en backend, objetivos por grupo configurables y sugerencias de compra para equilibrar.
+**Decisiones, contratos y verificación de los tramos (6a–6d):** `docs/11-fase-6-tramos.md`.
+**Hecho cuando:** la app analiza la dieta semanal por grupos, avisa de lo que falta para equilibrar y permite añadir sugerencias de compra sin duplicados.
 
 ## Fase 7 (opcional) — Tickets
 Primero evaluar la viabilidad del OCR en el móvil con la librería elegida (si no es viable, proponer alternativas antes de seguir); después envío del texto, parsers por cadena con genérico de respaldo y pantalla de revisión obligatoria. Empezar con una o dos cadenas de uso habitual.

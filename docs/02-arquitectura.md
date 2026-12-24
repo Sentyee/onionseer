@@ -7,7 +7,7 @@
 - **Notificaciones:** Firebase Cloud Messaging (servidor con Firebase Admin SDK tras `PushSender`; app con `expo-notifications`).
 - **Infra local:** Docker Compose (backend + PostgreSQL). CI: GitHub Actions (`backend.yml` y `mobile.yml`).
 - **Plataforma:** solo Android. **Autenticación:** email y contraseña (BCrypt), sin login social.
-- **Servicios externos** (siempre tras una interfaz propia): API de recetas (Spoonacular o Edamam, a decidir en la Fase 6), Open Food Facts (Fase 5: `BarcodeProductProvider` en `catalog/client`, implementación `OpenFoodFactsBarcodeProvider` sobre API v3 con `User-Agent` configurable, timeouts y caché Caffeine) y FCM (interfaz `PushSender` con implementación Firebase y `NoopPushSender` para tests y desarrollo local sin credenciales).
+- **Servicios externos** (siempre tras una interfaz propia): Open Food Facts (Fase 5: `BarcodeProductProvider` en `catalog/client`, implementación `OpenFoodFactsBarcodeProvider` sobre API v3 con `User-Agent` configurable, timeouts y caché Caffeine) y FCM (interfaz `PushSender` con implementación Firebase y `NoopPushSender` para tests y desarrollo local sin credenciales). No hay proveedor externo de recetas: la Fase 6 (dieta equilibrada) usa solo datos propios.
 
 ## Estructura del repositorio (monorepo)
 ```
@@ -23,7 +23,7 @@ onionseer/
 ```
 
 ## Backend: monolito modular
-Paquete base `io.github.sentyee.despensa`. Un paquete por módulo: implementados `auth`, `users`, `households`, `catalog`, `inventory`, `shopping`, `notifications`, `sync` y `common` (config, error, security, i18n); reservados para fases posteriores `recipes`, `nutrition`, `receipts`, `prices` y `stats`.
+Paquete base `io.github.sentyee.despensa`. Un paquete por módulo: implementados `auth`, `users`, `households`, `catalog`, `inventory`, `shopping`, `notifications`, `sync` y `common` (config, error, security, i18n); reservados para fases posteriores `nutrition`, `receipts`, `prices` y `stats` (el paquete `recipes` se retiró del plan al descartar proveedores externos de recetas).
 
 Cada módulo se organiza en:
 ```
@@ -34,7 +34,7 @@ repository/  # Interfaces Spring Data JPA
 mapper/      # Entidad <-> DTO (MapStruct)
 client/      # Solo si usa servicios externos: interfaz propia + implementación
 ```
-- Servicios externos: p. ej. `RecipeProvider` (interfaz) y `SpoonacularRecipeProvider` (implementación). El resto del código solo conoce la interfaz.
+- Servicios externos: p. ej. `BarcodeProductProvider` (interfaz) y `OpenFoodFactsBarcodeProvider` (implementación), o `PushSender` con `FirebasePushSender`/`NoopPushSender`. El resto del código solo conoce la interfaz.
 - Tickets: interfaz `ReceiptParser` con una implementación por cadena y un `GenericParser` de respaldo; un selector elige según el texto.
 - Reglas de dependencia (comprobadas con ArchUnit): `api` -> `service`, nunca al revés; `domain` sin dependencias de Spring; un módulo no usa los repositorios de otro, solo sus servicios.
 - Recursos: `db/migration` (Flyway; el seed del catálogo y las reglas de vida útil vive en `V5__catalog_and_shelf_life.sql`), `messages_es/en.properties`.
@@ -62,7 +62,7 @@ mobile/src/
 - La lógica de caducidad vive en `features/inventory/domain/expiry/` como TypeScript puro, sin dependencias de React ni Expo.
 - El motor de sync vive en `features/inventory/data/sync/`; la lista de la compra comparte transacciones SQLite con inventario mediante `AppStore`/`runInTransaction`.
 - Textos en recursos de i18next (es/en), nunca escritos en el código.
-- Próximas funcionalidades (recetas, nutrición, tickets, precios, estadísticas) se añadirán como nuevos `features/` en sus fases. El escáner de códigos de barras vive en `features/scanner` (`domain/barcode.ts`, `data/barcodeApi.ts`, `ui/ScannerScreen.tsx`) y solo precarga el formulario de lote; el guardado sigue siendo local + sync.
+- Próximas funcionalidades (nutrición/dieta, tickets, precios, estadísticas) se añadirán como nuevos `features/` en sus fases. El análisis de dieta vive en `features/nutrition` (dominio puro + UI + caché local de la configuración) y se calcula offline desde SQLite. El escáner de códigos de barras vive en `features/scanner` (`domain/barcode.ts`, `data/barcodeApi.ts`, `ui/ScannerScreen.tsx`) y solo precarga el formulario de lote; el guardado sigue siendo local + sync.
 
 ## Sincronización offline-first
 - Pull/push por deltas, sin WebSockets. Cada entidad sincronizada lleva `updated_at` y `deleted_at` (los movimientos son append-only); el cursor es opaco con tupla `(timestamp, entidad, id)`.

@@ -2,7 +2,7 @@
 
 > Define la identidad visual definitiva de Onionseer a partir del mockup de tres pantallas (claro y oscuro) y del logo aportados por el proyecto. Las diferencias funcionales con el mockup se resuelven siempre a favor de la app cuando suponen un cambio grande; el mockup manda en identidad visual y en mejoras de presentación acordadas.
 >
-> Estado: identidad visual definida e implementada en las pantallas actuales (auth, hogares, inventario, lotes, escáner, productos, compra, notificaciones, Ajustes y Licencias), con barra inferior de 3 pestañas activa y la 4.ª reservada para Recetas en la Fase 6. **No se ha generado ningún development build nuevo**: los cambios de icono, splash y carga de fuente se incluirán en el siguiente build que ya haga falta por una funcionalidad nativa.
+> Estado: identidad visual definida e implementada en las pantallas actuales (auth, hogares, inventario, lotes, escáner, productos, compra, notificaciones, Ajustes y Licencias), con barra inferior de 3 pestañas activa y la 4.ª reservada para Dieta en la Fase 6. **No se ha generado ningún development build nuevo**: los cambios de icono, splash y carga de fuente se incluirán en el siguiente build que ya haga falta por una funcionalidad nativa.
 
 ## 1. Principios
 
@@ -198,11 +198,11 @@ Fondo `surface`, pestañas flexibles de `minHeight: 48`. Activa: `accentSoft` / 
 ### 7.1 Barra inferior
 
 - **Hoy (3 pestañas visibles):** Inventario · Compra · Ajustes.
-- **Reservado (Fase 6):** cuarta pestaña **Recetas** si cabe con textos es/en y escalado normal. A 360–390 dp caben 4 etiquetas de 14 px; con escalado grande se admite reducir el multiplicador máximo de la nav o pasar a 3 + acceso desde Ajustes, sin truncar.
+- **Reservado (Fase 6):** cuarta pestaña **Dieta** si cabe con textos es/en y escalado normal. A 360–390 dp caben 4 etiquetas de 14 px; con escalado grande se admite reducir el multiplicador máximo de la nav o pasar a 3 + acceso desde Ajustes/Inventario, sin truncar.
 - **Inventario** incluye búsqueda, indicador de sync, avisos, pestañas de ubicación, secciones «Gasta esto primero» / «Todo en orden» y acciones Escanear / Añadir a mano. Productos y Notificaciones se abren desde la cabecera (iconos sobre `onPrimary`), sin ocupar una pestaña.
 - **Compra** mantiene el flujo actual de comprar ítem a ítem: el check abre el formulario de compra (ubicación, cantidad y caducidad). No hay carrito ni compra en lote. Se agrupa visualmente por origen (automáticos / manuales) y se conserva el histórico comprado.
 - **Ajustes** (pantalla futura, obligatoria antes de activar la nav): hogar actual y cambio de hogar, miembros e invitaciones, notificaciones, dieta/alergias, idioma y tema, cuenta, cerrar sesión y Acerca de/Licencias. Hasta que exista, se mantiene la navegación actual.
-- En Fase 6, Recetas será la cuarta pestaña; Dieta/Análisis y desperdicio pueden vivir como secciones dentro de Recetas o Ajustes según se decida en su fase.
+- En Fase 6, **Dieta** será la cuarta pestaña; el análisis por grupos y las sugerencias de compra viven en esa pantalla (y la compra reutiliza la pantalla Compra). El desperdicio queda para la Fase 9.
 - En Fase 7–8 (opcionales), tickets y precios irán dentro de Compra/Análisis, no como pestañas nuevas.
 
 ### 7.2 Mapa de pantallas actuales
@@ -220,7 +220,7 @@ Fondo `surface`, pestañas flexibles de `minHeight: 48`. Activa: `accentSoft` / 
 
 ### 7.3 Pantallas previstas (para mantener coherencia)
 
-- Fase 6: Recetas (lista/detalle), cocinar y sobras (hoja/diálogo), Dieta equilibrada, perfil dietético/alergias.
+- Fase 6: Dieta equilibrada (panel semanal por grupos, avisos y sugerencias de compra).
 - Fase 7–8 (opcionales): captura y revisión de ticket, historial, comparador de precios y gasto mensual.
 - Fase 9: desperdicio, ajustes/cuenta, recuperación de contraseña si se decide, licencias.
 - Huecos a decidir en su fase: miembros e invitaciones del hogar (backend ya listo) y perfil de usuario.
@@ -240,7 +240,7 @@ Fondo `surface`, pestañas flexibles de `minHeight: 48`. Activa: `accentSoft` / 
 
 - **Figtree:** SIL Open Font License 1.1. Se distribuye sin modificar junto con su aviso de copyright (`Copyright 2022 The Figtree Project Authors`, `https://github.com/erikdkennedy/figtree`) y el texto completo de la licencia en `mobile/assets/fonts/Figtree-OFL.txt`. No obliga a licenciar la app bajo OFL; sí prohíbe vender la fuente por separado y exige conservar licencia y aviso.
 - **Open Food Facts:** datos bajo ODbL; atribución visible en Ajustes → Acerca de / Licencias y en README.
-- **Proveedores futuros** (recetas, etc.): comprobar sus términos y añadir atribución antes de integrarlos.
+- **Proveedores futuros** (tickets, etc.): comprobar sus términos y añadir atribución antes de integrarlos. La Fase 6 (dieta equilibrada) no añade proveedores externos.
 - Toda pantalla de Ajustes → Acerca de / Licencias centralizará las atribuciones de terceros.
 
 ## 10. Implementación
@@ -256,5 +256,5 @@ Hecho (identidad visual):
 - Tests: `theme.test.ts`, `ui-components.test.tsx` y `settings-screens.test.tsx`, además de los `testID` ajustados en las pantallas migradas. App: **312 tests en 28 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`).
 
 Siguiente:
-- Fase 6 (recetas y dieta equilibrada): añadir la cuarta pestaña de Recetas cuando exista la pantalla.
+- Fase 6 (dieta equilibrada): añadir la cuarta pestaña de **Dieta** cuando exista la pantalla (sustituye a la reserva de Recetas).
 - El development build se regenerará cuando una funcionalidad nativa nueva lo exija, no solo por estos assets; incluirá icono, splash y fuente.

@@ -41,6 +41,10 @@ import {
   PushNotificationService,
 } from '@/src/features/notifications/data/pushNotificationService';
 import { createBarcodeApi, type BarcodeApi } from '@/src/features/scanner/data/barcodeApi';
+import { createNutritionApi, type NutritionApi } from '@/src/features/nutrition/data/nutritionApi';
+import { createSqliteNutritionTargetsRepository } from '@/src/features/nutrition/data/nutritionTargetsRepository';
+import { NutritionTargetsService } from '@/src/features/nutrition/data/nutritionTargetsService';
+import type { NutritionTargetsRepository } from '@/src/features/nutrition/domain/nutritionTargetsRepository';
 
 /**
  * Raíz de composición: crea una sola instancia de los servicios de red.
@@ -60,6 +64,9 @@ let catalogApi: CatalogApi | null = null;
 let catalogRepository: CatalogRepository | null = null;
 let catalogSyncService: CatalogSyncService | null = null;
 let barcodeApi: BarcodeApi | null = null;
+let nutritionApi: NutritionApi | null = null;
+let nutritionTargetsRepository: NutritionTargetsRepository | null = null;
+let nutritionTargetsService: NutritionTargetsService | null = null;
 let notificationPreferencesApi: NotificationPreferencesApi | null = null;
 let deviceTokenApi: DeviceTokenApi | null = null;
 let pushDeviceClient: PushDeviceClient | null = null;
@@ -156,6 +163,31 @@ export function getBarcodeApi(): BarcodeApi {
     barcodeApi = createBarcodeApi(getApiClient());
   }
   return barcodeApi;
+}
+
+export function getNutritionApi(): NutritionApi {
+  if (!nutritionApi) {
+    nutritionApi = createNutritionApi(getApiClient());
+  }
+  return nutritionApi;
+}
+
+export function getNutritionTargetsRepository(): NutritionTargetsRepository {
+  if (!nutritionTargetsRepository) {
+    nutritionTargetsRepository = createSqliteNutritionTargetsRepository(getDatabase());
+  }
+  return nutritionTargetsRepository;
+}
+
+export function getNutritionTargetsService(): NutritionTargetsService {
+  if (!nutritionTargetsService) {
+    nutritionTargetsService = new NutritionTargetsService({
+      api: getNutritionApi(),
+      repository: getNutritionTargetsRepository(),
+      isOnline: isOnlineNow,
+    });
+  }
+  return nutritionTargetsService;
 }
 
 export function getNotificationPreferencesApi(): NotificationPreferencesApi {
@@ -268,6 +300,9 @@ export function resetServicesForTests(): void {
   catalogRepository = null;
   catalogSyncService = null;
   barcodeApi = null;
+  nutritionApi = null;
+  nutritionTargetsRepository = null;
+  nutritionTargetsService = null;
   notificationPreferencesApi = null;
   deviceTokenApi = null;
   pushDeviceClient = null;

@@ -71,7 +71,7 @@ La recuperación de contraseña (`/auth/password/forgot` y `/reset`) queda fuera
 | PUT/DELETE | `/shopping-items/{id}` | Upsert manual (deja `source=MANUAL` y convierte un `AUTO_PRIORITY` editado) y borrado lógico |
 | POST | `/shopping-items/{id}/buy` | Marcar comprado e ingresar el lote al inventario en una transacción |
 | POST | `/shopping/refresh` | Recalcular ítems automáticos (204, idempotente sin cambios reales) |
-| GET | `/shopping/diet-suggestions` | Sugerencias para equilibrar la dieta (diferido a la Fase 6; no implementado en 4b) |
+| GET | `/shopping/diet-suggestions` | Sugerencias para equilibrar la dieta (Fase 6, planificado; no implementado en 4b) |
 
 Cualquier miembro (MEMBER o ADMIN); hogar o recurso ajeno 404. `PUT /shopping-items/{id}` recibe `productId` opcional, `name`, `quantity` (>0, hasta 9 enteros y 3 decimales) y `unit`; si trae `productId` el producto debe estar activo en el hogar (si no 404) y `unit` debe igualar `product.defaultUnit`. Un pendiente duplicado del mismo producto responde 409 (`error.shopping.item.duplicate`); editar o borrar un `BOUGHT` responde 409 (`error.shopping.item.immutable`). `GET /shopping-items` devuelve `ShoppingItemResponse` (`id`, `productId`, `name`, `quantity`, `unit`, `source`, `status`, `addedBy`, `boughtBy`, `boughtAt`, `createdAt`, `updatedAt`, `deletedAt`).
 
@@ -79,15 +79,16 @@ Cualquier miembro (MEMBER o ADMIN); hogar o recurso ajeno 404. `PUT /shopping-it
 
 **Recálculo y stock:** ver `docs/03-modelo-datos.md`. `stock` suma solo lotes activos `INGREDIENTE` con la unidad exacta `product.defaultUnit` en todas las ubicaciones. `consume`, `discard`, `PUT`/`DELETE` de lote y de producto (REST) disparan el recálculo en la misma transacción; `move`/`open`/`thaw` no. `refresh` fuerza el recálculo. La lista automática se reevalúa sola tras cada consumo o descarte y en la compra.
 
-### Recetas y nutrición (Fase 6, planificado; no implementado)
+### Dieta equilibrada (Fase 6, planificado; no implementado)
+Las recetas y cualquier proveedor externo de recetas quedan descartados del alcance. El análisis usa solo datos propios por grupos de alimentos (referencia tipo «plato saludable»).
+
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/households/{hid}/recipes/suggestions` | Con lo disponible. Filtros: `maxMissing`, `mealType`, `useExpiringFirst` |
-| GET | `/recipes/{externalId}` | Detalle (traducido y cacheado) |
-| POST | `/households/{hid}/recipes/{externalId}/cook` | Descuenta ingredientes y registra el plato preparado |
-| GET | `/households/{hid}/nutrition/balance?period=week` | Raciones reales frente al objetivo por grupo |
+| GET | `/nutrition/targets` | Configuración versionada de objetivos semanales por grupo y equivalencias de raciones (requiere sesión; no depende del hogar) |
+| GET | `/households/{hid}/nutrition/balance?weekStart=YYYY-MM-DD` | Raciones consumidas frente al objetivo semanal completo por grupo en la semana natural lunes–domingo según la zona horaria del hogar; `weekStart` opcional (por defecto semana actual), debe ser lunes y no anterior a 4 semanas atrás (si no, 400). La semana en curso devuelve `inProgress` y sin aviso de déficit (`IN_PROGRESS`) de lunes a jueves; desde el viernes evalúa `LOW`/`BALANCED`/`HIGH` frente al objetivo completo. Cualquier miembro; hogar ajeno 404 |
+| GET | `/households/{hid}/shopping/diet-suggestions` | Sugerencias deterministas de compra para cubrir grupos deficitarios o sin stock (Fase 6d) |
 
-Las recetas aplican automáticamente la unión de alergias del hogar.
+El cálculo de `balance` se replica en el dominio TypeScript de la app (que calcula offline desde SQLite); el backend sirve para paridad de API. Solo cuentan movimientos `CONSUME` (`DISCARD` no cuenta); los platos preparados cuentan como `PLATO_PREPARADO`; los productos sin grupo resoluble se informan como `SIN_CLASIFICAR`, sin inventar grupo. Contrato y verificación en `docs/11-fase-6-tramos.md`.
 
 ### Tickets y precios (opcional; Fases 7–8, planificado; no implementado)
 | Método | Ruta | Descripción |

@@ -1,12 +1,14 @@
 import { Stack } from 'expo-router';
 
 import { useCatalogSyncTriggers } from '@/src/features/catalog/ui/useCatalogSyncTriggers';
+import { useNutritionTargetsSyncTriggers } from '@/src/features/nutrition/ui/useNutritionTargetsSyncTriggers';
 import { useSyncTriggers } from '@/src/features/inventory/ui/useSyncTriggers';
 import { usePushNotifications } from '@/src/features/notifications/ui/usePushNotifications';
 
 export default function AppLayout() {
   useSyncTriggers();
   useCatalogSyncTriggers();
+  useNutritionTargetsSyncTriggers();
   usePushNotifications();
   return (
     <Stack screenOptions={{ headerShown: false }}>
