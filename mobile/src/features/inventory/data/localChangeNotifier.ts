@@ -25,6 +25,11 @@ function notifyLocalDataChanged(householdId: string): void {
   }
 }
 
+/** Avisa a las pantallas offline-first de una escritura local (p. ej. tickets). */
+export function announceLocalDataChange(householdId: string): void {
+  notifyLocalDataChanged(householdId);
+}
+
 /**
  * Envuelve el repositorio local para avisar de las escrituras hechas desde la
  * UI (casos de uso). Las escrituras del motor de sync van por el

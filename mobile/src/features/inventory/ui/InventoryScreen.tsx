@@ -219,6 +219,13 @@ export default function InventoryScreen() {
                 onPress={() => router.push('/households')}
               />
               <IconButton
+                testID="inventory-receipts"
+                icon="receipt-text-outline"
+                iconColor={theme.tokens.onPrimary}
+                accessibilityLabel={t('inventory.receiptsButton')}
+                onPress={() => router.push('/receipts')}
+              />
+              <IconButton
                 testID="inventory-products"
                 icon="package-variant-closed"
                 iconColor={theme.tokens.onPrimary}

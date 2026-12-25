@@ -42,7 +42,7 @@ final class ReceiptTextSupport {
           "(?i)\\b(SUBTOTAL|SUB\\s+TOTAL|ENTREGA|CAMBIO|DEVOLUCI[OÓ]N|PAGO|PAGADO"
               + "|EFECTIVO|TARJETA|DESCUENTO|AHORRO|PUNTOS)\\b"
               + "|\\bTOTAL\\s+(DE\\s+)?(ART|ART[IÍ]CULOS?|UNIDADES?|BASE|IVA|IGIC|CUOTA"
-              + "|DESCUENTO|AHORRO|PUNTOS|SIN)\\b");
+              + "|DESCUENTO|AHORRO|PUNTOS|VENTAJAS|CLUB|SIN)\\b");
 
   private static final List<Pattern> METADATA_PATTERNS =
       List.of(
@@ -80,6 +80,18 @@ final class ReceiptTextSupport {
           Pattern.compile("(?i)\\bTARJETA\\b"),
           Pattern.compile("(?i)\\bPAGO\\b"),
           Pattern.compile("(?i)\\bPAGADO\\b"),
+          Pattern.compile("(?i)\\bVENTA\\b"),
+          Pattern.compile("(?i)\\bSOCIO\\b"),
+          Pattern.compile("(?i)\\bCLUB\\b"),
+          Pattern.compile("(?i)\\bACUMULADO\\b"),
+          Pattern.compile("(?i)\\bSALDO\\b"),
+          Pattern.compile("(?i)\\bVENTAJAS\\b"),
+          Pattern.compile("(?i)\\bCONTADO\\b"),
+          Pattern.compile("(?i)\\bFIRMA\\b"),
+          Pattern.compile("(?i)\\bNRF\\b"),
+          Pattern.compile("(?i)\\bPIE\\b"),
+          Pattern.compile("(?i)\\bTELF\\b"),
+          Pattern.compile("(?i)\\bTEL[EÉ]FONO\\b"),
           Pattern.compile("(?i)\\bDESCUENTO\\b"),
           Pattern.compile("(?i)\\bAHORRO\\b"),
           Pattern.compile("(?i)\\bDTO\\b"),
@@ -106,6 +118,11 @@ final class ReceiptTextSupport {
       Pattern.compile(
           "(?i)^\\s*(\\d+(?:[.,]\\d+)?)\\s*[xX*]\\s*(\\d+[.,]\\d{1,2})\\s*(?:€|EUR)?\\s*$");
 
+  private static final Pattern QTY_X_PAREN_PRICE_CONTINUATION =
+      Pattern.compile(
+          "(?i)^\\s*(\\d+(?:[.,]\\d+)?)\\s*[xX*]\\s*\\(\\s*(\\d+[.,]\\d{1,2})\\s*\\)"
+              + "(?:\\s*(\\d+[.,]\\d{1,2}))?\\s*(?:€|EUR)?\\s*$");
+
   private static final Pattern INLINE_WEIGHT =
       Pattern.compile(
           "(?i)(\\d+(?:[.,]\\d+)?)\\s*(kg|g)\\s*[xX*]\\s*(\\d+[.,]\\d+)"
@@ -126,6 +143,22 @@ final class ReceiptTextSupport {
 
   private static final List<String> KNOWN_STORES =
       List.of("MERCADONA", "LIDL", "CARREFOUR", "SPAR");
+
+  /**
+   * Lista conservadora de productos que no son alimentos y no deben llegar al borrador. Es
+   * deliberadamente acotada (limpieza, higiene, mascotas, parking, tabaco, etc.); los artículos
+   * dudosos se conservan para que el usuario los elimine en la revisión obligatoria.
+   */
+  private static final Pattern NON_FOOD_PRODUCT =
+      Pattern.compile(
+          "(?i)\\b(?:JAB[OÓ]N|DETERGENTE|LEJ[IÍ]A|LIMPIADOR(?:A)?|LIMPIASUELOS|FREGASUELOS"
+              + "|LAVAVAJILLAS|SUAVIZANTE(?:\\s+DE\\s+ROPA)?|AMBIENTADOR|INSECTICIDA"
+              + "|DESODORANTE|CHAMP[UÚ]|ACONDICIONADOR|GEL\\s+DE\\s+DUCHA"
+              + "|ESPUMA\\s+DE\\s+AFEITAR|CUCHILLAS?\\s+DE\\s+AFEITAR"
+              + "|PASTA\\s+DE\\s+DIENTES|CEPILLO\\s+(?:DE\\s+)?DIENTES"
+              + "|PAPEL\\s+HIGI[EÉ]NICO|COMPRESAS?|TAMPONES|PA[ÑN]ALES|TOALLITAS|SERVILLETAS"
+              + "|CREMA\\s+DE\\s+MANOS|PARKING|TABACO|CERILLAS|MECHERO|PILAS|BOMBILLAS?"
+              + "|PERI[OÓ]DICO|REVISTA|PIENSO|ARENA\\s+PARA\\s+GATOS?)\\b");
 
   private ReceiptTextSupport() {}
 
@@ -315,6 +348,18 @@ final class ReceiptTextSupport {
       }
       return new Continuation(quantity, Unit.UNIT, unitPrice, null);
     }
+    Matcher qtyParen = QTY_X_PAREN_PRICE_CONTINUATION.matcher(line);
+    if (qtyParen.matches()) {
+      BigDecimal quantity = parseDecimal(qtyParen.group(1));
+      BigDecimal unitPrice = parseDecimal(qtyParen.group(2));
+      BigDecimal total = qtyParen.group(3) == null ? null : parseDecimal(qtyParen.group(3));
+      if (quantity.compareTo(BigDecimal.ZERO) <= 0
+          || unitPrice.compareTo(BigDecimal.ZERO) < 0
+          || (total != null && total.compareTo(BigDecimal.ZERO) <= 0)) {
+        return null;
+      }
+      return new Continuation(quantity, Unit.UNIT, unitPrice, total);
+    }
     return null;
   }
 
@@ -356,7 +401,7 @@ final class ReceiptTextSupport {
       return null;
     }
     String name = cleanName(stripLeadingQuantity(rawLine));
-    if (!isValidName(name)) {
+    if (!isValidName(name) || isNonFoodProductName(name)) {
       return null;
     }
     return new ParsedReceiptLine(
@@ -409,7 +454,7 @@ final class ReceiptTextSupport {
       return null;
     }
     String name = cleanName(remainder);
-    if (!isValidName(name)) {
+    if (!isValidName(name) || isNonFoodProductName(name)) {
       return null;
     }
     return new ParsedReceiptLine(rawLine, name, quantity, unit, unitPrice, total);
@@ -466,6 +511,10 @@ final class ReceiptTextSupport {
 
   private static boolean isValidName(String name) {
     return name != null && !name.isBlank() && HAS_LETTER.matcher(name).find();
+  }
+
+  private static boolean isNonFoodProductName(String name) {
+    return name != null && NON_FOOD_PRODUCT.matcher(name).find();
   }
 
   record TrailingAmounts(String remainder, List<BigDecimal> amounts, boolean hasNegative) {}

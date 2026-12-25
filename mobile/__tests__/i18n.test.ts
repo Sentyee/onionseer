@@ -59,6 +59,8 @@ describe('i18n', () => {
       'timeout',
       'server',
       'unknown',
+      'receipt_text_mismatch',
+      'receipt_immutable',
     ];
     for (const code of codes) {
       expect(typeof es.errors[code]).toBe('string');

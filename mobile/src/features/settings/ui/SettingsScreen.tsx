@@ -110,6 +110,17 @@ export default function SettingsScreen() {
           </AppText>
         }
       />
+      <ListRow
+        testID="settings-receipts"
+        title={t('settings.receipts')}
+        subtitle={t('settings.receiptsBody')}
+        onPress={() => router.push('/receipts')}
+        right={
+          <AppText variant="dataLarge" color={theme.tokens.textMuted}>
+            ›
+          </AppText>
+        }
+      />
       {__DEV__ ? (
         <ListRow
           testID="settings-receipt-ocr-test"

@@ -10,6 +10,8 @@ export type ApiErrorCode =
   | 'session_expired'
   | 'barcode_not_found'
   | 'barcode_provider_unavailable'
+  | 'receipt_text_mismatch'
+  | 'receipt_immutable'
   | 'network'
   | 'timeout'
   | 'server'

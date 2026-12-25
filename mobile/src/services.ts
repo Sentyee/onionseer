@@ -15,7 +15,10 @@ import type { CatalogRepository } from '@/src/features/catalog/domain/catalogRep
 import { createHouseholdApi, type HouseholdApi } from '@/src/features/household/data/householdApi';
 import { listCachedHouseholds } from '@/src/features/household/data/householdRepository';
 import { createSqliteInventoryStore } from '@/src/features/inventory/data/inventoryStore';
-import { withLocalChangeNotifier } from '@/src/features/inventory/data/localChangeNotifier';
+import {
+  withLocalChangeNotifier,
+  announceLocalDataChange,
+} from '@/src/features/inventory/data/localChangeNotifier';
 import { createSyncApi } from '@/src/features/inventory/data/sync/syncApi';
 import { SyncEngine } from '@/src/features/inventory/data/sync/syncEngine';
 import { createSqliteSyncRepository } from '@/src/features/inventory/data/sync/syncRepository';
@@ -41,6 +44,10 @@ import {
   PushNotificationService,
 } from '@/src/features/notifications/data/pushNotificationService';
 import { createBarcodeApi, type BarcodeApi } from '@/src/features/scanner/data/barcodeApi';
+import { createReceiptApi, type ReceiptApi } from '@/src/features/receipts/data/receiptsApi';
+import { createSqliteReceiptRepository } from '@/src/features/receipts/data/receiptRepository';
+import { ReceiptService } from '@/src/features/receipts/data/receiptService';
+import type { ReceiptRepository } from '@/src/features/receipts/domain/receiptRepository';
 import { createNutritionApi, type NutritionApi } from '@/src/features/nutrition/data/nutritionApi';
 import { createSqliteNutritionLocalRepository } from '@/src/features/nutrition/data/nutritionLocalRepository';
 import { createSqliteNutritionTargetsRepository } from '@/src/features/nutrition/data/nutritionTargetsRepository';
@@ -66,6 +73,9 @@ let catalogApi: CatalogApi | null = null;
 let catalogRepository: CatalogRepository | null = null;
 let catalogSyncService: CatalogSyncService | null = null;
 let barcodeApi: BarcodeApi | null = null;
+let receiptApi: ReceiptApi | null = null;
+let receiptRepository: ReceiptRepository | null = null;
+let receiptService: ReceiptService | null = null;
 let nutritionApi: NutritionApi | null = null;
 let nutritionTargetsRepository: NutritionTargetsRepository | null = null;
 let nutritionTargetsService: NutritionTargetsService | null = null;
@@ -166,6 +176,34 @@ export function getBarcodeApi(): BarcodeApi {
     barcodeApi = createBarcodeApi(getApiClient());
   }
   return barcodeApi;
+}
+
+export function getReceiptApi(): ReceiptApi {
+  if (!receiptApi) {
+    receiptApi = createReceiptApi(getApiClient());
+  }
+  return receiptApi;
+}
+
+export function getReceiptRepository(): ReceiptRepository {
+  if (!receiptRepository) {
+    receiptRepository = createSqliteReceiptRepository(getDatabase());
+  }
+  return receiptRepository;
+}
+
+export function getReceiptService(): ReceiptService {
+  if (!receiptService) {
+    receiptService = new ReceiptService({
+      api: getReceiptApi(),
+      repository: getReceiptRepository(),
+      isOnline: isOnlineNow,
+      now: () => new Date().toISOString(),
+      newId: () => Crypto.randomUUID(),
+      onLocalChange: announceLocalDataChange,
+    });
+  }
+  return receiptService;
 }
 
 export function getNutritionApi(): NutritionApi {
@@ -311,6 +349,9 @@ export function resetServicesForTests(): void {
   catalogRepository = null;
   catalogSyncService = null;
   barcodeApi = null;
+  receiptApi = null;
+  receiptRepository = null;
+  receiptService = null;
   nutritionApi = null;
   nutritionTargetsRepository = null;
   nutritionTargetsService = null;

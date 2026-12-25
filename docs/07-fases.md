@@ -4,7 +4,7 @@ El MVP son las fases 0 a 4 más una versión reducida de la 9. Las fases 7 y 8 s
 
 Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 
-**Estado:** Fases 0–6 completadas. Fase 7 (opcional) en curso: 7a y 7b completados y 7c pendiente. Siguientes: Fase 8 (opcional) y Fase 9 pendientes.
+**Estado:** Fases 0–6 completadas. Fase 7 (opcional) en curso: 7a, 7b y 7c completados y 7d pendiente. Siguientes: Fase 8 (opcional) y Fase 9 pendientes.
 
 | Fase | Contenido | Tamaño | MVP | Estado |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@ Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un de
 | 4 | Lista de la compra y prioritarios | M | Sí | Completada |
 | 5 | Código de barras y catálogo ampliado | S | | Completada (5a–5b) |
 | 6 | Dieta equilibrada | M | | Completada (6a–6d) |
-| 7 | Escaneo de tickets | L | Opcional | En curso (7a completada) |
+| 7 | Escaneo de tickets | L | Opcional | En curso (7a, 7b y 7c completados) |
 | 8 | Historial y comparador de precios | M | Opcional | Pendiente |
 | 9 | Pulido, estadísticas y presentación | M | Sí | Pendiente |
 
@@ -56,11 +56,12 @@ Análisis por grupos de alimentos (referencia tipo «plato saludable», sin calo
 **Completada:** tramos 6a (configuración y caché), 6b (motor semanal y endpoint), 6c (pantalla Dieta, detalle local y avisos) y 6d (sugerencias de compra `DIET_SUGGESTION`, deduplicación y cierre `v0.7`); backend con **148 tests** en `mvn verify` y app con **362 tests en 33 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`), sin migraciones nuevas ni librerías nativas. Verificación manual de cierre realizada en `Medium_Phone_API_37.0` con backend reconstruido: sugerencias y avisos, alta de `DIET_SUGGESTION` sin duplicar, consumo sincronizado y edición por una segunda cuenta/API convertida a `MANUAL` y recogida por la app.
 
 ## Fase 7 (opcional) — Tickets
-Primero evaluar la viabilidad del OCR en el móvil con la librería elegida (si no es viable, proponer alternativas antes de seguir); después envío del texto, parsers por cadena con genérico de respaldo y pantalla de revisión obligatoria. Parsers propios iniciales: Mercadona y Lidl (verificados con tickets reales); Carrefour y Spar (formatos variables por región) quedan cubiertos por el genérico hasta disponer de fixtures representativos. OCR con ML Kit Text Recognition v2 y modelo latín empaquetado; solo viaja el texto OCR, nunca la imagen (las fotos locales no se versionan).
+Primero evaluar la viabilidad del OCR en el móvil con la librería elegida (si no es viable, proponer alternativas antes de seguir); después envío del texto, parsers por cadena con genérico de respaldo y pantalla de revisión obligatoria. Parsers propios: Mercadona, Lidl y Carrefour (verificados con tickets reales anonimizados); Spar queda cubierto por el genérico hasta disponer de un formato estable y reproducible. OCR con ML Kit Text Recognition v2 y modelo latín empaquetado; solo viaja el texto OCR, nunca la imagen (las fotos locales no se versionan).
 **Plan definitivo y tramos (7a–7d):** `docs/12-fase-7-tramos.md`.
 **Hecho cuando:** un ticket real de una de las cadenas elegidas se convierte en lotes tras revisarlo.
 **7a completada (GO):** OCR local con `rn-mlkit-ocr` latín empaquetado, pantalla de prueba `/receipts-ocr-test`, reconstrucción de filas por coordenadas, build `79a15bdd-5fc7-4cfd-ac71-8a851cce6eb0` con `expo-camera`, `expo-image-picker` y OCR; verificado en emulador en modo avión con Lidl (13/13 líneas) y Mercadona (todas las filas, 4/6 nombres y 5/6 importes completos en foto de baja calidad).
-**7b completada (backend):** migración V10 (`stores`, `receipts`, `receipt_lines`, `price_observations`), módulos `receipts` y `prices`, parsers Mercadona/Lidl/`GenericParser` con fixtures OCR anonimizados, API de tickets y tiendas, puerto `ReceiptInventoryPort` implementado en `inventory` (lotes/productos con UUID de cliente y movimiento `ADD` idempotente), observaciones normalizadas solo al confirmar y reglas ArchUnit; backend con **170 tests** en `mvn verify` (Spotless incluido). Verificación manual por HTTP/OpenAPI en Docker local: borrador, confirmación, reintento sin duplicados y hogar ajeno 404. 7c pendiente.
+**7b completada (backend):** migración V10 (`stores`, `receipts`, `receipt_lines`, `price_observations`), módulos `receipts` y `prices`, parsers Mercadona/Lidl/`GenericParser` con fixtures OCR anonimizados, API de tickets y tiendas, puerto `ReceiptInventoryPort` implementado en `inventory` (lotes/productos con UUID de cliente y movimiento `ADD` idempotente), observaciones normalizadas solo al confirmar y reglas ArchUnit; backend con **170 tests** en `mvn verify` (Spotless incluido). Verificación manual por HTTP/OpenAPI en Docker local: borrador, confirmación, reintento sin duplicados y hogar ajeno 404.
+**7c completada (app):** `features/receipts` con migración Drizzle `0006_receipts.sql` (`stores`, `receipts`, `receipt_lines`), captura OCR local (`/receipts/scan`), lista offline (`/receipts`), revisión obligatoria (`/receipts/[id]`) con tienda/fecha/total/líneas editables, producto existente o nuevo, ubicación, caducidad y bloqueo de confirmar hasta que todo es válido; flujo offline-first con reintento al recuperar red/primer plano, refresco de caché que no pisa borradores locales y borrado. Se añadió `CarrefourReceiptParser` con fixture anonimizado `carrefour-2026-12-02.txt` a partir del ticket real aportado en local. App con **420 tests en 40 suites** (Node 22: `npm run lint`, `npx tsc --noEmit`, `npm test`); backend con **173 tests** en `mvn verify`. Verificación manual en `Medium_Phone_API_37.0`: OCR local en modo avión, borrador persistido en SQLite, análisis al recuperar red (`parserKey=CARREFOUR`, 2 líneas de alimentación tras descartar el jabón), lista revisada tras reinicio y confirmación bloqueada con errores visibles. 7d pendiente; cámara física y cierre de Fase 7 pendientes.
 
 ## Fase 8 (opcional) — Historial y comparador de precios
 Observaciones al confirmar tickets, normalización por kg/litro/unidad, comparativa por tienda y gasto mensual. Solo con los tickets confirmados del propio hogar.

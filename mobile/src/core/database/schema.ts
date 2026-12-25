@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /**
  * Esquema local SQLite (fuente de verdad offline de la app).
@@ -66,6 +66,18 @@ export const FOOD_GROUPS = [
   'OTROS',
 ] as const;
 export type FoodGroup = (typeof FOOD_GROUPS)[number];
+
+export const RECEIPT_LOCAL_STATUSES = [
+  'PENDING_PARSE',
+  'PENDING_REVIEW',
+  'CONFIRM_PENDING',
+  'CONFIRMED',
+  'ERROR',
+] as const;
+export type ReceiptLocalStatus = (typeof RECEIPT_LOCAL_STATUSES)[number];
+
+export const RECEIPT_SERVER_STATUSES = ['PENDING_REVIEW', 'CONFIRMED'] as const;
+export type ReceiptServerStatus = (typeof RECEIPT_SERVER_STATUSES)[number];
 
 // Caché de los hogares del usuario (no viajan por /sync; se refrescan por REST).
 export const households = sqliteTable(
@@ -349,6 +361,109 @@ export const catalogSyncState = sqliteTable('catalog_sync_state', {
   lastSyncedAt: text('last_synced_at'),
 });
 
+// Tiendas de tickets del hogar (caché de GET /stores; no forman parte del sync de inventario).
+export const receiptStores = sqliteTable(
+  'stores',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    normalizedName: text('normalized_name').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_stores_household_normalized').on(table.householdId, table.normalizedName),
+    index('idx_stores_household_name').on(table.householdId, table.name),
+  ],
+);
+
+// Tickets locales: caché de los del servidor y borradores offline.
+// Importes en céntimos enteros y cantidades en milésimas; `local_status` manda en la UI.
+export const receipts = sqliteTable(
+  'receipts',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    storeId: text('store_id'),
+    storeName: text('store_name'),
+    purchasedAt: text('purchased_at'),
+    totalCents: integer('total_cents'),
+    rawOcrText: text('raw_ocr_text').notNull(),
+    localStatus: text('local_status', { enum: RECEIPT_LOCAL_STATUSES }).notNull(),
+    serverStatus: text('server_status', { enum: RECEIPT_SERVER_STATUSES }),
+    parserKey: text('parser_key'),
+    errorReason: text('error_reason'),
+    localDirty: integer('local_dirty', { mode: 'boolean' }).notNull().default(false),
+    pendingConfirmation: integer('pending_confirmation', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    confirmedAt: text('confirmed_at'),
+  },
+  (table) => [
+    index('idx_receipts_household_created').on(table.householdId, table.createdAt),
+    index('idx_receipts_household_status').on(table.householdId, table.localStatus),
+    check(
+      'ck_receipts_local_status',
+      sql`local_status IN ('PENDING_PARSE', 'PENDING_REVIEW', 'CONFIRM_PENDING', 'CONFIRMED', 'ERROR')`,
+    ),
+    check(
+      'ck_receipts_server_status',
+      sql`server_status IS NULL OR server_status IN ('PENDING_REVIEW', 'CONFIRMED')`,
+    ),
+    check('ck_receipts_total', sql`total_cents IS NULL OR total_cents > 0`),
+  ],
+);
+
+export const receiptLines = sqliteTable(
+  'receipt_lines',
+  {
+    id: text('id').primaryKey(),
+    receiptId: text('receipt_id')
+      .notNull()
+      .references(() => receipts.id, { onDelete: 'cascade' }),
+    lineNo: integer('line_no').notNull(),
+    rawText: text('raw_text'),
+    parsedName: text('parsed_name').notNull(),
+    quantityMilli: integer('quantity_milli').notNull(),
+    unit: text('unit', { enum: UNITS }).notNull(),
+    unitPriceCents: integer('unit_price_cents'),
+    totalPriceCents: integer('total_price_cents').notNull(),
+    matchedProductId: text('matched_product_id'),
+    newProductId: text('new_product_id'),
+    newProductCatalogFoodId: text('new_product_catalog_food_id'),
+    newProductFoodGroup: text('new_product_food_group', { enum: FOOD_GROUPS }),
+    location: text('location', { enum: LOCATIONS }).notNull(),
+    printedExpiry: text('printed_expiry'),
+    expiresOn: text('expires_on'),
+    expirySource: text('expiry_source', { enum: EXPIRY_SOURCES }),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_receipt_lines_receipt_line').on(table.receiptId, table.lineNo),
+    check('ck_receipt_lines_unit', sql`unit IN ('UNIT', 'G', 'KG', 'ML', 'L')`),
+    check('ck_receipt_lines_quantity', sql`quantity_milli > 0`),
+    check('ck_receipt_lines_unit_price', sql`unit_price_cents IS NULL OR unit_price_cents >= 0`),
+    check('ck_receipt_lines_total_price', sql`total_price_cents >= 0`),
+    check('ck_receipt_lines_product', sql`matched_product_id IS NULL OR new_product_id IS NULL`),
+    check(
+      'ck_receipt_lines_new_product_group',
+      sql`new_product_food_group IS NULL OR new_product_food_group IN ('FRUTA', 'VERDURA', 'PROTEINA', 'CEREAL', 'LEGUMBRE', 'LACTEO', 'GRASA', 'PLATO_PREPARADO', 'OTROS')`,
+    ),
+    check('ck_receipt_lines_location', sql`location IN ('PANTRY', 'FRIDGE', 'FREEZER')`),
+    check(
+      'ck_receipt_lines_expiry_source',
+      sql`expiry_source IS NULL OR expiry_source IN ('PRINTED', 'RULE', 'USER')`,
+    ),
+  ],
+);
+
 export const databaseSchema = {
   households,
   appSettings,
@@ -360,4 +475,7 @@ export const databaseSchema = {
   foodCatalog,
   shelfLifeRules,
   catalogSyncState,
+  receiptStores,
+  receipts,
+  receiptLines,
 };
