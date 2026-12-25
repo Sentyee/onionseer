@@ -574,7 +574,8 @@ export const en: TranslationResources = {
       pendingParseBody:
         'The OCR text is already saved on the device. It will be analysed when online.',
       retryParse: 'Retry now',
-      errorTitle: 'The receipt could not be analysed',
+      retryConfirm: 'Retry confirmation',
+      errorTitle: 'The receipt could not be completed',
       rawTextTitle: 'Recognized OCR text',
       ticketData: 'Receipt details',
       storeLabel: 'Store',
@@ -608,6 +609,11 @@ export const en: TranslationResources = {
       savedOffline: 'Draft saved on this device.',
       savedLocalOnly: 'Draft saved on this device; it could not be synced yet.',
       readyToConfirm: 'Valid review saved. The receipt is ready to confirm.',
+      confirmed: 'Receipt confirmed. The batches are now in the inventory.',
+      confirmPending:
+        'Confirmation pending: the batches are saved on this device and sending will be retried.',
+      confirmPendingOffline:
+        'Offline: the batches are already saved on this device. Confirmation will be sent when the network returns.',
     },
     validation: {
       checkFields: 'Check the highlighted fields before saving.',

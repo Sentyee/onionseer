@@ -359,10 +359,7 @@ export default function ReceiptReviewScreen() {
     }));
   };
 
-  const applySaveResult = (
-    result: Awaited<ReturnType<typeof service.saveReviewDraft>>,
-    readyToConfirm: boolean,
-  ) => {
+  const applySaveResult = (result: Awaited<ReturnType<typeof service.saveReviewDraft>>) => {
     dirtyRef.current = false;
     setForm(formFromReceipt(result.receipt, result.lines, expiryContext));
     if (result.error) {
@@ -370,8 +367,6 @@ export default function ReceiptReviewScreen() {
         tone: 'warning',
         key: 'receipts.review.savedLocalOnly',
       });
-    } else if (readyToConfirm) {
-      setFeedback({ tone: 'success', key: 'receipts.review.readyToConfirm' });
     } else if (result.synced) {
       setFeedback({ tone: 'success', key: 'receipts.review.saved' });
     } else {
@@ -380,7 +375,7 @@ export default function ReceiptReviewScreen() {
     reload();
   };
 
-  const saveForm = async (readyToConfirm: boolean) => {
+  const saveForm = async () => {
     if (!form || saving) {
       return;
     }
@@ -393,7 +388,7 @@ export default function ReceiptReviewScreen() {
     setFeedback(null);
     try {
       const result = await service.saveReviewDraft(activeHouseholdId, receipt.id, parsed.draft);
-      applySaveResult(result, readyToConfirm);
+      applySaveResult(result);
     } catch (error) {
       if (error instanceof ReceiptError) {
         setFeedback({ tone: 'danger', key: receiptErrorKey(error) });
@@ -402,6 +397,80 @@ export default function ReceiptReviewScreen() {
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const onConfirm = async () => {
+    if (!form || saving) {
+      return;
+    }
+    const parsed = parseReviewFormForDraft(form);
+    if (!parsed.draft) {
+      setFeedback({ tone: 'danger', key: 'receipts.validation.checkFields' });
+      return;
+    }
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const result = await service.confirmReceipt(activeHouseholdId, receipt.id, parsed.draft);
+      dirtyRef.current = false;
+      if (result.receipt.localStatus === 'CONFIRMED') {
+        setFeedback({ tone: 'success', key: 'receipts.review.confirmed' });
+      } else if (result.receipt.localStatus === 'CONFIRM_PENDING') {
+        setFeedback({
+          tone: 'info',
+          key: isOnline
+            ? 'receipts.review.confirmPending'
+            : 'receipts.review.confirmPendingOffline',
+        });
+      } else if (result.receipt.localStatus === 'ERROR') {
+        setFeedback({
+          tone: 'danger',
+          key: receiptErrorReasonKey(result.receipt.errorReason),
+        });
+      }
+      reload();
+    } catch (error) {
+      if (error instanceof ReceiptError) {
+        setFeedback({ tone: 'danger', key: receiptErrorKey(error) });
+      } else {
+        setFeedback({ tone: 'danger', key: apiErrorKey(error) });
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onRetryConfirm = async () => {
+    if (retrying) {
+      return;
+    }
+    setRetrying(true);
+    try {
+      const updated = await service.retryConfirmation(activeHouseholdId, receipt.id);
+      if (updated.localStatus === 'CONFIRMED') {
+        setFeedback({ tone: 'success', key: 'receipts.review.confirmed' });
+      } else if (updated.localStatus === 'ERROR') {
+        setFeedback({
+          tone: 'danger',
+          key: receiptErrorReasonKey(updated.errorReason),
+        });
+      } else {
+        setFeedback({
+          tone: 'info',
+          key: isOnline
+            ? 'receipts.review.confirmPending'
+            : 'receipts.review.confirmPendingOffline',
+        });
+      }
+      reload();
+    } catch (error) {
+      setFeedback({
+        tone: 'danger',
+        key: error instanceof ReceiptError ? receiptErrorKey(error) : apiErrorKey(error),
+      });
+    } finally {
+      setRetrying(false);
     }
   };
 
@@ -563,8 +632,25 @@ export default function ReceiptReviewScreen() {
 
   if (isReadOnly) {
     const language = i18n.language ?? 'es';
+    const confirmationPending = receipt.localStatus === 'CONFIRM_PENDING';
     return (
       <AppScreen testID="receipt-review" header={header}>
+        {confirmationPending && !feedback ? (
+          <NoticeBanner
+            tone="info"
+            testID="receipt-readonly-pending"
+            message={t(
+              isOnline ? 'receipts.review.confirmPending' : 'receipts.review.confirmPendingOffline',
+            )}
+          />
+        ) : null}
+        {feedback ? (
+          <NoticeBanner
+            tone={feedback.tone}
+            testID="receipt-review-feedback"
+            message={t(feedback.key)}
+          />
+        ) : null}
         <AppCard testID="receipt-review-readonly">
           <AppText variant="sectionTitle">{t('receipts.review.ticketData')}</AppText>
           <AppText variant="body" testID="receipt-readonly-store">
@@ -597,6 +683,17 @@ export default function ReceiptReviewScreen() {
             ) : null}
           </AppCard>
         ))}
+        {confirmationPending ? (
+          <PillButton
+            testID="receipt-confirm-retry"
+            variant="primary"
+            onPress={() => void onRetryConfirm()}
+            loading={retrying}
+            disabled={retrying}
+          >
+            {t('receipts.review.retryConfirm')}
+          </PillButton>
+        ) : null}
         {rawTextCard}
       </AppScreen>
     );
@@ -926,7 +1023,7 @@ export default function ReceiptReviewScreen() {
         <PillButton
           testID="receipt-save"
           variant="tonal"
-          onPress={() => void saveForm(false)}
+          onPress={() => void saveForm()}
           loading={saving}
           disabled={saving}
         >
@@ -935,10 +1032,11 @@ export default function ReceiptReviewScreen() {
         <PillButton
           testID="receipt-confirm"
           variant="primary"
-          onPress={() => void saveForm(true)}
+          onPress={() => void onConfirm()}
+          loading={saving}
           disabled={!validation.valid || saving}
         >
-          {t('receipts.review.confirm')}
+          {saving ? t('receipts.review.saving') : t('receipts.review.confirm')}
         </PillButton>
         {!validation.valid ? (
           <AppText

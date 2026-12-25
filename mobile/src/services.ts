@@ -45,6 +45,7 @@ import {
 } from '@/src/features/notifications/data/pushNotificationService';
 import { createBarcodeApi, type BarcodeApi } from '@/src/features/scanner/data/barcodeApi';
 import { createReceiptApi, type ReceiptApi } from '@/src/features/receipts/data/receiptsApi';
+import { createSqliteReceiptConfirmationTransaction } from '@/src/features/receipts/data/receiptConfirmationStore';
 import { createSqliteReceiptRepository } from '@/src/features/receipts/data/receiptRepository';
 import { ReceiptService } from '@/src/features/receipts/data/receiptService';
 import type { ReceiptRepository } from '@/src/features/receipts/domain/receiptRepository';
@@ -200,7 +201,13 @@ export function getReceiptService(): ReceiptService {
       isOnline: isOnlineNow,
       now: () => new Date().toISOString(),
       newId: () => Crypto.randomUUID(),
-      onLocalChange: announceLocalDataChange,
+      onLocalChange: (householdId) => {
+        announceLocalDataChange(householdId);
+        // Los lotes creados al confirmar son cambios de inventario pendientes de sync.
+        getSyncScheduler().notifyLocalChange(householdId);
+      },
+      confirmationTransaction: createSqliteReceiptConfirmationTransaction(getDatabase()),
+      catalog: getCatalogRepository(),
     });
   }
   return receiptService;

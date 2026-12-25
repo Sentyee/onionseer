@@ -1,7 +1,9 @@
 import { ApiError } from '@/src/core/network/apiError';
+import type { ExpiryCatalogLookup } from '@/src/features/inventory/domain/types';
+import { confirmReceiptLocally, type ReceiptConfirmationTransaction } from '../domain/confirmation';
 import { validateOcrText } from '../domain/ocr';
 import { ReceiptError } from '../domain/errors';
-import { buildUpdatePayload } from '../domain/receiptApi';
+import { buildConfirmPayload, buildUpdatePayload } from '../domain/receiptApi';
 import type { ReceiptRepository } from '../domain/receiptRepository';
 import { mapRemoteDetailToLocal, mapStoreDtoToLocal } from '../domain/receiptMapping';
 import {
@@ -19,10 +21,27 @@ export interface ReceiptServiceDeps {
   now: () => string;
   newId: () => string;
   onLocalChange?: (householdId: string) => void;
+  /** Transacción local compartida con inventario (necesaria para confirmar). */
+  confirmationTransaction?: ReceiptConfirmationTransaction;
+  /** Catálogo cacheado para derivar el grupo de productos nuevos al confirmar. */
+  catalog?: ExpiryCatalogLookup;
 }
 
 export interface SaveReviewResult {
   synced: boolean;
+  receipt: Receipt;
+  lines: ReceiptLine[];
+  error: unknown;
+}
+
+export interface ConfirmReceiptResult {
+  synced: boolean;
+  receipt: Receipt;
+  lines: ReceiptLine[];
+  error: unknown;
+}
+
+interface SentConfirmationResult {
   receipt: Receipt;
   lines: ReceiptLine[];
   error: unknown;
@@ -84,7 +103,10 @@ export class ReceiptService {
   private readonly now: () => string;
   private readonly newId: () => string;
   private readonly onLocalChange?: (householdId: string) => void;
+  private readonly confirmationTransaction?: ReceiptConfirmationTransaction;
+  private readonly catalog?: ExpiryCatalogLookup;
   private readonly pendingSyncs = new Map<string, Promise<void>>();
+  private readonly pendingConfirmations = new Map<string, Promise<SentConfirmationResult>>();
 
   constructor(deps: ReceiptServiceDeps) {
     this.api = deps.api;
@@ -93,6 +115,8 @@ export class ReceiptService {
     this.now = deps.now;
     this.newId = deps.newId;
     this.onLocalChange = deps.onLocalChange;
+    this.confirmationTransaction = deps.confirmationTransaction;
+    this.catalog = deps.catalog;
   }
 
   private announce(householdId: string): void {
@@ -206,6 +230,11 @@ export class ReceiptService {
         await this.pushDirtyReview(householdId, receipt.id);
       }
     }
+    for (const receipt of this.repository.listReceipts(householdId)) {
+      if (receipt.localStatus === 'CONFIRM_PENDING') {
+        await this.sendConfirmation(householdId, receipt.id);
+      }
+    }
   }
 
   private async pushDirtyReview(householdId: string, receiptId: string): Promise<void> {
@@ -291,6 +320,132 @@ export class ReceiptService {
       };
     } catch (error) {
       return { ...localResult, error };
+    }
+  }
+
+  /**
+   * Confirma el ticket: primero ejecuta la transacción local (productos,
+   * lotes, movimientos y ticket en CONFIRM_PENDING) y después, si hay red,
+   * envía el POST de confirmación. Sin red queda encolado; un fallo transitorio
+   * mantiene la cola y un rechazo permanente deja el motivo visible en ERROR.
+   */
+  async confirmReceipt(
+    householdId: string,
+    receiptId: string,
+    draft: ReviewDraft,
+  ): Promise<ConfirmReceiptResult> {
+    if (!this.confirmationTransaction) {
+      throw new Error('Falta la transacción local de confirmación de tickets');
+    }
+    const now = this.now();
+    const local = this.confirmationTransaction.run(householdId, (stores) =>
+      confirmReceiptLocally(householdId, receiptId, draft, stores, {
+        now: () => now,
+        newId: this.newId,
+        catalog: this.catalog,
+      }),
+    );
+    this.announce(householdId);
+
+    if (local.receipt.localStatus !== 'CONFIRM_PENDING') {
+      return {
+        synced: local.receipt.localStatus === 'CONFIRMED',
+        receipt: local.receipt,
+        lines: local.lines,
+        error: null,
+      };
+    }
+    if (!(await this.isOnline())) {
+      return {
+        synced: false,
+        receipt: local.receipt,
+        lines: local.lines,
+        error: null,
+      };
+    }
+    const sent = await this.sendConfirmation(householdId, receiptId);
+    return {
+      synced: sent.receipt.localStatus === 'CONFIRMED',
+      receipt: sent.receipt,
+      lines: sent.lines,
+      error: sent.error,
+    };
+  }
+
+  /** Reintenta manualmente una confirmación pendiente (mismos UUID, sin duplicar lotes). */
+  async retryConfirmation(householdId: string, receiptId: string): Promise<Receipt> {
+    const result = await this.sendConfirmation(householdId, receiptId);
+    return result.receipt;
+  }
+
+  private sendConfirmation(
+    householdId: string,
+    receiptId: string,
+  ): Promise<SentConfirmationResult> {
+    const key = `${householdId}:${receiptId}`;
+    const inFlight = this.pendingConfirmations.get(key);
+    if (inFlight) {
+      return inFlight;
+    }
+    const run = this.doSendConfirmation(householdId, receiptId).finally(() => {
+      this.pendingConfirmations.delete(key);
+    });
+    this.pendingConfirmations.set(key, run);
+    return run;
+  }
+
+  private async doSendConfirmation(
+    householdId: string,
+    receiptId: string,
+  ): Promise<SentConfirmationResult> {
+    const existing = this.repository.getReceipt(householdId, receiptId);
+    if (!existing) {
+      throw new ReceiptError('not_found');
+    }
+    const lines = this.repository.listLines(receiptId);
+    if (existing.localStatus !== 'CONFIRM_PENDING') {
+      return { receipt: existing, lines, error: null };
+    }
+    if (!(await this.isOnline())) {
+      return { receipt: existing, lines, error: null };
+    }
+
+    const payload = buildConfirmPayload(existing, lines);
+    if (!payload) {
+      const failed: Receipt = {
+        ...existing,
+        localStatus: 'ERROR',
+        errorReason: 'validation',
+        pendingConfirmation: false,
+        updatedAt: this.now(),
+      };
+      this.repository.saveReceipt(failed);
+      this.announce(householdId);
+      return { receipt: failed, lines, error: new ReceiptError('validation') };
+    }
+
+    try {
+      const detail = await this.api.confirmReceipt(householdId, receiptId, payload);
+      const mapped = mapRemoteDetailToLocal(householdId, detail, existing, lines);
+      this.repository.saveReceiptWithLines(mapped.receipt, mapped.lines);
+      this.announce(householdId);
+      return { receipt: mapped.receipt, lines: mapped.lines, error: null };
+    } catch (error) {
+      if (isTransientApiError(error)) {
+        return { receipt: existing, lines, error };
+      }
+      const failed: Receipt = {
+        ...existing,
+        localStatus: 'ERROR',
+        serverStatus: existing.serverStatus ?? 'PENDING_REVIEW',
+        errorReason: errorReasonFrom(error),
+        localDirty: false,
+        pendingConfirmation: false,
+        updatedAt: this.now(),
+      };
+      this.repository.saveReceipt(failed);
+      this.announce(householdId);
+      return { receipt: failed, lines, error };
     }
   }
 

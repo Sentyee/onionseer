@@ -29,9 +29,17 @@ import type { Location, Product } from '@/src/features/inventory/domain/types';
  * Drizzle. El store "crudo" no abre transacciones: las abre la capa pública o
  * `runInTransaction`, y así inventario y lista comparten la misma transacción.
  */
-type QueryExecutor = Pick<AppDatabase, 'select' | 'insert' | 'update' | 'delete'>;
+export type InventoryQueryExecutor = Pick<AppDatabase, 'select' | 'insert' | 'update' | 'delete'>;
 
-function createRawStore(exec: QueryExecutor): AppStore {
+/**
+ * Store de inventario+lista sobre un ejecutor concreto (la conexión raíz o,
+ * para escrituras atómicas entre módulos, una transacción Drizzle existente).
+ */
+export function createInventoryStoreForExecutor(exec: InventoryQueryExecutor): AppStore {
+  return createRawStore(exec);
+}
+
+function createRawStore(exec: InventoryQueryExecutor): AppStore {
   const raw: AppStore = {
     listProducts(householdId) {
       return exec

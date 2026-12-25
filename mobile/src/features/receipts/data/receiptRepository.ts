@@ -16,7 +16,8 @@ import {
 
 type QueryExecutor = Pick<AppDatabase, 'select' | 'insert' | 'update' | 'delete'>;
 
-function createRawRepository(exec: QueryExecutor): ReceiptRepository {
+/** Repositorio crudo sobre un ejecutor (conexión o transacción Drizzle). */
+export function createRawReceiptRepository(exec: QueryExecutor): ReceiptRepository {
   return {
     listStores(householdId) {
       return exec
@@ -119,9 +120,9 @@ function createRawRepository(exec: QueryExecutor): ReceiptRepository {
 }
 
 export function createSqliteReceiptRepository(db: AppDatabase): ReceiptRepository {
-  const top = createRawRepository(db);
+  const top = createRawReceiptRepository(db);
   const inTransaction = <T>(work: (repository: ReceiptRepository) => T): T =>
-    db.transaction((tx) => work(createRawRepository(tx)));
+    db.transaction((tx) => work(createRawReceiptRepository(tx)));
 
   return {
     listStores: (householdId) => top.listStores(householdId),

@@ -69,6 +69,10 @@ export function mapRemoteDetailToLocal(
         printedExpiry: existing?.printedExpiry ?? null,
         expiresOn: existing?.expiresOn ?? null,
         expirySource: existing?.expirySource ?? null,
+        lotId: existing?.lotId ?? null,
+        movementId: existing?.movementId ?? null,
+        lotQuantityMilli: existing?.lotQuantityMilli ?? null,
+        lotUnit: existing?.lotUnit ?? null,
         createdAt: existing?.createdAt ?? detail.createdAt,
         updatedAt: detail.updatedAt,
       };

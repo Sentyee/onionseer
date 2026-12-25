@@ -64,6 +64,12 @@ export interface ReceiptLine {
   printedExpiry: string | null;
   expiresOn: string | null;
   expirySource: ExpirySource | null;
+  /** UUID de cliente del lote y movimiento ADD creados en la confirmación local. */
+  lotId: string | null;
+  movementId: string | null;
+  /** Cantidad ya convertida a la unidad por defecto del producto. */
+  lotQuantityMilli: number | null;
+  lotUnit: Unit | null;
   createdAt: string;
   updatedAt: string;
 }

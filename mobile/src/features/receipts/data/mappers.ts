@@ -106,6 +106,10 @@ export function receiptLineFromRow(row: ReceiptLineRow): ReceiptLine {
     printedExpiry: row.printedExpiry,
     expiresOn: row.expiresOn,
     expirySource: row.expirySource,
+    lotId: row.lotId ?? null,
+    movementId: row.movementId ?? null,
+    lotQuantityMilli: row.lotQuantityMilli ?? null,
+    lotUnit: row.lotUnit ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -130,6 +134,10 @@ export function receiptLineToRow(line: ReceiptLine): ReceiptLineRow {
     printedExpiry: line.printedExpiry,
     expiresOn: line.expiresOn,
     expirySource: line.expirySource,
+    lotId: line.lotId,
+    movementId: line.movementId,
+    lotQuantityMilli: line.lotQuantityMilli,
+    lotUnit: line.lotUnit,
     createdAt: line.createdAt,
     updatedAt: line.updatedAt,
   };

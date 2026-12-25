@@ -9,6 +9,7 @@ import {
 } from '@/src/features/receipts/domain/money';
 import { convertQuantityToUnit } from '@/src/features/receipts/domain/quantityConversion';
 import {
+  buildConfirmPayload,
   buildUpdatePayload,
   parseReceiptDetail,
   parseReceiptPage,
@@ -127,6 +128,10 @@ function line(overrides: Partial<ReceiptLine> = {}): ReceiptLine {
     printedExpiry: null,
     expiresOn: null,
     expirySource: null,
+    lotId: null,
+    movementId: null,
+    lotQuantityMilli: null,
+    lotUnit: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -506,6 +511,53 @@ describe('API de tickets: parsers y payload de actualización', () => {
     expect(() =>
       parseReceiptDetail({ ...detailBody, lines: [{ ...detailBody.lines[0], quantity: -1 }] }),
     ).toThrow();
+  });
+
+  it('construye el confirm solo cuando la línea ya tiene lote, movimiento y caducidad', () => {
+    const receiptForConfirm = receipt({ storeId: 's1', storeName: 'Carrefour' });
+    expect(buildConfirmPayload(receiptForConfirm, [line()])).toBeNull();
+
+    const payload = buildConfirmPayload(receiptForConfirm, [
+      line({
+        lotId: 'lot-1',
+        movementId: 'mv-1',
+        lotQuantityMilli: 1500,
+        lotUnit: 'KG',
+        expiresOn: '2026-12-20',
+        expirySource: 'USER',
+        quantityMilli: 1500,
+        unit: 'KG',
+      }),
+    ]);
+    expect(payload).toEqual({
+      storeId: 's1',
+      purchasedAt: '2026-12-01',
+      total: '2.00',
+      lines: [
+        {
+          id: 'l1',
+          rawText: 'LECHE 2,00',
+          parsedName: 'Leche',
+          quantity: '1.5',
+          unit: 'KG',
+          unitPrice: '1.00',
+          totalPrice: '2.00',
+          product: { productId: 'p-leche' },
+          lot: {
+            id: 'lot-1',
+            location: 'FRIDGE',
+            state: 'SEALED',
+            purchasedOn: '2026-12-01',
+            printedExpiry: null,
+            expiresOn: '2026-12-20',
+            expirySource: 'USER',
+            quantity: '1.5',
+            unit: 'KG',
+            movementId: 'mv-1',
+          },
+        },
+      ],
+    });
   });
 
   it('mapea detalle remoto a local conservando revisión y tienda normalizada', () => {

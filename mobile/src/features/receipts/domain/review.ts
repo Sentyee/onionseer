@@ -495,6 +495,12 @@ export function buildReceiptLinesFromDraft(
       printedExpiry: line.printedExpiry,
       expiresOn: line.expiresOn,
       expirySource: line.expirySource,
+      // Un borrador en revisión aún no tiene lote; si se conserva una línea
+      // ya confirmada, no se pierden sus UUID de lote/movimiento.
+      lotId: existing?.lotId ?? null,
+      movementId: existing?.movementId ?? null,
+      lotQuantityMilli: existing?.lotQuantityMilli ?? null,
+      lotUnit: existing?.lotUnit ?? null,
       createdAt: existing?.createdAt ?? nowIso,
       updatedAt: nowIso,
     };

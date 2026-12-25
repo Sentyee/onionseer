@@ -5,7 +5,7 @@ Gestiona la comida de un hogar en tres ubicaciones —Despensa, Nevera y Congela
 ## Stack
 
 - **Backend:** Java 21, Spring Boot 3.5.16, Spring Security, Spring Data JPA, PostgreSQL, Flyway, MapStruct, Caffeine, springdoc-openapi. Monolito modular (`io.github.sentyee.despensa`).
-- **App:** Expo SDK 58 (React Native + TypeScript estricto), Expo Router, React Native Paper, TanStack Query, Zustand, expo-sqlite + Drizzle, expo-camera (escáner de códigos de barras), i18next. Development build con EAS.
+- **App:** Expo SDK 58 (React Native + TypeScript estricto), Expo Router, React Native Paper, TanStack Query, Zustand, expo-sqlite + Drizzle, expo-camera (escáner de códigos de barras y captura de tickets), expo-image-picker + rn-mlkit-ocr / ML Kit Text Recognition (OCR local de tickets con modelo latín empaquetado), i18next. Development build con EAS.
 - **Infra:** Docker Compose, GitHub Actions, Firebase Cloud Messaging.
 
 ## Estructura
@@ -40,7 +40,7 @@ La app se abre en el emulador Android con el development build instalado desde E
 
 Para la consulta de códigos de barras, el backend llama a la API v3 de **Open Food Facts** con caché Caffeine en memoria (`GET /api/v1/barcodes/{code}`). En la app, el botón **Escanear** del inventario abre la cámara (`expo-camera`), busca primero en los productos del hogar y, si no existe, consulta ese endpoint para precargar el alta del lote; si no hay red o fallo, permite rellenarlo a mano con el código. Configura `OPENFOODFACTS_USER_AGENT` con un identificador real y un contacto (formato `App/Version (contacto)`); el valor por defecto es solo de desarrollo. También se pueden ajustar `OPENFOODFACTS_BASE_URL`, los timeouts y los TTL/tamaño de caché (`BARCODES_*`, ver `.env.example`). Los datos de productos provienen de [Open Food Facts](https://world.openfoodfacts.org/), disponibles bajo la licencia [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).
 
-El OCR local de tickets (Fase 7a) usa [`rn-mlkit-ocr`](https://github.com/ahmeterenodaci/rn-mlkit-ocr) (MIT License, Copyright 2025 ahmeterenodaci) sobre Google ML Kit Text Recognition. El texto de la licencia MIT se incluye en `mobile/assets/licenses/` y en Ajustes → Licencias. Las imágenes de tickets de prueba se quedan solo en local y nunca se versionan en el repositorio.
+El OCR local de tickets (Fase 7) usa [`rn-mlkit-ocr`](https://github.com/ahmeterenodaci/rn-mlkit-ocr) (MIT License, Copyright 2025 ahmeterenodaci) sobre Google ML Kit Text Recognition. El texto de la licencia MIT se incluye en `mobile/assets/licenses/` y en Ajustes → Licencias. Las imágenes de tickets de prueba se quedan solo en local y nunca se versionan en el repositorio. El backend interpreta el texto con parsers propios (Mercadona, Lidl y Carrefour, más genérico de respaldo), exige revisión antes de confirmar y registra observaciones de precio normalizadas solo al confirmar. La app confirma offline-first: crea los lotes en una transacción SQLite local con UUID de cliente, encola el envío sin red y lo reintenta al recuperar conexión sin duplicar productos, lotes, movimientos ni observaciones.
 
 ## Calidad
 

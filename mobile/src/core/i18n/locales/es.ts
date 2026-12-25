@@ -574,7 +574,8 @@ export const es = {
       pendingParseBody:
         'El texto OCR ya está guardado en el dispositivo. Se analizará cuando haya conexión.',
       retryParse: 'Reintentar ahora',
-      errorTitle: 'El ticket no se pudo analizar',
+      retryConfirm: 'Reintentar confirmación',
+      errorTitle: 'No se pudo completar el ticket',
       rawTextTitle: 'Texto OCR reconocido',
       ticketData: 'Datos del ticket',
       storeLabel: 'Tienda',
@@ -608,6 +609,11 @@ export const es = {
       savedOffline: 'Borrador guardado en el dispositivo.',
       savedLocalOnly: 'Borrador guardado en el dispositivo; no se pudo sincronizar todavía.',
       readyToConfirm: 'Revisión válida y guardada. El ticket está listo para confirmar.',
+      confirmed: 'Ticket confirmado. Los lotes ya están en el inventario.',
+      confirmPending:
+        'Confirmación pendiente: los lotes ya están guardados en el dispositivo y se reintentará el envío.',
+      confirmPendingOffline:
+        'Sin conexión: los lotes ya están guardados en el dispositivo. La confirmación se enviará al recuperar la red.',
     },
     validation: {
       checkFields: 'Revisa los campos marcados antes de guardar.',

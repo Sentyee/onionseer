@@ -1,5 +1,7 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
 
+import { ApiError } from '@/src/core/network/apiError';
+
 import type { FoodCatalogEntry, ShelfLifeRule } from '@/src/features/catalog/domain/catalog';
 import type { ReceiptApi } from '@/src/features/receipts/data/receiptsApi';
 import { ReceiptService } from '@/src/features/receipts/data/receiptService';
@@ -8,6 +10,7 @@ import type { Receipt, ReceiptLine } from '@/src/features/receipts/domain/types'
 import ReceiptReviewScreen from '@/src/features/receipts/ui/ReceiptReviewScreen';
 import { MemoryCatalogRepository } from '../test-utils/memoryCatalogRepository';
 import { MemoryInventoryStore, createTestContext } from '../test-utils/memoryInventoryStore';
+import { memoryReceiptConfirmationTransaction } from '../test-utils/memoryReceiptConfirmationTransaction';
 import { MemoryReceiptRepository } from '../test-utils/memoryReceiptRepository';
 import { renderWithProviders } from '../test-utils/render';
 
@@ -144,6 +147,10 @@ function line(overrides: Partial<ReceiptLine> = {}): ReceiptLine {
     printedExpiry: null,
     expiresOn: null,
     expirySource: null,
+    lotId: null,
+    movementId: null,
+    lotQuantityMilli: null,
+    lotUnit: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -238,6 +245,8 @@ beforeEach(() => {
     isOnline: async () => mockOnline,
     now: () => mockContext.now(),
     newId: () => mockContext.newId(),
+    confirmationTransaction: memoryReceiptConfirmationTransaction(mockRepo, mockStore),
+    catalog: mockCatalog,
   });
 });
 
@@ -245,6 +254,13 @@ describe('ReceiptReviewScreen: revisión obligatoria', () => {
   it('bloquea confirmar hasta que producto y caducidad son válidos, guarda y sincroniza', async () => {
     mockRepo.seedReceiptWithLines(receipt(), [line()]);
     mockApi.updateReceipt.mockResolvedValue(detail());
+    mockApi.confirmReceipt.mockResolvedValue({
+      ...detail(),
+      status: 'CONFIRMED',
+      confirmedBy: 'u1',
+      confirmedAt: NOW,
+      updatedAt: NOW,
+    });
     const { getByTestId, queryByTestId, getByText } = await renderWithProviders(
       <ReceiptReviewScreen />,
     );
@@ -291,11 +307,37 @@ describe('ReceiptReviewScreen: revisión obligatoria', () => {
     });
 
     await fireEvent.press(getByTestId('receipt-confirm'));
-    await waitFor(() =>
-      expect(
-        getByText('Revisión válida y guardada. El ticket está listo para confirmar.'),
-      ).toBeTruthy(),
+    await waitFor(() => expect(getByTestId('receipt-review-feedback')).toBeTruthy());
+    expect(getByText('Ticket confirmado. Los lotes ya están en el inventario.')).toBeTruthy();
+    expect(mockApi.confirmReceipt).toHaveBeenCalledWith(
+      HOUSEHOLD_ID,
+      'r1',
+      expect.objectContaining({
+        storeId: 's1',
+        purchasedAt: '2026-12-01',
+        total: '2.00',
+        lines: [
+          expect.objectContaining({
+            id: 'l1',
+            product: { productId: 'p-leche' },
+            lot: expect.objectContaining({
+              location: 'FRIDGE',
+              unit: 'L',
+              quantity: '2',
+              expiresOn: '2026-12-08',
+              expirySource: 'RULE',
+            }),
+          }),
+        ],
+      }),
     );
+    expect(mockRepo.getReceipt(HOUSEHOLD_ID, 'r1')).toMatchObject({
+      localStatus: 'CONFIRMED',
+      serverStatus: 'CONFIRMED',
+      pendingConfirmation: false,
+    });
+    expect(mockStore.items.size).toBe(1);
+    expect(mockStore.movements.size).toBe(1);
   });
 
   it('crea un producto nuevo local con caducidad manual y guarda sin red', async () => {
@@ -339,6 +381,85 @@ describe('ReceiptReviewScreen: revisión obligatoria', () => {
     expect(savedLine.matchedProductId).toBeNull();
     expect(savedLine.expiresOn).toBe('2026-12-20');
     expect(savedLine.expirySource).toBe('USER');
+  });
+
+  it('confirma sin red: crea los lotes una vez, queda pendiente y reintenta al volver la red', async () => {
+    mockOnline = false;
+    mockRepo.seedReceiptWithLines(receipt(), [
+      line({
+        matchedProductId: 'p-leche',
+        location: 'FRIDGE',
+        expiresOn: '2026-12-08',
+        expirySource: 'RULE',
+      }),
+    ]);
+    mockApi.confirmReceipt.mockResolvedValue({
+      ...detail(),
+      status: 'CONFIRMED',
+      confirmedBy: 'u1',
+      confirmedAt: NOW,
+      updatedAt: NOW,
+    });
+    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(
+      <ReceiptReviewScreen />,
+    );
+
+    await waitFor(() => expect(getByTestId('receipt-review-ticket-card')).toBeTruthy());
+    expect(queryByTestId('receipt-confirm-blocked')).toBeNull();
+    await fireEvent.press(getByTestId('receipt-confirm'));
+
+    await waitFor(() => expect(getByTestId('receipt-confirm-retry')).toBeTruthy());
+    expect(
+      getByText(
+        'Sin conexión: los lotes ya están guardados en el dispositivo. La confirmación se enviará al recuperar la red.',
+      ),
+    ).toBeTruthy();
+    expect(mockApi.confirmReceipt).not.toHaveBeenCalled();
+    expect(mockRepo.getReceipt(HOUSEHOLD_ID, 'r1')).toMatchObject({
+      localStatus: 'CONFIRM_PENDING',
+      pendingConfirmation: true,
+    });
+    const savedLine = mockRepo.listLines('r1')[0];
+    expect(savedLine.lotId).toBeTruthy();
+    expect(savedLine.movementId).toBeTruthy();
+    expect(savedLine.lotUnit).toBe('L');
+    expect(mockStore.items.size).toBe(1);
+    expect(mockStore.movements.size).toBe(1);
+
+    mockOnline = true;
+    await fireEvent.press(getByTestId('receipt-confirm-retry'));
+    await waitFor(() =>
+      expect(mockRepo.getReceipt(HOUSEHOLD_ID, 'r1')?.localStatus).toBe('CONFIRMED'),
+    );
+    expect(mockApi.confirmReceipt).toHaveBeenCalledTimes(1);
+    expect(mockStore.items.size).toBe(1);
+    expect(mockStore.movements.size).toBe(1);
+  });
+
+  it('muestra el rechazo del servidor en el ticket sin duplicar lotes', async () => {
+    mockRepo.seedReceiptWithLines(receipt(), [
+      line({
+        matchedProductId: 'p-leche',
+        location: 'FRIDGE',
+        expiresOn: '2026-12-08',
+        expirySource: 'RULE',
+      }),
+    ]);
+    mockApi.confirmReceipt.mockRejectedValue(new ApiError({ status: 400, code: 'validation' }));
+    const { getByTestId, getByText } = await renderWithProviders(<ReceiptReviewScreen />);
+
+    await waitFor(() => expect(getByTestId('receipt-review-ticket-card')).toBeTruthy());
+    await fireEvent.press(getByTestId('receipt-confirm'));
+
+    await waitFor(() => expect(getByTestId('receipt-review-error')).toBeTruthy());
+    expect(getByText('El ticket tiene datos no válidos.')).toBeTruthy();
+    expect(mockRepo.getReceipt(HOUSEHOLD_ID, 'r1')).toMatchObject({
+      localStatus: 'ERROR',
+      errorReason: 'validation',
+      pendingConfirmation: false,
+    });
+    expect(mockStore.items.size).toBe(1);
+    expect(mockStore.movements.size).toBe(1);
   });
 
   it('permite añadir y eliminar líneas y muestra errores de validación', async () => {

@@ -12,10 +12,15 @@ import {
   parseReviewFormForDraft,
   recalculateReviewFormExpiries,
   type ReceiptReviewForm,
-  type ReviewContext,
+  type ReviewDraft,
 } from '@/src/features/receipts/domain/review';
+import type { ReceiptConfirmationTransaction } from '@/src/features/receipts/domain/confirmation';
 import type { Receipt, ReceiptLine } from '@/src/features/receipts/domain/types';
+import { buildConfirmPayload } from '@/src/features/receipts/domain/receiptApi';
+import { convertQuantityToUnit } from '@/src/features/receipts/domain/quantityConversion';
 import type { ExpiryCatalogLookup, Product } from '@/src/features/inventory/domain/types';
+import { MemoryInventoryStore } from '../test-utils/memoryInventoryStore';
+import { memoryReceiptConfirmationTransaction } from '../test-utils/memoryReceiptConfirmationTransaction';
 import { MemoryReceiptRepository } from '../test-utils/memoryReceiptRepository';
 
 const HOUSEHOLD = '11111111-1111-4111-8111-111111111111';
@@ -75,6 +80,10 @@ function line(overrides: Partial<ReceiptLine> = {}): ReceiptLine {
     printedExpiry: null,
     expiresOn: null,
     expirySource: null,
+    lotId: null,
+    movementId: null,
+    lotQuantityMilli: null,
+    lotUnit: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -164,31 +173,38 @@ const PRODUCT: Product = {
   everSynced: true,
 };
 const CATALOG: ExpiryCatalogLookup = { getFood: () => null, listRules: () => [] };
-const REVIEW_CONTEXT: ReviewContext = {
-  nowIso: NOW,
-  timezone: 'Europe/Madrid',
-  today: '2026-12-03',
-  products: [PRODUCT],
-  catalog: CATALOG,
-};
 
 function makeService(
-  options: { online?: boolean; repo?: MemoryReceiptRepository; api?: jest.Mocked<ReceiptApi> } = {},
+  options: {
+    online?: boolean;
+    repo?: MemoryReceiptRepository;
+    api?: jest.Mocked<ReceiptApi>;
+    store?: MemoryInventoryStore;
+    catalog?: ExpiryCatalogLookup;
+    confirmationTransaction?: ReceiptConfirmationTransaction;
+  } = {},
 ) {
   const repo = options.repo ?? new MemoryReceiptRepository();
+  const store = options.store ?? new MemoryInventoryStore();
+  const catalog = options.catalog ?? CATALOG;
   const mockApi = options.api ?? api();
   let online = options.online ?? true;
+  let nextId = 0;
   const changes = jest.fn();
   const service = new ReceiptService({
     api: mockApi,
     repository: repo,
     isOnline: async () => online,
     now: () => NOW,
-    newId: () => 'r-new',
+    newId: () => `id-${++nextId}`,
     onLocalChange: changes,
+    confirmationTransaction:
+      options.confirmationTransaction ?? memoryReceiptConfirmationTransaction(repo, store),
+    catalog,
   });
   return {
     repo,
+    store,
     api: mockApi,
     changes,
     service,
@@ -505,5 +521,375 @@ describe('ReceiptService: refresco de caché y borrado', () => {
     await service.deleteReceipt(HOUSEHOLD, 'r-server');
 
     expect(repo.getReceipt(HOUSEHOLD, 'r-server')).toBeNull();
+  });
+});
+
+function draftFor(overrides: Partial<ReviewDraft> = {}): ReviewDraft {
+  return {
+    storeId: 's1',
+    storeName: 'Carrefour',
+    purchasedAt: '2026-12-01',
+    totalCents: 893,
+    lines: [
+      {
+        id: 'l1',
+        rawText: 'LECHE 2,00',
+        parsedName: 'Leche',
+        quantityMilli: 2000,
+        unit: 'L',
+        unitPriceCents: 100,
+        totalPriceCents: 200,
+        matchedProductId: 'p-leche',
+        newProductId: null,
+        newProductCatalogFoodId: null,
+        newProductFoodGroup: null,
+        location: 'FRIDGE',
+        printedExpiry: null,
+        expiresOn: '2026-12-20',
+        expirySource: 'USER',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function confirmedDetail(overrides: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto {
+  return detail({
+    status: 'CONFIRMED',
+    confirmedBy: 'u1',
+    confirmedAt: NOW_LATER,
+    updatedAt: NOW_LATER,
+    lines: [
+      {
+        id: 'l1',
+        lineNo: 1,
+        rawText: 'LECHE 2,00',
+        parsedName: 'Leche',
+        quantityMilli: 2000,
+        unit: 'L',
+        unitPriceCents: 100,
+        totalPriceCents: 200,
+        matchedProductId: 'p-leche',
+      },
+    ],
+    ...overrides,
+  });
+}
+
+describe('ReceiptService: confirmación offline-first', () => {
+  it('crea producto/lote/movimiento una vez al confirmar sin red y reintenta con los mismos UUID', async () => {
+    const store = new MemoryInventoryStore();
+    store.addHousehold(HOUSEHOLD);
+    const kgProduct: Product = { ...PRODUCT, defaultUnit: 'KG' };
+    store.products.set(kgProduct.id, kgProduct);
+    const { service, repo, api: mockApi, setOnline } = makeService({ online: false, store });
+    repo.seedReceiptWithLines(receipt(), [
+      line({ quantityMilli: 500_000, unit: 'G', location: 'FRIDGE' }),
+    ]);
+    const draft = draftFor({
+      lines: [
+        {
+          ...draftFor().lines[0],
+          quantityMilli: 500_000,
+          unit: 'G',
+          location: 'FRIDGE',
+        },
+      ],
+    });
+
+    const first = await service.confirmReceipt(HOUSEHOLD, 'r1', draft);
+
+    expect(first.synced).toBe(false);
+    expect(mockApi.confirmReceipt).not.toHaveBeenCalled();
+    expect(first.receipt).toMatchObject({
+      localStatus: 'CONFIRM_PENDING',
+      serverStatus: 'PENDING_REVIEW',
+      pendingConfirmation: true,
+      localDirty: false,
+      purchasedAt: '2026-12-01',
+      totalCents: 893,
+    });
+    const savedLine = repo.listLines('r1')[0];
+    expect(savedLine).toMatchObject({
+      location: 'FRIDGE',
+      expiresOn: '2026-12-20',
+      expirySource: 'USER',
+      lotQuantityMilli: 500,
+      lotUnit: 'KG',
+    });
+    expect(savedLine.lotId).toBeTruthy();
+    expect(savedLine.movementId).toBeTruthy();
+    const item = store.getItem(HOUSEHOLD, savedLine.lotId!);
+    expect(item).toMatchObject({
+      productId: 'p-leche',
+      kind: 'INGREDIENT',
+      state: 'SEALED',
+      quantityMilli: 500,
+      unit: 'KG',
+      location: 'FRIDGE',
+      purchasedOn: '2026-12-01',
+      expiresOn: '2026-12-20',
+      expirySource: 'USER',
+      syncStatus: 'PENDING_UPSERT',
+      everSynced: false,
+    });
+    const movement = store.movements.get(savedLine.movementId!);
+    expect(movement).toMatchObject({
+      itemId: savedLine.lotId,
+      type: 'ADD',
+      quantityDeltaMilli: 500,
+      toLocation: 'FRIDGE',
+      syncStatus: 'PENDING_UPSERT',
+    });
+
+    // Repetir la confirmación local es idempotente: no duplica lotes ni movimientos.
+    const second = await service.confirmReceipt(HOUSEHOLD, 'r1', draft);
+    expect(second.receipt.localStatus).toBe('CONFIRM_PENDING');
+    expect(store.items.size).toBe(1);
+    expect(store.movements.size).toBe(1);
+    expect(repo.listLines('r1')[0].lotId).toBe(savedLine.lotId);
+
+    const payload = buildConfirmPayload(first.receipt, repo.listLines('r1'));
+    expect(payload).toMatchObject({
+      storeId: 's1',
+      purchasedAt: '2026-12-01',
+      total: '8.93',
+      lines: [
+        {
+          id: 'l1',
+          parsedName: 'Leche',
+          quantity: '500',
+          unit: 'G',
+          product: { productId: 'p-leche' },
+          lot: {
+            id: savedLine.lotId,
+            movementId: savedLine.movementId,
+            location: 'FRIDGE',
+            state: 'SEALED',
+            quantity: '0.5',
+            unit: 'KG',
+            purchasedOn: '2026-12-01',
+            expiresOn: '2026-12-20',
+            expirySource: 'USER',
+          },
+        },
+      ],
+    });
+
+    setOnline(true);
+    mockApi.confirmReceipt.mockResolvedValue(
+      confirmedDetail({
+        lines: [
+          {
+            id: 'l1',
+            lineNo: 1,
+            rawText: 'LECHE 2,00',
+            parsedName: 'Leche',
+            quantityMilli: 500_000,
+            unit: 'G',
+            unitPriceCents: 100,
+            totalPriceCents: 200,
+            matchedProductId: 'p-leche',
+          },
+        ],
+      }),
+    );
+    await service.syncPending(HOUSEHOLD);
+
+    expect(mockApi.confirmReceipt).toHaveBeenCalledTimes(1);
+    expect(mockApi.confirmReceipt).toHaveBeenCalledWith(HOUSEHOLD, 'r1', payload);
+    expect(repo.getReceipt(HOUSEHOLD, 'r1')).toMatchObject({
+      localStatus: 'CONFIRMED',
+      serverStatus: 'CONFIRMED',
+      pendingConfirmation: false,
+      confirmedAt: NOW_LATER,
+    });
+    expect(store.items.size).toBe(1);
+    expect(store.movements.size).toBe(1);
+  });
+
+  it('crea un producto nuevo local con UUID de cliente y lo envía al confirmar', async () => {
+    const store = new MemoryInventoryStore();
+    store.addHousehold(HOUSEHOLD);
+    const { service, repo, api: mockApi } = makeService({ store });
+    repo.seedReceiptWithLines(receipt(), [
+      line({
+        parsedName: 'Pan de molde',
+        quantityMilli: 1000,
+        unit: 'UNIT',
+        unitPriceCents: null,
+        totalPriceCents: 200,
+        matchedProductId: null,
+        newProductId: 'np-pan',
+        newProductFoodGroup: 'CEREAL',
+        location: 'PANTRY',
+      }),
+    ]);
+    const draft = draftFor({
+      lines: [
+        {
+          ...draftFor().lines[0],
+          parsedName: 'Pan de molde',
+          quantityMilli: 1000,
+          unit: 'UNIT',
+          unitPriceCents: null,
+          totalPriceCents: 200,
+          matchedProductId: null,
+          newProductId: 'np-pan',
+          newProductFoodGroup: 'CEREAL',
+          location: 'PANTRY',
+        },
+      ],
+    });
+    mockApi.confirmReceipt.mockResolvedValue(
+      confirmedDetail({
+        lines: [
+          {
+            id: 'l1',
+            lineNo: 1,
+            rawText: 'LECHE 2,00',
+            parsedName: 'Pan de molde',
+            quantityMilli: 1000,
+            unit: 'UNIT',
+            unitPriceCents: null,
+            totalPriceCents: 200,
+            matchedProductId: 'np-pan',
+          },
+        ],
+      }),
+    );
+
+    const result = await service.confirmReceipt(HOUSEHOLD, 'r1', draft);
+
+    expect(result.synced).toBe(true);
+    expect(result.receipt.localStatus).toBe('CONFIRMED');
+    expect(store.getProduct(HOUSEHOLD, 'np-pan')).toMatchObject({
+      name: 'Pan de molde',
+      defaultUnit: 'UNIT',
+      foodGroup: 'CEREAL',
+      syncStatus: 'PENDING_UPSERT',
+      everSynced: false,
+    });
+    const savedLine = repo.listLines('r1')[0];
+    const item = store.getItem(HOUSEHOLD, savedLine.lotId!);
+    expect(item).toMatchObject({
+      productId: 'np-pan',
+      quantityMilli: 1000,
+      unit: 'UNIT',
+      state: 'SEALED',
+    });
+    expect(mockApi.confirmReceipt).toHaveBeenCalledWith(
+      HOUSEHOLD,
+      'r1',
+      expect.objectContaining({
+        lines: [
+          expect.objectContaining({
+            product: {
+              newProduct: {
+                id: 'np-pan',
+                catalogFoodId: null,
+                name: 'Pan de molde',
+                barcode: null,
+                foodGroup: 'CEREAL',
+                defaultUnit: 'UNIT',
+                isPriority: false,
+                minQuantity: null,
+              },
+            },
+            lot: expect.objectContaining({
+              id: savedLine.lotId,
+              unit: 'UNIT',
+              quantity: '1',
+            }),
+          }),
+        ],
+      }),
+    );
+  });
+
+  it('mantiene la confirmación pendiente ante fallo transitorio y la reintenta sin duplicar', async () => {
+    const store = new MemoryInventoryStore();
+    store.addHousehold(HOUSEHOLD);
+    store.products.set(PRODUCT.id, PRODUCT);
+    const { service, repo, api: mockApi } = makeService({ store });
+    repo.seedReceiptWithLines(receipt(), [line()]);
+    mockApi.confirmReceipt.mockRejectedValueOnce(new ApiError({ status: null, code: 'network' }));
+
+    const failed = await service.confirmReceipt(HOUSEHOLD, 'r1', draftFor());
+
+    expect(failed.synced).toBe(false);
+    expect(failed.error).toBeInstanceOf(ApiError);
+    expect(failed.receipt.localStatus).toBe('CONFIRM_PENDING');
+    expect(store.items.size).toBe(1);
+    expect(store.movements.size).toBe(1);
+    const payload = mockApi.confirmReceipt.mock.calls[0][2];
+
+    mockApi.confirmReceipt.mockResolvedValueOnce(confirmedDetail());
+    const retried = await service.retryConfirmation(HOUSEHOLD, 'r1');
+
+    expect(retried.localStatus).toBe('CONFIRMED');
+    expect(mockApi.confirmReceipt).toHaveBeenCalledTimes(2);
+    expect(mockApi.confirmReceipt.mock.calls[1][2]).toEqual(payload);
+    expect(store.items.size).toBe(1);
+    expect(store.movements.size).toBe(1);
+    expect(repo.getReceipt(HOUSEHOLD, 'r1')?.pendingConfirmation).toBe(false);
+  });
+
+  it('marca ERROR visible si el servidor rechaza la confirmación sin duplicar lotes', async () => {
+    const store = new MemoryInventoryStore();
+    store.addHousehold(HOUSEHOLD);
+    store.products.set(PRODUCT.id, PRODUCT);
+    const { service, repo, api: mockApi } = makeService({ store });
+    repo.seedReceiptWithLines(receipt(), [line()]);
+    mockApi.confirmReceipt.mockRejectedValue(new ApiError({ status: 400, code: 'validation' }));
+
+    const result = await service.confirmReceipt(HOUSEHOLD, 'r1', draftFor());
+
+    expect(result.synced).toBe(false);
+    expect(result.receipt).toMatchObject({
+      localStatus: 'ERROR',
+      errorReason: 'validation',
+      pendingConfirmation: false,
+      serverStatus: 'PENDING_REVIEW',
+    });
+    expect(store.items.size).toBe(1);
+    expect(store.movements.size).toBe(1);
+
+    await service.syncPending(HOUSEHOLD);
+    await service.retryConfirmation(HOUSEHOLD, 'r1');
+
+    expect(mockApi.confirmReceipt).toHaveBeenCalledTimes(1);
+    expect(store.items.size).toBe(1);
+    expect(store.movements.size).toBe(1);
+    expect(repo.getReceipt(HOUSEHOLD, 'r1')?.localStatus).toBe('ERROR');
+  });
+
+  it('revierte la transacción local si una línea no es convertible a la unidad del producto', async () => {
+    const store = new MemoryInventoryStore();
+    store.addHousehold(HOUSEHOLD);
+    store.products.set(PRODUCT.id, PRODUCT);
+    const { service, repo } = makeService({ store });
+    repo.seedReceiptWithLines(receipt(), [line()]);
+    const invalid = draftFor({
+      lines: [{ ...draftFor().lines[0], quantityMilli: 1500, unit: 'KG' }],
+    });
+
+    await expect(service.confirmReceipt(HOUSEHOLD, 'r1', invalid)).rejects.toMatchObject({
+      code: 'validation',
+    });
+
+    expect(store.items.size).toBe(0);
+    expect(store.movements.size).toBe(0);
+    expect(store.products.size).toBe(1);
+    expect(repo.getReceipt(HOUSEHOLD, 'r1')).toMatchObject({
+      localStatus: 'PENDING_REVIEW',
+      pendingConfirmation: false,
+    });
+    expect(repo.listLines('r1')[0].lotId).toBeNull();
+  });
+
+  it('convierte cantidades exactas G/KG y ML/L al confirmar', () => {
+    expect(convertQuantityToUnit(500_000, 'G', 'KG')).toBe(500);
+    expect(convertQuantityToUnit(250_000, 'ML', 'L')).toBe(250);
   });
 });

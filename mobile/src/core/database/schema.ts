@@ -442,6 +442,12 @@ export const receiptLines = sqliteTable(
     printedExpiry: text('printed_expiry'),
     expiresOn: text('expires_on'),
     expirySource: text('expiry_source', { enum: EXPIRY_SOURCES }),
+    // UUID de cliente del lote y del movimiento ADD que se crean al confirmar.
+    // Se persisten para reintentar la confirmación y viajar igual por sync.
+    lotId: text('lot_id'),
+    movementId: text('movement_id'),
+    lotQuantityMilli: integer('lot_quantity_milli'),
+    lotUnit: text('lot_unit', { enum: UNITS }),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
@@ -460,6 +466,18 @@ export const receiptLines = sqliteTable(
     check(
       'ck_receipt_lines_expiry_source',
       sql`expiry_source IS NULL OR expiry_source IN ('PRINTED', 'RULE', 'USER')`,
+    ),
+    check(
+      'ck_receipt_lines_lot_unit',
+      sql`lot_unit IS NULL OR lot_unit IN ('UNIT', 'G', 'KG', 'ML', 'L')`,
+    ),
+    check(
+      'ck_receipt_lines_lot_quantity',
+      sql`lot_quantity_milli IS NULL OR lot_quantity_milli > 0`,
+    ),
+    check(
+      'ck_receipt_lines_lot_complete',
+      sql`(lot_id IS NULL AND movement_id IS NULL AND lot_quantity_milli IS NULL AND lot_unit IS NULL) OR (lot_id IS NOT NULL AND movement_id IS NOT NULL AND lot_quantity_milli IS NOT NULL AND lot_unit IS NOT NULL)`,
     ),
   ],
 );

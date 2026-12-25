@@ -411,6 +411,122 @@ export interface ConfirmReceiptPayload {
   lines: ConfirmReceiptLinePayload[];
 }
 
+/** Construye el POST /receipts/{id}/confirm desde el ticket ya confirmado en local. */
+export function buildConfirmPayload(
+  receipt: Receipt,
+  lines: readonly ReceiptLine[],
+): ConfirmReceiptPayload | null {
+  const storeId = receipt.storeId?.trim() ?? '';
+  const storeName = receipt.storeName?.trim() ?? '';
+  if (storeId.length === 0 && storeName.length === 0) {
+    return null;
+  }
+  if (storeName.length > 120 || receipt.purchasedAt === null) {
+    return null;
+  }
+  const purchasedAt = receipt.purchasedAt.trim();
+  if (!isValidIsoCalendarDate(purchasedAt)) {
+    return null;
+  }
+  if (
+    receipt.totalCents === null ||
+    receipt.totalCents <= 0 ||
+    receipt.totalCents > MAX_MONEY_CENTS ||
+    lines.length === 0
+  ) {
+    return null;
+  }
+
+  const payloadLines: ConfirmReceiptLinePayload[] = [];
+  for (const line of lines.slice().sort((left, right) => left.lineNo - right.lineNo)) {
+    const parsedName = line.parsedName.trim();
+    if (
+      line.id.trim().length === 0 ||
+      parsedName.length === 0 ||
+      parsedName.length > 200 ||
+      !isValidQuantityMilli(line.quantityMilli) ||
+      !isUnit(line.unit) ||
+      line.totalPriceCents <= 0 ||
+      line.totalPriceCents > MAX_MONEY_CENTS ||
+      (line.unitPriceCents !== null &&
+        (line.unitPriceCents < 0 || line.unitPriceCents > MAX_MONEY_CENTS)) ||
+      line.lotId === null ||
+      line.movementId === null ||
+      line.lotQuantityMilli === null ||
+      !isValidQuantityMilli(line.lotQuantityMilli) ||
+      line.lotUnit === null ||
+      !isUnit(line.lotUnit) ||
+      line.expiresOn === null ||
+      line.expirySource === null ||
+      !isValidIsoCalendarDate(line.expiresOn) ||
+      (line.printedExpiry !== null && !isValidIsoCalendarDate(line.printedExpiry))
+    ) {
+      return null;
+    }
+
+    let product: ConfirmReceiptProductPayload;
+    if (line.matchedProductId !== null) {
+      if (line.newProductId !== null) {
+        return null;
+      }
+      product = { productId: line.matchedProductId };
+    } else if (line.newProductId !== null) {
+      if (parsedName.length > 120) {
+        return null;
+      }
+      product = {
+        newProduct: {
+          id: line.newProductId,
+          catalogFoodId: line.newProductCatalogFoodId,
+          name: parsedName,
+          barcode: null,
+          foodGroup: line.newProductFoodGroup,
+          defaultUnit: line.unit,
+          isPriority: false,
+          minQuantity: null,
+        },
+      };
+    } else {
+      return null;
+    }
+
+    payloadLines.push({
+      id: line.id,
+      rawText: line.rawText,
+      parsedName,
+      quantity: formatMilliToQuantity(line.quantityMilli),
+      unit: line.unit,
+      unitPrice: line.unitPriceCents === null ? null : centsToPlainDecimal(line.unitPriceCents),
+      totalPrice: centsToPlainDecimal(line.totalPriceCents),
+      product,
+      lot: {
+        id: line.lotId,
+        location: line.location,
+        state: 'SEALED',
+        purchasedOn: purchasedAt,
+        printedExpiry: line.printedExpiry,
+        expiresOn: line.expiresOn,
+        expirySource: line.expirySource,
+        quantity: formatMilliToQuantity(line.lotQuantityMilli),
+        unit: line.lotUnit,
+        movementId: line.movementId,
+      },
+    });
+  }
+
+  const payload: ConfirmReceiptPayload = {
+    purchasedAt,
+    total: centsToPlainDecimal(receipt.totalCents),
+    lines: payloadLines,
+  };
+  if (storeId.length > 0) {
+    payload.storeId = storeId;
+  } else {
+    payload.storeName = storeName;
+  }
+  return payload;
+}
+
 export function isReceiptStoreDto(value: unknown): value is ReceiptStoreDto {
   try {
     parseStore(value);
