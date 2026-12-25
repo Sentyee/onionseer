@@ -11,6 +11,7 @@ import io.github.sentyee.despensa.common.domain.InvalidCatalogQueryException;
 import io.github.sentyee.despensa.common.domain.InvalidCredentialsException;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
 import io.github.sentyee.despensa.common.domain.InvalidInvitationException;
+import io.github.sentyee.despensa.common.domain.InvalidNutritionPeriodException;
 import io.github.sentyee.despensa.common.domain.InvalidRefreshTokenException;
 import io.github.sentyee.despensa.common.domain.InvalidShoppingDataException;
 import io.github.sentyee.despensa.common.domain.InvalidStateTransitionException;
@@ -94,6 +95,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(InvalidCatalogQueryException.class)
   ProblemDetail handleInvalidCatalogQuery(Locale locale) {
     return problem(HttpStatus.BAD_REQUEST, "error.invalid.catalog.query", locale);
+  }
+
+  @ExceptionHandler(InvalidNutritionPeriodException.class)
+  ProblemDetail handleInvalidNutritionPeriod(Locale locale) {
+    return problem(HttpStatus.BAD_REQUEST, "error.invalid.nutrition.period", locale);
   }
 
   @ExceptionHandler(InvalidBarcodeException.class)

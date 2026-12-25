@@ -23,7 +23,7 @@ onionseer/
 ```
 
 ## Backend: monolito modular
-Paquete base `io.github.sentyee.despensa`. Un paquete por módulo: implementados `auth`, `users`, `households`, `catalog`, `inventory`, `shopping`, `notifications`, `sync` y `common` (config, error, security, i18n); reservados para fases posteriores `nutrition`, `receipts`, `prices` y `stats` (el paquete `recipes` se retiró del plan al descartar proveedores externos de recetas).
+Paquete base `io.github.sentyee.despensa`. Un paquete por módulo: implementados `auth`, `users`, `households`, `catalog`, `inventory`, `shopping`, `notifications`, `sync`, `nutrition` y `common` (config, error, security, i18n); reservados para fases posteriores `receipts`, `prices` y `stats` (el paquete `recipes` se retiró del plan al descartar proveedores externos de recetas).
 
 Cada módulo se organiza en:
 ```
@@ -36,7 +36,7 @@ client/      # Solo si usa servicios externos: interfaz propia + implementación
 ```
 - Servicios externos: p. ej. `BarcodeProductProvider` (interfaz) y `OpenFoodFactsBarcodeProvider` (implementación), o `PushSender` con `FirebasePushSender`/`NoopPushSender`. El resto del código solo conoce la interfaz.
 - Tickets: interfaz `ReceiptParser` con una implementación por cadena y un `GenericParser` de respaldo; un selector elige según el texto.
-- Reglas de dependencia (comprobadas con ArchUnit): `api` -> `service`, nunca al revés; `domain` sin dependencias de Spring; un módulo no usa los repositorios de otro, solo sus servicios.
+- Reglas de dependencia (comprobadas con ArchUnit): `api` -> `service`, nunca al revés; `domain` sin dependencias de Spring; un módulo no usa los repositorios de otro, solo sus servicios. `nutrition` accede al inventario mediante `NutritionLedgerPort`, implementado por `InventoryNutritionLedgerAdapter` en `inventory`; el motor de equilibrio es dominio Java puro (`NutritionBalanceCalculator`/`NutritionCalendar`).
 - Recursos: `db/migration` (Flyway; el seed del catálogo y las reglas de vida útil vive en `V5__catalog_and_shelf_life.sql`), `messages_es/en.properties`.
 - Fechas de auditoría y caducidad: `DatabaseClock` (`clock_timestamp()` de PostgreSQL) fija `updated_at`/`created_at` y los timestamps de acciones; el bloqueo de la fila del hogar serializa las escrituras para el cursor de sync.
 
@@ -62,7 +62,7 @@ mobile/src/
 - La lógica de caducidad vive en `features/inventory/domain/expiry/` como TypeScript puro, sin dependencias de React ni Expo.
 - El motor de sync vive en `features/inventory/data/sync/`; la lista de la compra comparte transacciones SQLite con inventario mediante `AppStore`/`runInTransaction`.
 - Textos en recursos de i18next (es/en), nunca escritos en el código.
-- Próximas funcionalidades (nutrición/dieta, tickets, precios, estadísticas) se añadirán como nuevos `features/` en sus fases. El análisis de dieta vive en `features/nutrition` (dominio puro + UI + caché local de la configuración) y se calcula offline desde SQLite. El escáner de códigos de barras vive en `features/scanner` (`domain/barcode.ts`, `data/barcodeApi.ts`, `ui/ScannerScreen.tsx`) y solo precarga el formulario de lote; el guardado sigue siendo local + sync.
+- Próximas funcionalidades (tickets, precios, estadísticas) se añadirán como nuevos `features/` en sus fases. El análisis de dieta vive en `features/nutrition` (dominio puro semanal en `domain/nutritionCalendar.ts` y `domain/nutritionBalance.ts`, caché local de la configuración en `app_settings` y UI en 6c); se calcula offline desde SQLite. El escáner de códigos de barras vive en `features/scanner` (`domain/barcode.ts`, `data/barcodeApi.ts`, `ui/ScannerScreen.tsx`) y solo precarga el formulario de lote; el guardado sigue siendo local + sync.
 
 ## Sincronización offline-first
 - Pull/push por deltas, sin WebSockets. Cada entidad sincronizada lleva `updated_at` y `deleted_at` (los movimientos son append-only); el cursor es opaco con tupla `(timestamp, entidad, id)`.

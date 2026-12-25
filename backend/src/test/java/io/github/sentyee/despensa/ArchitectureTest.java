@@ -71,4 +71,23 @@ class ArchitectureTest {
         .resideInAPackage("..shopping.repository..")
         .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
   }
+
+  @Test
+  void nutritionDoesNotAccessOtherModulesRepositoriesDirectly() {
+    ArchRuleDefinition.noClasses()
+        .that()
+        .resideInAPackage("..nutrition..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAnyPackage(
+            "..auth.repository..",
+            "..households.repository..",
+            "..catalog.repository..",
+            "..inventory.repository..",
+            "..shopping.repository..",
+            "..notifications.repository..",
+            "..sync.repository..",
+            "..users.repository..")
+        .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
+  }
 }

@@ -3,6 +3,7 @@ package io.github.sentyee.despensa.nutrition.service;
 import io.github.sentyee.despensa.catalog.domain.FoodGroups;
 import io.github.sentyee.despensa.nutrition.api.NutritionTargetsResponse;
 import io.github.sentyee.despensa.nutrition.config.NutritionProperties;
+import io.github.sentyee.despensa.nutrition.domain.NutritionTargetConfig;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 public class NutritionService {
 
   private final NutritionTargetsResponse targets;
+  private final List<NutritionTargetConfig> groupTargets;
 
   public NutritionService(NutritionProperties properties) {
     validate(properties);
@@ -27,10 +29,16 @@ public class NutritionService {
             properties.version(),
             properties.updatedAt(),
             properties.groups().stream().map(NutritionService::toResponse).toList());
+    this.groupTargets = properties.groups().stream().map(NutritionService::toConfig).toList();
   }
 
   public NutritionTargetsResponse getTargets() {
     return targets;
+  }
+
+  /** Configuración validada en la forma pura que consume el motor de equilibrio. */
+  public List<NutritionTargetConfig> getGroupTargets() {
+    return groupTargets;
   }
 
   private static void validate(NutritionProperties properties) {
@@ -102,6 +110,14 @@ public class NutritionService {
       throw new IllegalStateException(
           "nutrition.groups[" + group + "].serving." + field + " debe ser mayor que cero");
     }
+  }
+
+  private static NutritionTargetConfig toConfig(NutritionProperties.GroupTarget entry) {
+    NutritionProperties.Serving serving = entry.serving();
+    return new NutritionTargetConfig(
+        entry.group(),
+        entry.weeklyTargetRations(),
+        new NutritionTargetConfig.Serving(serving.grams(), serving.milliliters(), serving.units()));
   }
 
   private static NutritionTargetsResponse.GroupTarget toResponse(

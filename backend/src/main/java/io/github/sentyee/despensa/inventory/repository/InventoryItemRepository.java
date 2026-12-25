@@ -6,6 +6,7 @@ import io.github.sentyee.despensa.inventory.domain.Unit;
 import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,6 +44,11 @@ public interface InventoryItemRepository
 
   List<InventoryItem> findByHouseholdIdAndUpdatedAtGreaterThanEqual(
       UUID householdId, Instant updatedAt);
+
+  /** Lotes por ids dentro del hogar, incluidos los borrados lógicamente (historial). */
+  @Query("select i from InventoryItem i where i.householdId = :householdId and i.id in :ids")
+  List<InventoryItem> findByHouseholdIdAndIdIn(
+      @Param("householdId") UUID householdId, @Param("ids") Collection<UUID> ids);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query(

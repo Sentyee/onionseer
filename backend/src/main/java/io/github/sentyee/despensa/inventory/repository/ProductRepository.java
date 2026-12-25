@@ -3,6 +3,7 @@ package io.github.sentyee.despensa.inventory.repository;
 import io.github.sentyee.despensa.inventory.domain.Product;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,6 +24,11 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
   List<Product> findByHouseholdId(UUID householdId);
 
   List<Product> findByHouseholdIdAndUpdatedAtGreaterThanEqual(UUID householdId, Instant updatedAt);
+
+  /** Productos por ids dentro del hogar, incluidos los borrados lógicamente (historial). */
+  @Query("select p from Product p where p.householdId = :householdId and p.id in :ids")
+  List<Product> findByHouseholdIdAndIdIn(
+      @Param("householdId") UUID householdId, @Param("ids") Collection<UUID> ids);
 
   /** Productos activos y prioritarios del hogar, para recalcular los automáticos de la compra. */
   @Query(

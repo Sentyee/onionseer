@@ -12,8 +12,11 @@ import java.text.Normalizer;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -48,6 +51,19 @@ public class CatalogService {
   @Transactional(readOnly = true)
   public Optional<String> findFoodGroup(UUID foodId) {
     return foodCatalogRepository.findById(foodId).map(FoodCatalog::getFoodGroup);
+  }
+
+  /** Grupos de alimentos del catálogo para un conjunto de ids, sin consultar uno a uno. */
+  @Transactional(readOnly = true)
+  public Map<UUID, String> findFoodGroups(Collection<UUID> foodIds) {
+    if (foodIds == null || foodIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<UUID, String> groups = new HashMap<>();
+    for (FoodCatalog food : foodCatalogRepository.findAllById(foodIds)) {
+      groups.put(food.getId(), food.getFoodGroup());
+    }
+    return groups;
   }
 
   @Transactional(readOnly = true)

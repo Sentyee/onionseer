@@ -79,16 +79,16 @@ Cualquier miembro (MEMBER o ADMIN); hogar o recurso ajeno 404. `PUT /shopping-it
 
 **Recálculo y stock:** ver `docs/03-modelo-datos.md`. `stock` suma solo lotes activos `INGREDIENTE` con la unidad exacta `product.defaultUnit` en todas las ubicaciones. `consume`, `discard`, `PUT`/`DELETE` de lote y de producto (REST) disparan el recálculo en la misma transacción; `move`/`open`/`thaw` no. `refresh` fuerza el recálculo. La lista automática se reevalúa sola tras cada consumo o descarte y en la compra.
 
-### Dieta equilibrada (Fase 6, planificado; no implementado)
-Las recetas y cualquier proveedor externo de recetas quedan descartados del alcance. El análisis usa solo datos propios por grupos de alimentos (referencia tipo «plato saludable»).
+### Dieta equilibrada (Fase 6, en curso)
+Las recetas y cualquier proveedor externo de recetas quedan descartados del alcance. El análisis usa solo datos propios por grupos de alimentos (referencia tipo «plato saludable»). Tramos 6a (configuración y caché) y 6b (motor semanal y endpoint) implementados; pantalla y sugerencias de compra pendientes (6c–6d).
 
 | Método | Ruta | Descripción |
 |---|---|---|
 | GET | `/nutrition/targets` | Configuración versionada de objetivos semanales por grupo y equivalencias de raciones (requiere sesión; no depende del hogar) |
-| GET | `/households/{hid}/nutrition/balance?weekStart=YYYY-MM-DD` | Raciones consumidas frente al objetivo semanal completo por grupo en la semana natural lunes–domingo según la zona horaria del hogar; `weekStart` opcional (por defecto semana actual), debe ser lunes y no anterior a 4 semanas atrás (si no, 400). La semana en curso devuelve `inProgress` y sin aviso de déficit (`IN_PROGRESS`) de lunes a jueves; desde el viernes evalúa `LOW`/`BALANCED`/`HIGH` frente al objetivo completo. Cualquier miembro; hogar ajeno 404 |
-| GET | `/households/{hid}/shopping/diet-suggestions` | Sugerencias deterministas de compra para cubrir grupos deficitarios o sin stock (Fase 6d) |
+| GET | `/households/{hid}/nutrition/balance?weekStart=YYYY-MM-DD` | Raciones estimadas frente al objetivo semanal completo por grupo en la semana natural lunes-domingo según la zona horaria del hogar. `weekStart` opcional (por defecto semana actual); debe ser lunes, no futuro y no anterior a 4 semanas atrás, si no `400 error.invalid.nutrition.period`. Devuelve `{ weekStart, weekEnd, inProgress, elapsedDays, groups: [{ group, rations, targetRations, status }], unclassifiedRations }`. En la semana en curso `status=IN_PROGRESS` de lunes a jueves; desde el viernes y en semanas cerradas es `LOW`/`BALANCED`/`HIGH` frente al objetivo completo. Cualquier miembro; hogar ajeno 404 |
+| GET | `/households/{hid}/shopping/diet-suggestions` | Sugerencias deterministas de compra para cubrir grupos deficitarios o sin stock (Fase 6d, pendiente) |
 
-El cálculo de `balance` se replica en el dominio TypeScript de la app (que calcula offline desde SQLite); el backend sirve para paridad de API. Solo cuentan movimientos `CONSUME` (`DISCARD` no cuenta); los platos preparados cuentan como `PLATO_PREPARADO`; los productos sin grupo resoluble se informan como `SIN_CLASIFICAR`, sin inventar grupo. Contrato y verificación en `docs/11-fase-6-tramos.md`.
+El cálculo de `balance` se replica en el dominio puro TypeScript de la app (que calcula offline desde SQLite); el backend sirve para paridad de API. Solo cuentan movimientos `CONSUME` (`DISCARD` no cuenta); los productos sin grupo resoluble o cantidades sin equivalencia se informan en `unclassifiedRations` usando `OTROS` como conversor genérico (sin asignar ese grupo) o se omiten sin inventar densidades. Los platos preparados cuentan como `PLATO_PREPARADO`: con `portions` se reparten sobre la cantidad original del lote antes de su primer consumo/descarte; si no, usan las equivalencias del grupo. `KG↔G` y `L↔ML` son exactos; `UNIT` usa la equivalencia del grupo; raciones redondeadas a 3 decimales (`HALF_UP`) y estado por comparación exacta con el objetivo semanal completo. Errores de periodo con textos es/en; contrato y verificación en `docs/11-fase-6-tramos.md`.
 
 ### Tickets y precios (opcional; Fases 7–8, planificado; no implementado)
 | Método | Ruta | Descripción |

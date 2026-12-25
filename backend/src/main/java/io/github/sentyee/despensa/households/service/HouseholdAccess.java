@@ -2,6 +2,7 @@ package io.github.sentyee.despensa.households.service;
 
 import io.github.sentyee.despensa.common.domain.ForbiddenOperationException;
 import io.github.sentyee.despensa.common.domain.ResourceNotFoundException;
+import io.github.sentyee.despensa.households.domain.Household;
 import io.github.sentyee.despensa.households.domain.HouseholdMember;
 import io.github.sentyee.despensa.households.domain.HouseholdMemberId;
 import io.github.sentyee.despensa.households.domain.HouseholdRole;
@@ -37,6 +38,12 @@ public class HouseholdAccess {
     return memberRepository
         .findById(new HouseholdMemberId(householdId, userId))
         .orElseThrow(ResourceNotFoundException::new);
+  }
+
+  /** Comprueba pertenencia y devuelve el hogar para leer su zona horaria u otros ajustes. */
+  public Household requireMemberHousehold(UUID householdId, UUID userId) {
+    requireMember(householdId, userId);
+    return householdRepository.findById(householdId).orElseThrow(ResourceNotFoundException::new);
   }
 
   public HouseholdMember requireAdmin(UUID householdId, UUID userId) {
