@@ -73,6 +73,8 @@ export const es = {
     productsBody: 'Gestiona productos y prioritarios',
     notifications: 'Notificaciones',
     notificationsBody: 'Avisos de caducidad y resumen diario',
+    receiptOcrTest: 'Prueba OCR (7a)',
+    receiptOcrTestBody: 'Prototipo local de lectura de tickets',
     accountSection: 'Cuenta',
     logout: 'Cerrar sesión',
     loggingOut: 'Cerrando sesión…',
@@ -91,6 +93,9 @@ export const es = {
     openFoodFactsTitle: 'Open Food Facts',
     openFoodFactsBody:
       'Datos de productos por código de barras bajo Open Database License (ODbL). Fuente: https://world.openfoodfacts.org. La app no está afiliada a Open Food Facts.',
+    mlkitTitle: 'OCR de tickets (rn-mlkit-ocr y ML Kit)',
+    mlkitBody:
+      'El OCR local usa rn-mlkit-ocr (MIT License, Copyright 2025 ahmeterenodaci) sobre Google ML Kit Text Recognition. El texto de la licencia MIT se incluye con la app; ML Kit es propiedad de Google y se rige por sus términos de uso.',
     appTitle: 'Onionseer',
     appBody:
       'Aplicación para organizar la comida del hogar. Todos los textos propios y el diseño son del proyecto; las marcas y contenidos de terceros pertenecen a sus autores.',
@@ -463,6 +468,36 @@ export const es = {
       reasonLow: 'Bajo el objetivo semanal de {{group}}',
       reasonNoStock: 'Sin stock de {{group}} en casa',
       pendingHint: 'Reutiliza el pendiente existente sin crear duplicados.',
+    },
+  },
+  receipts: {
+    ocrTest: {
+      title: 'Prueba de OCR (7a)',
+      subtitle: 'Prototipo local: extrae el texto del ticket sin salir del móvil.',
+      intro:
+        'Elige una foto de un ticket. El OCR se ejecuta en el dispositivo; la imagen se borra al terminar y no se envía a ningún sitio.',
+      pickButton: 'Elegir ticket de la galería',
+      permissionTitle: 'Necesitamos acceso a tus fotos',
+      permissionBody: 'Permite elegir una foto del ticket para probar el OCR local.',
+      recognizing: 'Reconociendo texto en el dispositivo…',
+      emptyTitle: 'No se ha reconocido texto',
+      emptyBody: 'Prueba con una foto más nítida, bien iluminada y sin sombras.',
+      tooLongTitle: 'Texto demasiado largo',
+      tooLongBody: 'El texto OCR supera el límite de {{max}} caracteres y no se puede procesar.',
+      errorTitle: 'No se pudo procesar la imagen',
+      errorModel: 'El modelo de OCR en latín no está disponible en este build.',
+      errorImage: 'No se pudo leer la imagen. Prueba con otra foto.',
+      errorGeneric: 'El OCR ha fallado. Prueba de nuevo.',
+      resultTitle: 'Texto reconocido',
+      chars: '{{count}} caracteres',
+      lines: '{{count}} líneas',
+      duration: '{{ms}} ms',
+      imageDeleted:
+        'Imagen temporal borrada. Solo se conserva el texto en memoria para esta prueba.',
+      tryAnother: 'Probar con otra foto',
+      back: 'Volver',
+      languages: 'Modelos disponibles: {{languages}}',
+      languagesError: 'No se pudieron consultar los modelos OCR.',
     },
   },
   scanner: {

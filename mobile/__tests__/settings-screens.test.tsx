@@ -127,6 +127,7 @@ describe('LicensesScreen', () => {
     expect(getByText(/Open Database License \(ODbL\)/)).toBeTruthy();
     expect(getByTestId('licenses-figtree')).toBeTruthy();
     expect(getByTestId('licenses-open-food-facts')).toBeTruthy();
+    expect(getByTestId('licenses-rn-mlkit-ocr')).toBeTruthy();
 
     await fireEvent.press(getByTestId('licenses-back'));
     expect(mockBack).toHaveBeenCalled();

@@ -110,6 +110,19 @@ export default function SettingsScreen() {
           </AppText>
         }
       />
+      {__DEV__ ? (
+        <ListRow
+          testID="settings-receipt-ocr-test"
+          title={t('settings.receiptOcrTest')}
+          subtitle={t('settings.receiptOcrTestBody')}
+          onPress={() => router.push('/receipts-ocr-test')}
+          right={
+            <AppText variant="dataLarge" color={theme.tokens.textMuted}>
+              ›
+            </AppText>
+          }
+        />
+      ) : null}
 
       <AppText variant="sectionTitle">{t('settings.accountSection')}</AppText>
       <PillButton

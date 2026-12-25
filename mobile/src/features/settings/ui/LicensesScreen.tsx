@@ -42,6 +42,10 @@ export default function LicensesScreen() {
         <AppText variant="sectionTitle">{t('licenses.openFoodFactsTitle')}</AppText>
         <AppText variant="body">{t('licenses.openFoodFactsBody')}</AppText>
       </AppCard>
+      <AppCard testID="licenses-rn-mlkit-ocr" style={styles.card}>
+        <AppText variant="sectionTitle">{t('licenses.mlkitTitle')}</AppText>
+        <AppText variant="body">{t('licenses.mlkitBody')}</AppText>
+      </AppCard>
       <AppCard testID="licenses-onionseer" style={styles.card}>
         <AppText variant="sectionTitle">{t('licenses.appTitle')}</AppText>
         <AppText variant="body">{t('licenses.appBody')}</AppText>

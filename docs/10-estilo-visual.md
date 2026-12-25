@@ -257,5 +257,5 @@ Hecho (identidad visual):
 - Tests: `theme.test.ts`, `ui-components.test.tsx`, `settings-screens.test.tsx`, `nutrition-insights.test.ts`, `nutrition-suggestions.test.ts` y `nutrition-screen.test.tsx`, además de los `testID` ajustados en las pantallas migradas. App: **362 tests en 33 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`).
 
 Siguiente:
-- Fase 7 (opcional) y Fase 8 (opcional) pendientes; Fase 9 de pulido y presentación pendiente. El tramo 6d y la Fase 6 cierran con `v0.7`; verificación manual de cierre realizada en emulador (ver `docs/11-fase-6-tramos.md`).
+- Fase 7 (opcional) en curso por el tramo 7a y Fase 8 (opcional) pendiente; Fase 9 de pulido y presentación pendiente. El tramo 6d y la Fase 6 cierran con `v0.7`; verificación manual de cierre realizada en emulador (ver `docs/08-tramos-fases-2-6.md`). Plan de la Fase 7 en `docs/12-fase-7-tramos.md`.
 - El development build se regenerará cuando una funcionalidad nativa nueva lo exija (en particular la prueba conjunta con `expo-camera` en el build de 5b), no solo por estos assets; incluirá icono, splash y fuente.

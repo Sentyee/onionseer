@@ -17,6 +17,7 @@ export default function AppLayout() {
       <Stack.Screen name="item/new" />
       <Stack.Screen name="item/[id]" />
       <Stack.Screen name="scan" />
+      <Stack.Screen name="receipts-ocr-test" />
       <Stack.Screen name="products" />
       <Stack.Screen name="shopping" />
       <Stack.Screen name="nutrition" />

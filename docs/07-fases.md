@@ -4,7 +4,7 @@ El MVP son las fases 0 a 4 más una versión reducida de la 9. Las fases 7 y 8 s
 
 Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 
-**Estado:** Fases 0–6 completadas. Siguientes: Fase 7 (opcional) y Fase 8 (opcional) pendientes; Fase 9 pendiente.
+**Estado:** Fases 0–6 completadas. Fase 7 (opcional) en curso: 7a completada (GO) y 7b pendiente. Siguientes: Fase 8 (opcional) y Fase 9 pendientes.
 
 | Fase | Contenido | Tamaño | MVP | Estado |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@ Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un de
 | 4 | Lista de la compra y prioritarios | M | Sí | Completada |
 | 5 | Código de barras y catálogo ampliado | S | | Completada (5a–5b) |
 | 6 | Dieta equilibrada | M | | Completada (6a–6d) |
-| 7 | Escaneo de tickets | L | Opcional | Pendiente |
+| 7 | Escaneo de tickets | L | Opcional | En curso (7a completada) |
 | 8 | Historial y comparador de precios | M | Opcional | Pendiente |
 | 9 | Pulido, estadísticas y presentación | M | Sí | Pendiente |
 
@@ -29,35 +29,37 @@ Registro, login, refresh, hogares, invitaciones, roles; productos y lotes con CR
 
 ## Fase 2 — App base y sincronización
 Login, selección de hogar, pantallas de los tres inventarios con alta, edición y borrado; SQLite + Drizzle, pull/push, TanStack Query, almacenamiento seguro de tokens, navegación, tema y cadenas es/en.
-**Decisiones, contratos y verificación de los tramos (2a–2e):** `docs/08-tramos-fases-2-4.md`.
+**Decisiones, contratos y verificación de los tramos (2a–2e):** `docs/08-tramos-fases-2-6.md`.
 **Hecho cuando:** dos móviles (o el móvil y un navegador contra la API) comparten un hogar y los cambios hechos sin conexión se sincronizan al volver la red.
 
 ## Fase 3 — Caducidad inteligente y notificaciones
 Catálogo inicial de ~200 alimentos con reglas de vida útil, módulo de caducidad en TypeScript puro con tests exhaustivos, estados abierto y descongelado, platos preparados, job diario del servidor y envío por FCM con preferencias.
-**Decisiones, contratos y verificación de los tramos (3a–3c):** `docs/08-tramos-fases-2-4.md`.
+**Decisiones, contratos y verificación de los tramos (3a–3c):** `docs/08-tramos-fases-2-6.md`.
 **Hecho cuando:** mover la calabaza al congelador cambia su fecha correctamente y la notificación llega a todos los miembros.
 
 ## Fase 4 — Lista de la compra y prioritarios
 Prioritarios con mínimo, generación automática sin duplicados, lista compartida, marcar comprado e ingresar al inventario.
-**Decisiones, contratos y verificación de los tramos (4a–4c):** `docs/08-tramos-fases-2-4.md`.
+**Decisiones, contratos y verificación de los tramos (4a–4c):** `docs/08-tramos-fases-2-6.md`.
 **Hecho cuando:** consumir lo último de un prioritario lo añade a la lista en todos los móviles.
 **Completada:** tramos 4a, 4b y 4c; app con 250 tests en verde en 22 suites, backend con 94 tests con `mvn verify` y flujo manual verificado en emulador (app + API) con el development build actual, sin librerías nativas nuevas.
 
 ## Fase 5 — Código de barras
 Escáner con expo-camera (librería nativa: requiere un development build nuevo de EAS), consulta a Open Food Facts vía backend con caché y relleno automático.
-**Decisiones, contratos y verificación de los tramos (5a–5b):** `docs/09-fase-5-tramos.md`.
+**Decisiones, contratos y verificación de los tramos (5a–5b):** `docs/08-tramos-fases-2-6.md`.
 **Hecho cuando:** escanear un producto común lo añade con nombre y categoría, y si no se encuentra se puede rellenar a mano.
 **Completada:** tramos 5a y 5b; backend con 122 tests en `mvn verify` (5a) y app con 279 tests en 25 suites con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`). 5b añade `expo-camera` con plugin sin micrófono, `features/scanner` (permisos, escaneo único bloqueado, tipos EAN-8/13 y UPC-A/E), flujo local-first de relleno/fallback manual y migración Drizzle `0005_products_food_group.sql` (`products.food_group` como respaldo de caducidad). El criterio de hecho con un producto real y cámara física queda pendiente de prueba manual en un dispositivo con el development build nuevo de EAS.
 
 ## Fase 6 — Dieta equilibrada
 Análisis por grupos de alimentos (referencia tipo «plato saludable», sin calorías ni vitaminas detalladas) con datos propios y sin proveedores externos; cuarta pestaña Dieta con calendario de semanas naturales hasta 1 mes atrás, cálculo offline-first desde SQLite con paridad en backend, objetivos por grupo configurables y sugerencias de compra para equilibrar.
-**Decisiones, contratos y verificación de los tramos (6a–6d):** `docs/11-fase-6-tramos.md`.
+**Decisiones, contratos y verificación de los tramos (6a–6d):** `docs/08-tramos-fases-2-6.md`.
 **Hecho cuando:** la app analiza la dieta semanal por grupos, avisa de lo que falta para equilibrar y permite añadir sugerencias de compra sin duplicados.
 **Completada:** tramos 6a (configuración y caché), 6b (motor semanal y endpoint), 6c (pantalla Dieta, detalle local y avisos) y 6d (sugerencias de compra `DIET_SUGGESTION`, deduplicación y cierre `v0.7`); backend con **148 tests** en `mvn verify` y app con **362 tests en 33 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`), sin migraciones nuevas ni librerías nativas. Verificación manual de cierre realizada en `Medium_Phone_API_37.0` con backend reconstruido: sugerencias y avisos, alta de `DIET_SUGGESTION` sin duplicar, consumo sincronizado y edición por una segunda cuenta/API convertida a `MANUAL` y recogida por la app.
 
 ## Fase 7 (opcional) — Tickets
-Primero evaluar la viabilidad del OCR en el móvil con la librería elegida (si no es viable, proponer alternativas antes de seguir); después envío del texto, parsers por cadena con genérico de respaldo y pantalla de revisión obligatoria. Empezar con una o dos cadenas de uso habitual.
+Primero evaluar la viabilidad del OCR en el móvil con la librería elegida (si no es viable, proponer alternativas antes de seguir); después envío del texto, parsers por cadena con genérico de respaldo y pantalla de revisión obligatoria. Parsers propios iniciales: Mercadona y Lidl (verificados con tickets reales); Carrefour y Spar (formatos variables por región) quedan cubiertos por el genérico hasta disponer de fixtures representativos. OCR con ML Kit Text Recognition v2 y modelo latín empaquetado; solo viaja el texto OCR, nunca la imagen (las fotos locales no se versionan).
+**Plan definitivo y tramos (7a–7d):** `docs/12-fase-7-tramos.md`.
 **Hecho cuando:** un ticket real de una de las cadenas elegidas se convierte en lotes tras revisarlo.
+**7a completada (GO):** OCR local con `rn-mlkit-ocr` latín empaquetado, pantalla de prueba `/receipts-ocr-test`, reconstrucción de filas por coordenadas, build `79a15bdd-5fc7-4cfd-ac71-8a851cce6eb0` con `expo-camera`, `expo-image-picker` y OCR; verificado en emulador en modo avión con Lidl (13/13 líneas) y Mercadona (todas las filas, 4/6 nombres y 5/6 importes completos en foto de baja calidad). 7b pendiente.
 
 ## Fase 8 (opcional) — Historial y comparador de precios
 Observaciones al confirmar tickets, normalización por kg/litro/unidad, comparativa por tienda y gasto mensual. Solo con los tickets confirmados del propio hogar.

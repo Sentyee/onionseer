@@ -40,6 +40,8 @@ La app se abre en el emulador Android con el development build instalado desde E
 
 Para la consulta de códigos de barras, el backend llama a la API v3 de **Open Food Facts** con caché Caffeine en memoria (`GET /api/v1/barcodes/{code}`). En la app, el botón **Escanear** del inventario abre la cámara (`expo-camera`), busca primero en los productos del hogar y, si no existe, consulta ese endpoint para precargar el alta del lote; si no hay red o fallo, permite rellenarlo a mano con el código. Configura `OPENFOODFACTS_USER_AGENT` con un identificador real y un contacto (formato `App/Version (contacto)`); el valor por defecto es solo de desarrollo. También se pueden ajustar `OPENFOODFACTS_BASE_URL`, los timeouts y los TTL/tamaño de caché (`BARCODES_*`, ver `.env.example`). Los datos de productos provienen de [Open Food Facts](https://world.openfoodfacts.org/), disponibles bajo la licencia [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).
 
+El OCR local de tickets (Fase 7a) usa [`rn-mlkit-ocr`](https://github.com/ahmeterenodaci/rn-mlkit-ocr) (MIT License, Copyright 2025 ahmeterenodaci) sobre Google ML Kit Text Recognition. El texto de la licencia MIT se incluye en `mobile/assets/licenses/` y en Ajustes → Licencias. Las imágenes de tickets de prueba se quedan solo en local y nunca se versionan en el repositorio.
+
 ## Calidad
 
 ```powershell

@@ -1,6 +1,6 @@
 # Cálculo de caducidad (regla central)
 
-Se calcula en el CLIENTE (TypeScript puro, con las reglas `shelf_life_rules` sincronizadas a SQLite para funcionar offline). El servidor guarda el valor y solo valida que sea razonable. Esta lógica debe tener tests exhaustivos (Jest). Decisiones y verificación en `docs/08-tramos-fases-2-4.md`.
+Se calcula en el CLIENTE (TypeScript puro, con las reglas `shelf_life_rules` sincronizadas a SQLite para funcionar offline). El servidor guarda el valor y solo valida que sea razonable. Esta lógica debe tener tests exhaustivos (Jest). Decisiones y verificación en `docs/08-tramos-fases-2-6.md`.
 
 Las fechas son días naturales (`YYYY-MM-DD`); `location_since`, `opened_at` y `thawed_at` se convierten a fecha local usando la **zona horaria del hogar** (no UTC ni la del dispositivo). `opened_at` y `thawed_at` están en `inventory_items` desde `V6` (Fase 3b; migración local `0003`) como columnas opcionales. Las filas antiguas que ya estén en `OPENED`/`THAWED` sin timestamp se tratan como "sin fecha calculable" (no se inventa ni se rellena en la migración): se pide fecha manual y se conserva la existente hasta editarla o cambiar ubicación/estado.
 
