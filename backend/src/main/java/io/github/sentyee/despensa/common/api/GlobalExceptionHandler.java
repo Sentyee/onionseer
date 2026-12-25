@@ -12,6 +12,7 @@ import io.github.sentyee.despensa.common.domain.InvalidCredentialsException;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
 import io.github.sentyee.despensa.common.domain.InvalidInvitationException;
 import io.github.sentyee.despensa.common.domain.InvalidNutritionPeriodException;
+import io.github.sentyee.despensa.common.domain.InvalidReceiptDataException;
 import io.github.sentyee.despensa.common.domain.InvalidRefreshTokenException;
 import io.github.sentyee.despensa.common.domain.InvalidShoppingDataException;
 import io.github.sentyee.despensa.common.domain.InvalidStateTransitionException;
@@ -19,6 +20,8 @@ import io.github.sentyee.despensa.common.domain.InvalidSyncCursorException;
 import io.github.sentyee.despensa.common.domain.InvalidTimezoneException;
 import io.github.sentyee.despensa.common.domain.LastAdminException;
 import io.github.sentyee.despensa.common.domain.ProductHasActiveItemsException;
+import io.github.sentyee.despensa.common.domain.ReceiptImmutableException;
+import io.github.sentyee.despensa.common.domain.ReceiptTextMismatchException;
 import io.github.sentyee.despensa.common.domain.ResourceNotFoundException;
 import io.github.sentyee.despensa.common.domain.ShoppingItemDuplicateException;
 import io.github.sentyee.despensa.common.domain.ShoppingItemImmutableException;
@@ -125,6 +128,26 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(InvalidShoppingDataException.class)
   ProblemDetail handleInvalidShoppingData(Locale locale) {
     return problem(HttpStatus.BAD_REQUEST, "error.invalid.shopping.data", locale);
+  }
+
+  @ExceptionHandler(InvalidReceiptDataException.class)
+  ProblemDetail handleInvalidReceiptData(InvalidReceiptDataException ex, Locale locale) {
+    ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, "error.invalid.receipt.data", locale);
+    if (ex.getField() != null) {
+      problem.setProperty(
+          "errors", List.of(new ValidationError(ex.getField(), problem.getDetail())));
+    }
+    return problem;
+  }
+
+  @ExceptionHandler(ReceiptImmutableException.class)
+  ProblemDetail handleReceiptImmutable(Locale locale) {
+    return problem(HttpStatus.CONFLICT, "error.receipt.immutable", locale);
+  }
+
+  @ExceptionHandler(ReceiptTextMismatchException.class)
+  ProblemDetail handleReceiptTextMismatch(Locale locale) {
+    return problem(HttpStatus.CONFLICT, "error.receipt.text.mismatch", locale);
   }
 
   @ExceptionHandler(ShoppingItemDuplicateException.class)

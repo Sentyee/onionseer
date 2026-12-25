@@ -23,7 +23,7 @@ onionseer/
 ```
 
 ## Backend: monolito modular
-Paquete base `io.github.sentyee.despensa`. Un paquete por módulo: implementados `auth`, `users`, `households`, `catalog`, `inventory`, `shopping`, `notifications`, `sync`, `nutrition` y `common` (config, error, security, i18n); reservados para fases posteriores `receipts`, `prices` y `stats` (el paquete `recipes` se retiró del plan al descartar proveedores externos de recetas).
+Paquete base `io.github.sentyee.despensa`. Un paquete por módulo: implementados `auth`, `users`, `households`, `catalog`, `inventory`, `shopping`, `notifications`, `sync`, `nutrition`, `receipts`, `prices` y `common` (config, error, security, i18n); reservado para fases posteriores `stats` (el paquete `recipes` se retiró del plan al descartar proveedores externos de recetas).
 
 Cada módulo se organiza en:
 ```
@@ -36,7 +36,7 @@ client/      # Solo si usa servicios externos: interfaz propia + implementación
 ```
 - Servicios externos: p. ej. `BarcodeProductProvider` (interfaz) y `OpenFoodFactsBarcodeProvider` (implementación), o `PushSender` con `FirebasePushSender`/`NoopPushSender`. El resto del código solo conoce la interfaz.
 - Tickets: interfaz `ReceiptParser` con una implementación por cadena y un `GenericParser` de respaldo; un selector elige según el texto.
-- Reglas de dependencia (comprobadas con ArchUnit): `api` -> `service`, nunca al revés; `domain` sin dependencias de Spring; un módulo no usa los repositorios de otro, solo sus servicios. `nutrition` accede al inventario mediante `NutritionLedgerPort` (movimientos de la semana y stock activo), implementado por `InventoryNutritionLedgerAdapter` en `inventory`, y al catálogo por `CatalogService`; el motor de equilibrio y el de sugerencias son dominio Java puro (`NutritionBalanceCalculator`/`NutritionCalendar` y `DietSuggestionCalculator`).
+- Reglas de dependencia (comprobadas con ArchUnit): `api` -> `service`, nunca al revés; `domain` sin dependencias de Spring; un módulo no usa los repositorios de otro, solo sus servicios. `nutrition` accede al inventario mediante `NutritionLedgerPort` (movimientos de la semana y stock activo), implementado por `InventoryNutritionLedgerAdapter` en `inventory`, y al catálogo por `CatalogService`; el motor de equilibrio y el de sugerencias son dominio Java puro (`NutritionBalanceCalculator`/`NutritionCalendar` y `DietSuggestionCalculator`). `receipts` accede al inventario mediante `ReceiptInventoryPort`, implementado por `ReceiptInventoryAdapter`/`inventory` (productos y lotes con UUID de cliente y movimiento `ADD` idempotente), y registra precios con `PriceObservationService` de `prices`; ambos módulos quedan aislados de los repositorios ajenos (`prices` ni siquiera depende de `receipts`).
 - Recursos: `db/migration` (Flyway; el seed del catálogo y las reglas de vida útil vive en `V5__catalog_and_shelf_life.sql`), `messages_es/en.properties`.
 - Fechas de auditoría y caducidad: `DatabaseClock` (`clock_timestamp()` de PostgreSQL) fija `updated_at`/`created_at` y los timestamps de acciones; el bloqueo de la fila del hogar serializa las escrituras para el cursor de sync.
 

@@ -90,18 +90,23 @@ Las recetas y cualquier proveedor externo de recetas quedan descartados del alca
 
 El cálculo de `balance` y de `diet-suggestions` se replica en el dominio puro TypeScript de la app (que calcula offline desde SQLite); el backend sirve para paridad de API. Solo cuentan movimientos `CONSUME` (`DISCARD` no cuenta); los productos sin grupo resoluble o cantidades sin equivalencia se informan en `unclassifiedRations` usando `OTROS` como conversor genérico (sin asignar ese grupo) o se omiten sin inventar densidades. Los platos preparados cuentan como `PLATO_PREPARADO`: con `portions` se reparten sobre la cantidad original del lote antes de su primer consumo/descarte; si no, usan las equivalencias del grupo. `KG↔G` y `L↔ML` son exactos; `UNIT` usa la equivalencia del grupo; raciones redondeadas a 3 decimales (`HALF_UP`) y estado por comparación exacta con el objetivo semanal completo. En la lista de la compra, `DIET_SUGGESTION` viaja por sync (el servidor no regenera automáticos, rechaza duplicados pendientes por producto o nombre normalizado con `SHOPPING_ITEM_DUPLICATE` y convierte a `MANUAL` al editarlo por REST o sync); en REST `PUT /shopping-items/{id}` sigue dejando `MANUAL`. Errores de periodo con textos es/en; contrato y verificación en `docs/08-tramos-fases-2-6.md`.
 
-### Tickets y precios (opcional; Fases 7–8; Fase 7 en curso por 7a)
-Plan definitivo, contratos actualizados y tramos en `docs/12-fase-7-tramos.md`. Los endpoints de esta tabla todavía no están implementados.
+### Tickets y precios (opcional; Fase 7 en curso: 7b backend implementado; Fase 8 pendiente)
+Plan definitivo, contratos actualizados y tramos en `docs/12-fase-7-tramos.md`. Implementados en 7b (cualquier miembro; hogar o recurso ajeno 404; sesión obligatoria):
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/households/{hid}/receipts` | Envía el texto OCR; devuelve borrador `PENDING_REVIEW` |
-| GET | `/households/{hid}/receipts` | Listar |
-| GET/DELETE | `/households/{hid}/receipts/{id}` | Ver o borrar |
-| PUT | `/receipts/{id}` | Corregir líneas, tienda, fecha, emparejamientos |
-| POST | `/receipts/{id}/confirm` | Crea lotes y observaciones de precio |
-| GET | `/households/{hid}/prices/products/{pid}` | Historial de precios |
-| GET | `/households/{hid}/prices/compare?productId=` | Comparativa por tienda (precio normalizado) |
-| GET | `/households/{hid}/spending?month=YYYY-MM` | Gasto mensual por tienda y grupo |
+| POST | `/households/{hid}/receipts` | Envía `{ id, rawText }` (1–20 000 caracteres); selecciona parser, crea/reutiliza tienda si se detecta y devuelve borrador `PENDING_REVIEW`. Idempotente por `id`: mismo `id` y texto devuelve el existente; mismo `id` con texto distinto → 409 `error.receipt.text.mismatch` |
+| GET | `/households/{hid}/receipts?status=&page=&size=` | Listado paginado no borrado, más reciente primero; resumen sin texto OCR |
+| GET | `/households/{hid}/receipts/{id}` | Detalle con texto OCR, tienda, fecha, total, estado y líneas |
+| PUT | `/households/{hid}/receipts/{id}` | Guarda correcciones del borrador (`storeId`/`storeName`, `purchasedAt`, `total`, líneas completas; permite añadir, editar, reordenar y eliminar). Solo `PENDING_REVIEW`; confirmado → 409 `error.receipt.immutable` |
+| POST | `/households/{hid}/receipts/{id}/confirm` | Confirma y, en una transacción, crea/actualiza productos nuevos si procede, crea/verifica lotes con caducidad del cliente y movimiento `ADD` con UUID de cliente, guarda líneas definitivas y crea una observación por línea. Idempotente: si ya está confirmado devuelve 200 sin efectos nuevos |
+| DELETE | `/households/{hid}/receipts/{id}` | Borrado lógico; si estaba confirmado elimina también sus observaciones de precio (204) |
+| GET | `/households/{hid}/stores` | Tiendas del hogar para el selector de revisión |
+
+**Parsers:** `ReceiptParserSelector` elige `MercadonaReceiptParser`, `LidlReceiptParser` o `GenericReceiptParser` (respaldo para Carrefour, Spar y otras cadenas) por firma del texto. Detectan tienda por cabecera, fecha, total (evitando subtotal/IVA/IGVA/cambio), cantidades/unidades, precios unitarios opcionales y líneas de continuación de cantidad/peso; ignoran cabeceras, impuestos, pagos, descuentos y líneas con importe ≤ 0. Son Java puro y deterministas; nunca crean lotes ni observaciones.
+
+**Confirmación:** incluye tienda (`storeId` o `storeName`), fecha no futura, total > 0 y líneas con `product` (`productId` activo del hogar o `newProduct` con el formato de la compra de lista) y `lot` (`id`, `location`, `state=SEALED`, `purchasedOn`, `printedExpiry`, `expiresOn`, `expirySource`, `quantity`, `unit` en unidad por defecto del producto y `movementId`). La app convierte la cantidad a la unidad del producto cuando `G↔KG` o `ML↔L` es exacto. Un fallo revierte toda la confirmación; los errores de datos son ProblemDetail 400 `error.invalid.receipt.data` con `errors[].field` cuando aplica, y las validaciones de campos usan `error.validation`.
+
+**Normalización de precios (`prices`):** `PriceNormalizer` (UNIT→UNIT, G/KG→KG, ML/L→L; `normalized_price = total_price / cantidad base`, `HALF_UP` a 4 decimales). La observación usa el `unitPrice` impreso en la línea o, si falta, `total_price / quantity` a 2 decimales. `prices` no expone aún endpoints: historial/comparativa y gasto mensual son de la Fase 8.
 
 La imagen del ticket nunca sale del móvil.
 

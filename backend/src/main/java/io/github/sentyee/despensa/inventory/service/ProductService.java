@@ -119,6 +119,61 @@ public class ProductService {
   }
 
   /**
+   * Crea o actualiza un producto con el UUID del cliente durante la confirmación de un ticket.
+   * Idempotente: si el producto ya llegó antes por sync o por otro reintento, reutiliza la fila del
+   * mismo hogar (y la revive si estaba borrada lógicamente) sin duplicar.
+   */
+  public ProductResponse createOrUpdateFromReceipt(
+      UUID householdId, UUID userId, UUID productId, UpsertProductRequest request) {
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
+    String foodGroup = validateRequest(request);
+    String name = request.name().trim();
+    String barcode = normalize(request.barcode());
+
+    Product existing = productRepository.findById(productId).orElse(null);
+    if (existing != null) {
+      if (!existing.getHouseholdId().equals(householdId)) {
+        throw new ResourceNotFoundException();
+      }
+      boolean deleted = existing.getDeletedAt() != null;
+      if (!deleted && sameDetails(existing, request, name, barcode, foodGroup)) {
+        return mapper.toProductResponse(existing);
+      }
+      if (deleted) {
+        existing.restore(userId, now);
+      }
+      existing.update(
+          request.catalogFoodId(),
+          name,
+          barcode,
+          foodGroup,
+          request.defaultUnit(),
+          request.isPriority(),
+          request.minQuantity(),
+          userId,
+          now);
+      return mapper.toProductResponse(existing);
+    }
+
+    Product product =
+        new Product(
+            productId,
+            householdId,
+            request.catalogFoodId(),
+            name,
+            barcode,
+            foodGroup,
+            request.defaultUnit(),
+            request.isPriority(),
+            request.minQuantity(),
+            userId,
+            now);
+    productRepository.save(product);
+    return mapper.toProductResponse(product);
+  }
+
+  /**
    * Upsert de sincronización: no resucita desde la API REST, pero sí desde {@code /sync/push}. Un
    * reintento idéntico no toca {@code updated_at} (idempotencia real).
    */

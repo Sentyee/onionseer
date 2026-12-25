@@ -57,16 +57,16 @@ Implementación (`V8__shopping_list.sql`, tramo 4b): tabla sincronizada con UUID
 
 **Stock y recálculo:** `stock(producto)` es la suma de `quantity` de lotes activos (`deleted_at IS NULL`) `INGREDIENTE` cuya `unit` sea exactamente `product.default_unit`, en todas las ubicaciones (sin conversiones G↔KG ni ML↔L). Si un ítem tiene `product_id`, su unidad debe ser la unidad por defecto del producto. Debe existir un `AUTO_PRIORITY` pendiente si y solo si el producto está activo, es prioritario y `stock < min_quantity`; su cantidad es el déficit y conserva el UUID mientras solo cambie el stock. Un pendiente no automático del mismo producto (p. ej. `MANUAL`) manda y bloquea la creación/actualización del automático; editar un `AUTO_PRIORITY` lo convierte en `MANUAL`. `BOUGHT` es historial de solo lectura (ni edición ni borrado). El servidor recalcula en la misma transacción tras las mutaciones REST de inventario/producto (`upsert`/`delete`/`consume`/`discard` de lote y `upsert`/`delete` de producto), tras `buy` y con `refresh`; `move`/`open`/`thaw`, los PUT/DELETE manuales y el push de sync no recalculan. El borrado de producto (también desde sync) cancela los automáticos pendientes de ese producto y deja los manuales como snapshot. La compra marca el ítem `BOUGHT` con auditoría, crea el producto si hace falta, ingresa un lote `INGREDIENTE` `SEALED` con movimiento `ADD` y recalcula para crear un nuevo automático por el déficit restante. En la app, el dominio puro y la transacción compartida inventario+lista implementan la misma regla (migración Drizzle `0004`).
 
-## Tickets y precios (planificado, Fases 7–8; Fase 7 en curso por 7a)
-Plan definitivo y tramos en `docs/12-fase-7-tramos.md`. Todavía no hay migración ni endpoints implementados.
+## Tickets y precios (V10, tramo 7b; Fase 7 en curso)
+Plan definitivo y tramos en `docs/12-fase-7-tramos.md`. Migración aplicada en `V10__receipts_and_price_observations.sql`; la app añadirá su esquema local Drizzle en 7c.
 | Tabla | Campos principales |
 |---|---|
-| `stores` | name (normalizado, p. ej. "Mercadona") |
-| `receipts` | store_id, purchased_at, total, raw_ocr_text, status (PENDING_REVIEW/CONFIRMED), uploaded_by |
-| `receipt_lines` | receipt_id, raw_text, parsed_name, quantity, unit_price, total_price, matched_product_id (opcional) |
-| `price_observations` | product_id, store_id, observed_on, unit_price, normalized_price, base_unit (KG/L/UNIT), receipt_line_id |
+| `stores` | id, household_id, name, normalized_name (único por hogar), created_at |
+| `receipts` | id (UUID de cliente), household_id, store_id (nullable hasta confirmar), purchased_at, total, raw_ocr_text, status (PENDING_REVIEW/CONFIRMED), parser_key, uploaded_by, confirmed_by, created_at, updated_at, confirmed_at, deleted_at |
+| `receipt_lines` | id, receipt_id, line_no, raw_text, parsed_name, quantity, unit, unit_price (opcional), total_price, matched_product_id (opcional), auditoría |
+| `price_observations` | id, household_id, product_id, store_id, receipt_line_id (único), observed_on, unit_price, normalized_price, base_unit (KG/L/UNIT), created_at |
 
-`price_observations` se rellena SOLO al confirmar el ticket. El precio normalizado (por kg, litro o unidad) permite comparar "1 L" con "pack de 6 x 1 L".
+`receipts` nace como `PENDING_REVIEW` con el parser ya aplicado y solo pasa a `CONFIRMED` con tienda, fecha (no futura) y total > 0; un confirmado es inmutable y se borra lógicamente. Las líneas llevan `quantity > 0`, unidad `UNIT|G|KG|ML|L`, `total_price > 0` y `unit_price >= 0` opcional. `price_observations` se rellena SOLO al confirmar (una por línea, `observed_on = purchased_at`), se normaliza con `PriceNormalizer` (`UNIT→UNIT`, `G/KG→KG`, `ML/L→L`, `total_price / cantidad base` redondeado `HALF_UP` a 4 decimales) y se elimina si el ticket se borra lógicamente. Los UUID de productos, lotes, movimientos y líneas vienen del cliente para que confirm y sync sean idempotentes en cualquier orden. Las tiendas se normalizan (sin acentos, minúsculas, sin puntuación ni sufijos societarios) y son únicas por hogar.
 
 ## Notificaciones
 | Tabla | Campos principales |

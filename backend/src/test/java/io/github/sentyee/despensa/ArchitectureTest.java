@@ -90,4 +90,44 @@ class ArchitectureTest {
             "..users.repository..")
         .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
   }
+
+  @Test
+  void receiptsDoesNotAccessOtherModulesRepositoriesDirectly() {
+    ArchRuleDefinition.noClasses()
+        .that()
+        .resideInAPackage("..receipts..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAnyPackage(
+            "..auth.repository..",
+            "..households.repository..",
+            "..catalog.repository..",
+            "..inventory.repository..",
+            "..shopping.repository..",
+            "..notifications.repository..",
+            "..sync.repository..",
+            "..users.repository..",
+            "..prices.repository..")
+        .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
+  }
+
+  @Test
+  void pricesDoesNotAccessOtherModulesRepositoriesDirectly() {
+    ArchRuleDefinition.noClasses()
+        .that()
+        .resideInAPackage("..prices..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAnyPackage(
+            "..auth.repository..",
+            "..households.repository..",
+            "..catalog.repository..",
+            "..inventory.repository..",
+            "..shopping.repository..",
+            "..notifications.repository..",
+            "..sync.repository..",
+            "..users.repository..",
+            "..receipts..")
+        .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
+  }
 }

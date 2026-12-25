@@ -1,0 +1,23 @@
+LIDL SUPERMERCADOS S.A.U
+Calle Anonimizada 1
+22/12/2026 18:42
+EUR
+LECHE ENTERA 1L               1,15
+PAN DE MOLDE                  2,98
+  1,49 x 2
+HUEVOS L                      2,15
+PECHUGA DE POLLO              5,62
+  0,647 kg x 8,69 EUR/kg
+MANZANAS                      1,99
+TOMATES                       1,89
+ARROZ                         1,45
+PASTA                         0,99
+ACEITE DE OLIVA               4,99
+ATUN                          2,49
+YOGUR NATURAL                 1,35
+CAFE                          3,29
+PLATANOS                      1,42
+IGIC 0%                       0,00
+TOTAL                        31,76 EUR
+ENTREGA EFECTIVO             50,00
+CAMBIO                      -18,24

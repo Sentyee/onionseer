@@ -4,7 +4,7 @@ El MVP son las fases 0 a 4 más una versión reducida de la 9. Las fases 7 y 8 s
 
 Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 
-**Estado:** Fases 0–6 completadas. Fase 7 (opcional) en curso: 7a completada (GO) y 7b pendiente. Siguientes: Fase 8 (opcional) y Fase 9 pendientes.
+**Estado:** Fases 0–6 completadas. Fase 7 (opcional) en curso: 7a y 7b completados y 7c pendiente. Siguientes: Fase 8 (opcional) y Fase 9 pendientes.
 
 | Fase | Contenido | Tamaño | MVP | Estado |
 |---|---|---|---|---|
@@ -59,7 +59,8 @@ Análisis por grupos de alimentos (referencia tipo «plato saludable», sin calo
 Primero evaluar la viabilidad del OCR en el móvil con la librería elegida (si no es viable, proponer alternativas antes de seguir); después envío del texto, parsers por cadena con genérico de respaldo y pantalla de revisión obligatoria. Parsers propios iniciales: Mercadona y Lidl (verificados con tickets reales); Carrefour y Spar (formatos variables por región) quedan cubiertos por el genérico hasta disponer de fixtures representativos. OCR con ML Kit Text Recognition v2 y modelo latín empaquetado; solo viaja el texto OCR, nunca la imagen (las fotos locales no se versionan).
 **Plan definitivo y tramos (7a–7d):** `docs/12-fase-7-tramos.md`.
 **Hecho cuando:** un ticket real de una de las cadenas elegidas se convierte en lotes tras revisarlo.
-**7a completada (GO):** OCR local con `rn-mlkit-ocr` latín empaquetado, pantalla de prueba `/receipts-ocr-test`, reconstrucción de filas por coordenadas, build `79a15bdd-5fc7-4cfd-ac71-8a851cce6eb0` con `expo-camera`, `expo-image-picker` y OCR; verificado en emulador en modo avión con Lidl (13/13 líneas) y Mercadona (todas las filas, 4/6 nombres y 5/6 importes completos en foto de baja calidad). 7b pendiente.
+**7a completada (GO):** OCR local con `rn-mlkit-ocr` latín empaquetado, pantalla de prueba `/receipts-ocr-test`, reconstrucción de filas por coordenadas, build `79a15bdd-5fc7-4cfd-ac71-8a851cce6eb0` con `expo-camera`, `expo-image-picker` y OCR; verificado en emulador en modo avión con Lidl (13/13 líneas) y Mercadona (todas las filas, 4/6 nombres y 5/6 importes completos en foto de baja calidad).
+**7b completada (backend):** migración V10 (`stores`, `receipts`, `receipt_lines`, `price_observations`), módulos `receipts` y `prices`, parsers Mercadona/Lidl/`GenericParser` con fixtures OCR anonimizados, API de tickets y tiendas, puerto `ReceiptInventoryPort` implementado en `inventory` (lotes/productos con UUID de cliente y movimiento `ADD` idempotente), observaciones normalizadas solo al confirmar y reglas ArchUnit; backend con **170 tests** en `mvn verify` (Spotless incluido). Verificación manual por HTTP/OpenAPI en Docker local: borrador, confirmación, reintento sin duplicados y hogar ajeno 404. 7c pendiente.
 
 ## Fase 8 (opcional) — Historial y comparador de precios
 Observaciones al confirmar tickets, normalización por kg/litro/unidad, comparativa por tienda y gasto mensual. Solo con los tickets confirmados del propio hogar.

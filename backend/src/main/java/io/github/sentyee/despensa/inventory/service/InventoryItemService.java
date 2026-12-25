@@ -167,6 +167,98 @@ public class InventoryItemService {
   }
 
   /**
+   * Crea o verifica un lote de ticket con UUID de cliente y un movimiento ADD con UUID explícito.
+   * Es idempotente en ambos sentidos: si el lote y/o el movimiento ya llegaron por sync antes de la
+   * confirmación, no se duplican; si se confirmó primero, el push posterior encuentra las mismas
+   * filas. El lote es siempre INGREDIENTE.
+   */
+  public InventoryItemResponse ensureReceiptItem(
+      UUID householdId, UUID userId, UUID itemId, UUID movementId, UpsertItemRequest request) {
+    access.lockAsMember(householdId, userId);
+    Instant now = clock.now();
+    if (itemId == null || movementId == null) {
+      throw new InvalidInventoryDataException();
+    }
+    validateItemRequest(householdId, request, now);
+    String recipeRef = normalize(request.recipeRef());
+
+    InventoryItem existing = itemRepository.findById(itemId).orElse(null);
+    InventoryItem item;
+    if (existing != null) {
+      if (!existing.getHouseholdId().equals(householdId)) {
+        throw new ResourceNotFoundException();
+      }
+      if (existing.getDeletedAt() == null && sameDetails(existing, request, recipeRef)) {
+        item = existing;
+      } else {
+        if (existing.getDeletedAt() != null) {
+          existing.restore(userId, now);
+        }
+        Location oldLocation = existing.getLocation();
+        boolean locationChanged = oldLocation != request.location();
+        Instant locationSince = locationChanged ? now : existing.getLocationSince();
+        existing.replaceDetails(
+            request.productId(),
+            request.kind(),
+            request.quantity(),
+            request.unit(),
+            request.location(),
+            request.state(),
+            request.purchasedOn(),
+            request.printedExpiry(),
+            request.expiresOn(),
+            request.expirySource(),
+            request.openedAt(),
+            request.thawedAt(),
+            recipeRef,
+            request.portions(),
+            locationSince,
+            userId,
+            now);
+        item = existing;
+      }
+    } else {
+      item = createItem(householdId, userId, itemId, request, recipeRef, now, false);
+    }
+    ensureAddMovement(
+        householdId, itemId, userId, movementId, request.quantity(), request.location(), now);
+    recalculationPort.recalculate(householdId, userId, now);
+    return mapper.toItemResponse(item);
+  }
+
+  private void ensureAddMovement(
+      UUID householdId,
+      UUID itemId,
+      UUID userId,
+      UUID movementId,
+      BigDecimal quantity,
+      Location location,
+      Instant now) {
+    InventoryMovement existing = movementRepository.findById(movementId).orElse(null);
+    if (existing != null) {
+      if (!existing.getHouseholdId().equals(householdId)) {
+        throw new ResourceNotFoundException();
+      }
+      if (!existing.getItemId().equals(itemId) || existing.getType() != MovementType.ADD) {
+        throw new InvalidInventoryDataException();
+      }
+      return;
+    }
+    movementRepository.save(
+        new InventoryMovement(
+            movementId,
+            householdId,
+            itemId,
+            userId,
+            MovementType.ADD,
+            quantity,
+            null,
+            location,
+            null,
+            now));
+  }
+
+  /**
    * Upsert de sincronización: revive lotes borrados lógicamente (última escritura gana) y nunca
    * genera movimientos automáticos, porque el cliente ya envía los suyos como eventos nuevos.
    */
