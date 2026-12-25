@@ -709,6 +709,25 @@ export const es = {
       },
     },
   },
+  prices: {
+    groups: {
+      FRUTA: 'Fruta',
+      VERDURA: 'Verdura',
+      PROTEINA: 'Proteína',
+      CEREAL: 'Cereal',
+      LEGUMBRE: 'Legumbre',
+      LACTEO: 'Lácteo',
+      GRASA: 'Grasa',
+      PLATO_PREPARADO: 'Plato preparado',
+      OTROS: 'Otros',
+      SIN_CLASIFICAR: 'Sin clasificar',
+    },
+    comparisonRank: {
+      SINGLE_STORE: 'Solo una tienda',
+      CHEAPEST: 'Más barata',
+      MORE_EXPENSIVE: 'Más cara',
+    },
+  },
   errors: {
     network: 'No hay conexión con el servidor.',
     timeout: 'El servidor tardó demasiado en responder.',

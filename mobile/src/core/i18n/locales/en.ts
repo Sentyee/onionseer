@@ -707,6 +707,25 @@ export const en: TranslationResources = {
       },
     },
   },
+  prices: {
+    groups: {
+      FRUTA: 'Fruit',
+      VERDURA: 'Vegetable',
+      PROTEINA: 'Protein',
+      CEREAL: 'Cereal',
+      LEGUMBRE: 'Legume',
+      LACTEO: 'Dairy',
+      GRASA: 'Fat',
+      PLATO_PREPARADO: 'Prepared dish',
+      OTROS: 'Other',
+      SIN_CLASIFICAR: 'Unclassified',
+    },
+    comparisonRank: {
+      SINGLE_STORE: 'Only one store',
+      CHEAPEST: 'Cheapest',
+      MORE_EXPENSIVE: 'More expensive',
+    },
+  },
   errors: {
     network: 'Cannot reach the server.',
     timeout: 'The server took too long to respond.',

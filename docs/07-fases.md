@@ -4,7 +4,7 @@ El MVP son las fases 0 a 4 más una versión reducida de la 9. Las fases 7 y 8 s
 
 Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 
-**Estado:** Fases 0–7 completadas (7 opcional). Siguientes: Fase 8 (opcional) y Fase 9 pendientes.
+**Estado:** Fases 0–7 completadas (7 opcional). Siguientes: Fase 8 (opcional) en curso (8a–8b completados, 8c pendiente) y Fase 9 pendiente.
 
 | Fase | Contenido | Tamaño | MVP | Estado |
 |---|---|---|---|---|
@@ -16,7 +16,7 @@ Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un de
 | 5 | Código de barras y catálogo ampliado | S | | Completada (5a–5b) |
 | 6 | Dieta equilibrada | M | | Completada (6a–6d) |
 | 7 | Escaneo de tickets | L | Opcional | Completada (7a–7d; `v0.8`) |
-| 8 | Historial y comparador de precios | M | Opcional | Pendiente |
+| 8 | Historial y comparador de precios | M | Opcional | En curso (8a–8b; 8c pendiente) |
 | 9 | Pulido, estadísticas y presentación | M | Sí | Pendiente |
 
 ## Fase 0 — Preparación
@@ -68,6 +68,7 @@ Primero evaluar la viabilidad del OCR en el móvil con la librería elegida (si 
 Observaciones al confirmar tickets, normalización por kg/litro/unidad, comparativa por tienda y gasto mensual. Solo con los tickets confirmados del propio hogar.
 **Plan definitivo y tramos (8a–8c):** `docs/13-fase-8-tramos.md`.
 **8a completada (backend):** migración `V11__price_observation_totals.sql` (`price_observations.total_price` con backfill e índices), `PriceInsightsCalculator` puro, puertos `PriceProductPort`/`PriceStorePort` implementados en `inventory`/`receipts`, `PriceInsightsService` y `PriceController` con historial, comparador por tienda y unidad base y gasto mensual; errores es/en y pruebas unitarias/integración. Backend con **180 tests** en `mvn verify` (Spotless y ArchUnit incluidos); app sin cambios (429 tests en 40 suites).
+**8b completada (app):** dominio puro `features/prices/domain` (normalización exacta con `BigInt`/`HALF_UP`, observaciones locales, historial, comparador por tienda y unidad base, gasto mensual por tienda/grupo y formato/claves i18n es/en), repositorio de solo lectura `features/prices/data/pricesLocalRepository.ts` (tickets `CONFIRMED` del hogar activo, líneas, tiendas, productos incluidos borrados y `food_catalog`; resolución de grupo catálogo → producto → `SIN_CLASIFICAR`), sin migración Drizzle ni cambios nativos; **16 tests nuevos** (14 de dominio/paridad y 2 de repositorio con SQLite de test) y app con **445 tests en 42 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`); backend sin cambios (**180 tests** en `mvn verify`).
 **Hecho cuando:** un producto comprado en dos tiendas muestra cuál salió más barata.
 
 ## Fase 9 — Pulido y presentación
