@@ -12,6 +12,8 @@ import io.github.sentyee.despensa.common.domain.InvalidCredentialsException;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
 import io.github.sentyee.despensa.common.domain.InvalidInvitationException;
 import io.github.sentyee.despensa.common.domain.InvalidNutritionPeriodException;
+import io.github.sentyee.despensa.common.domain.InvalidPriceMonthException;
+import io.github.sentyee.despensa.common.domain.InvalidPriceRangeException;
 import io.github.sentyee.despensa.common.domain.InvalidReceiptDataException;
 import io.github.sentyee.despensa.common.domain.InvalidRefreshTokenException;
 import io.github.sentyee.despensa.common.domain.InvalidShoppingDataException;
@@ -103,6 +105,16 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(InvalidNutritionPeriodException.class)
   ProblemDetail handleInvalidNutritionPeriod(Locale locale) {
     return problem(HttpStatus.BAD_REQUEST, "error.invalid.nutrition.period", locale);
+  }
+
+  @ExceptionHandler(InvalidPriceRangeException.class)
+  ProblemDetail handleInvalidPriceRange(Locale locale) {
+    return problem(HttpStatus.BAD_REQUEST, "error.invalid.price.range", locale);
+  }
+
+  @ExceptionHandler(InvalidPriceMonthException.class)
+  ProblemDetail handleInvalidPriceMonth(Locale locale) {
+    return problem(HttpStatus.BAD_REQUEST, "error.invalid.price.month", locale);
   }
 
   @ExceptionHandler(InvalidBarcodeException.class)

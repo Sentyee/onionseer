@@ -39,6 +39,9 @@ public class PriceObservation {
   @Column(name = "unit_price", nullable = false, precision = 10, scale = 2)
   private BigDecimal unitPrice;
 
+  @Column(name = "total_price", nullable = false, precision = 10, scale = 2)
+  private BigDecimal totalPrice;
+
   @Column(name = "normalized_price", nullable = false, precision = 12, scale = 4)
   private BigDecimal normalizedPrice;
 
@@ -61,6 +64,7 @@ public class PriceObservation {
       UUID receiptLineId,
       LocalDate observedOn,
       BigDecimal unitPrice,
+      BigDecimal totalPrice,
       BigDecimal normalizedPrice,
       PriceBaseUnit baseUnit,
       Instant createdAt) {
@@ -71,6 +75,7 @@ public class PriceObservation {
     this.receiptLineId = receiptLineId;
     this.observedOn = observedOn;
     this.unitPrice = unitPrice;
+    this.totalPrice = totalPrice;
     this.normalizedPrice = normalizedPrice;
     this.baseUnit = baseUnit;
     this.createdAt = createdAt;
@@ -102,6 +107,10 @@ public class PriceObservation {
 
   public BigDecimal getUnitPrice() {
     return unitPrice;
+  }
+
+  public BigDecimal getTotalPrice() {
+    return totalPrice;
   }
 
   public BigDecimal getNormalizedPrice() {

@@ -66,6 +66,8 @@ Primero evaluar la viabilidad del OCR en el móvil con la librería elegida (si 
 
 ## Fase 8 (opcional) — Historial y comparador de precios
 Observaciones al confirmar tickets, normalización por kg/litro/unidad, comparativa por tienda y gasto mensual. Solo con los tickets confirmados del propio hogar.
+**Plan definitivo y tramos (8a–8c):** `docs/13-fase-8-tramos.md`.
+**8a completada (backend):** migración `V11__price_observation_totals.sql` (`price_observations.total_price` con backfill e índices), `PriceInsightsCalculator` puro, puertos `PriceProductPort`/`PriceStorePort` implementados en `inventory`/`receipts`, `PriceInsightsService` y `PriceController` con historial, comparador por tienda y unidad base y gasto mensual; errores es/en y pruebas unitarias/integración. Backend con **180 tests** en `mvn verify` (Spotless y ArchUnit incluidos); app sin cambios (429 tests en 40 suites).
 **Hecho cuando:** un producto comprado en dos tiendas muestra cuál salió más barata.
 
 ## Fase 9 — Pulido y presentación

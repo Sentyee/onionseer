@@ -64,6 +64,7 @@ public class PriceObservationService {
               line.receiptLineId(),
               observedOn,
               unitPrice,
+              line.totalPrice(),
               normalization.normalizedPrice(),
               normalization.baseUnit(),
               now));
