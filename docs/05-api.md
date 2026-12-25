@@ -80,7 +80,7 @@ Cualquier miembro (MEMBER o ADMIN); hogar o recurso ajeno 404. `PUT /shopping-it
 **Recálculo y stock:** ver `docs/03-modelo-datos.md`. `stock` suma solo lotes activos `INGREDIENTE` con la unidad exacta `product.defaultUnit` en todas las ubicaciones. `consume`, `discard`, `PUT`/`DELETE` de lote y de producto (REST) disparan el recálculo en la misma transacción; `move`/`open`/`thaw` no. `refresh` fuerza el recálculo. La lista automática se reevalúa sola tras cada consumo o descarte y en la compra.
 
 ### Dieta equilibrada (Fase 6, en curso)
-Las recetas y cualquier proveedor externo de recetas quedan descartados del alcance. El análisis usa solo datos propios por grupos de alimentos (referencia tipo «plato saludable»). Tramos 6a (configuración y caché) y 6b (motor semanal y endpoint) implementados; pantalla y sugerencias de compra pendientes (6c–6d).
+Las recetas y cualquier proveedor externo de recetas quedan descartados del alcance. El análisis usa solo datos propios por grupos de alimentos (referencia tipo «plato saludable»). Tramos 6a (configuración y caché), 6b (motor semanal y endpoint) y 6c (pantalla Dieta, detalle local de alimentos y avisos con la despensa) implementados; sugerencias de compra pendientes (6d). El detalle de alimentos y los avisos de despensa son cálculos locales sobre SQLite, sin endpoints ni tablas nuevas.
 
 | Método | Ruta | Descripción |
 |---|---|---|

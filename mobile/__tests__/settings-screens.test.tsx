@@ -95,6 +95,9 @@ describe('SettingsScreen', () => {
 
     await fireEvent.press(getByTestId('nav-shopping'));
     expect(mockPush).toHaveBeenCalledWith('/shopping');
+
+    await fireEvent.press(getByTestId('nav-nutrition'));
+    expect(mockPush).toHaveBeenCalledWith('/nutrition');
   });
 
   it('cierra sesión y muestra aviso offline sin bloquear', async () => {

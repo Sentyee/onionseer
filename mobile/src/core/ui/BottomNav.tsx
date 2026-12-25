@@ -56,7 +56,12 @@ export function BottomNav({ items, testID }: BottomNavProps) {
             pressed && !item.disabled ? styles.pressed : null,
           ]}
         >
-          <AppText variant="nav" color={theme.tokens.text} style={styles.label}>
+          <AppText
+            variant="nav"
+            color={theme.tokens.text}
+            style={styles.label}
+            maxFontSizeMultiplier={1.2}
+          >
             {item.label}
           </AppText>
         </Pressable>

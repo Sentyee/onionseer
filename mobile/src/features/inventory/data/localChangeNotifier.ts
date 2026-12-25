@@ -1,5 +1,30 @@
 import type { AppStore } from '@/src/features/shopping/domain/types';
 
+type LocalDataChangeListener = (householdId: string) => void;
+const localDataChangeListeners = new Set<LocalDataChangeListener>();
+
+/**
+ * Suscripción de solo lectura a las escrituras locales hechas desde la UI
+ * (inventario y lista). Las pantallas offline-first la usan para recalcular
+ * sin red cuando cambia SQLite.
+ */
+export function subscribeLocalDataChanges(listener: LocalDataChangeListener): () => void {
+  localDataChangeListeners.add(listener);
+  return () => {
+    localDataChangeListeners.delete(listener);
+  };
+}
+
+function notifyLocalDataChanged(householdId: string): void {
+  for (const listener of [...localDataChangeListeners]) {
+    try {
+      listener(householdId);
+    } catch {
+      // Un suscriptor roto no debe afectar a la escritura ya confirmada.
+    }
+  }
+}
+
 /**
  * Envuelve el repositorio local para avisar de las escrituras hechas desde la
  * UI (casos de uso). Las escrituras del motor de sync van por el
@@ -7,11 +32,16 @@ import type { AppStore } from '@/src/features/shopping/domain/types';
  *
  * `runInTransaction` notifica una sola vez, después de confirmar: las
  * escrituras internas de la transacción usan el store crudo y no notifican.
+ * Además del aviso de sync/UX, emite el cambio local a suscriptores offline.
  */
 export function withLocalChangeNotifier(
   store: AppStore,
   onLocalChange: (householdId: string) => void,
 ): AppStore {
+  const announce = (householdId: string) => {
+    onLocalChange(householdId);
+    notifyLocalDataChanged(householdId);
+  };
   return {
     listProducts: (householdId) => store.listProducts(householdId),
     getProduct: (householdId, productId) => store.getProduct(householdId, productId),
@@ -25,42 +55,42 @@ export function withLocalChangeNotifier(
 
     saveProduct: (product) => {
       store.saveProduct(product);
-      onLocalChange(product.householdId);
+      announce(product.householdId);
     },
 
     saveItem: (item, movement) => {
       store.saveItem(item, movement);
-      onLocalChange(item.householdId);
+      announce(item.householdId);
     },
 
     saveProductAndItem: (product, item, movement) => {
       store.saveProductAndItem(product, item, movement);
-      onLocalChange(product.householdId);
+      announce(product.householdId);
     },
 
     deleteItemHard: (householdId, itemId) => {
       store.deleteItemHard(householdId, itemId);
-      onLocalChange(householdId);
+      announce(householdId);
     },
 
     deleteProductHard: (householdId, productId) => {
       store.deleteProductHard(householdId, productId);
-      onLocalChange(householdId);
+      announce(householdId);
     },
 
     saveShoppingItem: (item) => {
       store.saveShoppingItem(item);
-      onLocalChange(item.householdId);
+      announce(item.householdId);
     },
 
     deleteShoppingItemHard: (householdId, itemId) => {
       store.deleteShoppingItemHard(householdId, itemId);
-      onLocalChange(householdId);
+      announce(householdId);
     },
 
     runInTransaction: (householdId, work) => {
       const result = store.runInTransaction(householdId, (tx) => work(tx));
-      onLocalChange(householdId);
+      announce(householdId);
       return result;
     },
   };

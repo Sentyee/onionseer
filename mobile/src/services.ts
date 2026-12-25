@@ -42,8 +42,10 @@ import {
 } from '@/src/features/notifications/data/pushNotificationService';
 import { createBarcodeApi, type BarcodeApi } from '@/src/features/scanner/data/barcodeApi';
 import { createNutritionApi, type NutritionApi } from '@/src/features/nutrition/data/nutritionApi';
+import { createSqliteNutritionLocalRepository } from '@/src/features/nutrition/data/nutritionLocalRepository';
 import { createSqliteNutritionTargetsRepository } from '@/src/features/nutrition/data/nutritionTargetsRepository';
 import { NutritionTargetsService } from '@/src/features/nutrition/data/nutritionTargetsService';
+import type { NutritionLocalRepository } from '@/src/features/nutrition/domain/nutritionLocalRepository';
 import type { NutritionTargetsRepository } from '@/src/features/nutrition/domain/nutritionTargetsRepository';
 
 /**
@@ -67,6 +69,7 @@ let barcodeApi: BarcodeApi | null = null;
 let nutritionApi: NutritionApi | null = null;
 let nutritionTargetsRepository: NutritionTargetsRepository | null = null;
 let nutritionTargetsService: NutritionTargetsService | null = null;
+let nutritionLocalRepository: NutritionLocalRepository | null = null;
 let notificationPreferencesApi: NotificationPreferencesApi | null = null;
 let deviceTokenApi: DeviceTokenApi | null = null;
 let pushDeviceClient: PushDeviceClient | null = null;
@@ -190,6 +193,14 @@ export function getNutritionTargetsService(): NutritionTargetsService {
   return nutritionTargetsService;
 }
 
+/** Lectura local (SQLite) de movimientos, lotes, productos y catálogo para Dieta. */
+export function getNutritionLocalRepository(): NutritionLocalRepository {
+  if (!nutritionLocalRepository) {
+    nutritionLocalRepository = createSqliteNutritionLocalRepository(getDatabase());
+  }
+  return nutritionLocalRepository;
+}
+
 export function getNotificationPreferencesApi(): NotificationPreferencesApi {
   if (!notificationPreferencesApi) {
     notificationPreferencesApi = createNotificationPreferencesApi(getApiClient());
@@ -303,6 +314,7 @@ export function resetServicesForTests(): void {
   nutritionApi = null;
   nutritionTargetsRepository = null;
   nutritionTargetsService = null;
+  nutritionLocalRepository = null;
   notificationPreferencesApi = null;
   deviceTokenApi = null;
   pushDeviceClient = null;

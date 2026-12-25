@@ -193,9 +193,14 @@ function batchQuantitiesByItem(
   return result;
 }
 
-function resolveGroup(
+export interface NutritionGroupItem {
+  kind: ItemKind;
+  productId: string | null;
+}
+
+export function resolveNutritionFoodGroup(
   householdId: string,
-  item: NutritionBalanceItem,
+  item: NutritionGroupItem,
   productsById: ReadonlyMap<string, NutritionBalanceProduct>,
   foodsById: ReadonlyMap<string, NutritionBalanceFood>,
 ): FoodGroup | null {
@@ -317,7 +322,7 @@ export function computeNutritionBalance(input: NutritionBalanceInput): Nutrition
       continue;
     }
 
-    const group = resolveGroup(input.householdId, item, productsById, foodsById);
+    const group = resolveNutritionFoodGroup(input.householdId, item, productsById, foodsById);
     let rations: number | null = null;
     if (group !== null) {
       const target = targetsByGroup.get(group);

@@ -194,4 +194,24 @@ describe('servicio de configuración nutricional', () => {
     await expect(service.sync()).resolves.toMatchObject({ status: 'synced' });
     expect(getTargets).toHaveBeenCalledTimes(2);
   });
+
+  it('avisa a los suscriptores cuando guarda una configuración nueva', async () => {
+    const targets = buildTargets();
+    const repository = new MemoryNutritionTargetsRepository();
+    const listener = jest.fn();
+
+    const service = new NutritionTargetsService({
+      api: { getTargets: jest.fn(async () => targets) },
+      repository,
+      isOnline: async () => true,
+    });
+    const stop = service.subscribe(listener);
+    await service.sync();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(repository.cached).toEqual(targets);
+
+    stop();
+    await service.sync();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
 });

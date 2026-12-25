@@ -59,6 +59,7 @@ export const es = {
   nav: {
     inventory: 'Inventario',
     shopping: 'Compra',
+    nutrition: 'Dieta',
     settings: 'Ajustes',
   },
   settings: {
@@ -377,6 +378,78 @@ export const es = {
       itemNotFound: 'No se encontró el ítem de la lista.',
       duplicate: 'Ya hay un ítem pendiente para ese producto.',
       immutable: 'Un ítem comprado ya no se puede editar ni borrar.',
+    },
+  },
+  nutrition: {
+    title: 'Dieta equilibrada',
+    subtitle: '{{household}} · Semana natural por grupos de alimentos',
+    offlineNotice: 'Sin conexión: la dieta se calcula con los datos guardados en el dispositivo.',
+    loading: 'Cargando tu dieta…',
+    targetsUnavailableTitle: 'Sin configuración nutricional',
+    targetsUnavailableBody:
+      'Conéctate una vez para descargar los objetivos y equivalencias por grupo. Después se guardarán para usarlos sin red.',
+    errors: {
+      targets:
+        'No se pudieron cargar los objetivos nutricionales. La última configuración válida sigue disponible si ya estaba guardada.',
+      localData: 'No se pudieron leer los datos locales del inventario. Inténtalo de nuevo.',
+    },
+    week: {
+      previous: 'Anterior',
+      next: 'Siguiente',
+      current: 'En curso',
+      complete: 'Completa',
+      range: 'Semana del {{range}}',
+      elapsed: 'Día {{day}} de 7',
+      inProgressNotice:
+        'Semana en curso: de lunes a jueves todavía no se avisa de déficit. El objetivo semanal completo se evalúa desde el viernes.',
+    },
+    panel: {
+      title: 'Equilibrio semanal',
+      emptyTitle: 'Aún no hay consumos esta semana',
+      emptyBody:
+        'Cuando consumas lotes verás aquí las raciones por grupo frente a su objetivo semanal.',
+    },
+    group: {
+      rations: '{{rations}} / {{target}} raciones',
+      noTarget: '{{rations}} raciones · sin objetivo semanal',
+      progressLabel: '{{group}}: {{rations}} de {{target}} raciones',
+    },
+    status: {
+      IN_PROGRESS: 'En curso',
+      LOW: 'Bajo',
+      BALANCED: 'Equilibrado',
+      HIGH: 'Alto',
+    },
+    unclassified: 'Sin clasificar (SIN_CLASIFICAR): {{rations}} raciones',
+    unclassifiedHintOne: 'Incluye 1 consumo sin grupo resoluble o sin equivalencia.',
+    unclassifiedHintMany: 'Incluye {{count}} consumos sin grupo resoluble o sin equivalencia.',
+    resultWarnings: {
+      unconvertibleOne: 'Hay 1 consumo que no se pudo convertir a raciones y no cuenta.',
+      unconvertibleMany:
+        'Hay {{count}} consumos que no se pudieron convertir a raciones y no cuentan.',
+    },
+    estimateNotice:
+      'Las raciones son estimaciones por grupo calculadas con la configuración de objetivos; no son una medición nutricional exacta.',
+    pantry: {
+      title: 'Avisos con tu despensa',
+      balanced:
+        'Sin avisos de equilibrio: tu despensa y tu semana no muestran carencias por ahora.',
+      noFreshProduce: 'No tienes fruta ni verdura fresca en casa.',
+      noStockGroup: 'No tienes stock de {{group}} en casa.',
+      lowWeeklyGroups: 'Vas por debajo del objetivo semanal en: {{groups}}.',
+    },
+    detail: {
+      title: 'Alimentos consumidos',
+      subtitle: 'Consumos de la semana y última vez anterior en tu registro local.',
+      searchLabel: 'Buscar alimento o producto',
+      searchPlaceholder: 'p. ej. Lentejas',
+      empty: 'No hay consumos que coincidan con la búsqueda.',
+      unknownFood: 'Producto sin nombre',
+      previous: 'Antes de esta semana se comió hace {{days}} días ({{date}}).',
+      previousOne: 'Antes de esta semana se comió hace 1 día ({{date}}).',
+      noPrevious: 'No hay consumos anteriores en el registro local.',
+      event: '{{date}} · {{quantity}} {{unit}}',
+      group: 'Grupo: {{group}}',
     },
   },
   scanner: {

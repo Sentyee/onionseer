@@ -61,6 +61,7 @@ export const en: TranslationResources = {
   nav: {
     inventory: 'Inventory',
     shopping: 'Shopping',
+    nutrition: 'Diet',
     settings: 'Settings',
   },
   settings: {
@@ -377,6 +378,79 @@ export const en: TranslationResources = {
       itemNotFound: 'The shopping list item was not found.',
       duplicate: 'There is already a pending item for that product.',
       immutable: 'A bought item can no longer be edited or deleted.',
+    },
+  },
+  nutrition: {
+    title: 'Balanced diet',
+    subtitle: '{{household}} · Natural week by food groups',
+    offlineNotice: 'Offline: your diet is calculated from data saved on the device.',
+    loading: 'Loading your diet…',
+    targetsUnavailableTitle: 'No nutrition configuration',
+    targetsUnavailableBody:
+      'Connect once to download the targets and servings per group. They will be saved for offline use afterwards.',
+    errors: {
+      targets:
+        'Nutrition targets could not be loaded. The last valid configuration remains available if it was already saved.',
+      localData: 'Local inventory data could not be read. Please try again.',
+    },
+    week: {
+      previous: 'Previous',
+      next: 'Next',
+      current: 'In progress',
+      complete: 'Complete',
+      range: 'Week of {{range}}',
+      elapsed: 'Day {{day}} of 7',
+      inProgressNotice:
+        'Current week: from Monday to Thursday no deficit is flagged yet. The full weekly target is evaluated from Friday.',
+    },
+    panel: {
+      title: 'Weekly balance',
+      emptyTitle: 'No consumption this week yet',
+      emptyBody:
+        'When you consume batches, you will see rations per group against its weekly target here.',
+    },
+    group: {
+      rations: '{{rations}} / {{target}} rations',
+      noTarget: '{{rations}} rations · no weekly target',
+      progressLabel: '{{group}}: {{rations}} of {{target}} rations',
+    },
+    status: {
+      IN_PROGRESS: 'In progress',
+      LOW: 'Low',
+      BALANCED: 'Balanced',
+      HIGH: 'High',
+    },
+    unclassified: 'Unclassified (SIN_CLASIFICAR): {{rations}} rations',
+    unclassifiedHintOne: 'Includes 1 consumption with no resolvable group or serving equivalence.',
+    unclassifiedHintMany:
+      'Includes {{count}} consumptions with no resolvable group or serving equivalence.',
+    resultWarnings: {
+      unconvertibleOne:
+        'There is 1 consumption that could not be converted to rations and does not count.',
+      unconvertibleMany:
+        'There are {{count}} consumptions that could not be converted to rations and do not count.',
+    },
+    estimateNotice:
+      'Rations are estimates per group based on the configured targets; they are not an exact nutritional measurement.',
+    pantry: {
+      title: 'Balance warnings with your pantry',
+      balanced: 'No balance warnings: your pantry and week show no gaps for now.',
+      noFreshProduce: 'You have no fresh fruit or vegetables at home.',
+      noStockGroup: 'You have no {{group}} in stock at home.',
+      lowWeeklyGroups: 'You are below the weekly target for: {{groups}}.',
+    },
+    detail: {
+      title: 'Consumed foods',
+      subtitle: 'Consumption this week and the previous time in your local history.',
+      searchLabel: 'Search food or product',
+      searchPlaceholder: 'e.g. Lentils',
+      empty: 'No consumption matches the search.',
+      unknownFood: 'Unnamed product',
+      previous: 'Before this week it was eaten {{days}} days ago ({{date}}).',
+      previousOne: 'Before this week it was eaten 1 day ago ({{date}}).',
+      noPrevious: 'No previous consumption in local history.',
+      event: '{{date}} · {{quantity}} {{unit}}',
+      group: 'Group: {{group}}',
     },
   },
   scanner: {

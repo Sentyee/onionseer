@@ -2,7 +2,7 @@
 
 > Define la identidad visual definitiva de Onionseer a partir del mockup de tres pantallas (claro y oscuro) y del logo aportados por el proyecto. Las diferencias funcionales con el mockup se resuelven siempre a favor de la app cuando suponen un cambio grande; el mockup manda en identidad visual y en mejoras de presentación acordadas.
 >
-> Estado: identidad visual definida e implementada en las pantallas actuales (auth, hogares, inventario, lotes, escáner, productos, compra, notificaciones, Ajustes y Licencias), con barra inferior de 3 pestañas activa y la 4.ª reservada para Dieta en la Fase 6. **No se ha generado ningún development build nuevo**: los cambios de icono, splash y carga de fuente se incluirán en el siguiente build que ya haga falta por una funcionalidad nativa.
+> Estado: identidad visual definida e implementada en las pantallas actuales (auth, hogares, inventario, lotes, escáner, productos, compra, dieta, notificaciones, Ajustes y Licencias), con barra inferior de 4 pestañas activa (Inventario · Compra · Dieta · Ajustes). **No se ha generado ningún development build nuevo**: los cambios de icono, splash y carga de fuente se incluirán en el siguiente build que ya haga falta por una funcionalidad nativa.
 
 ## 1. Principios
 
@@ -197,8 +197,8 @@ Fondo `surface`, pestañas flexibles de `minHeight: 48`. Activa: `accentSoft` / 
 
 ### 7.1 Barra inferior
 
-- **Hoy (3 pestañas visibles):** Inventario · Compra · Ajustes.
-- **Reservado (Fase 6):** cuarta pestaña **Dieta** si cabe con textos es/en y escalado normal. A 360–390 dp caben 4 etiquetas de 14 px; con escalado grande se admite reducir el multiplicador máximo de la nav o pasar a 3 + acceso desde Ajustes/Inventario, sin truncar.
+- **Hoy (4 pestañas visibles):** Inventario · Compra · Dieta · Ajustes.
+- **Dieta (Fase 6, tramo 6c):** cuarta pestaña activa con textos es/en y escalado normal. A 360-390 dp caben 4 etiquetas de 14 px; en la nav las etiquetas limitan su multiplicador máximo de fuente para no truncar y pueden saltar de línea si el escalado es grande.
 - **Inventario** incluye búsqueda, indicador de sync, avisos, pestañas de ubicación, secciones «Gasta esto primero» / «Todo en orden» y acciones Escanear / Añadir a mano. Productos y Notificaciones se abren desde la cabecera (iconos sobre `onPrimary`), sin ocupar una pestaña.
 - **Compra** mantiene el flujo actual de comprar ítem a ítem: el check abre el formulario de compra (ubicación, cantidad y caducidad). No hay carrito ni compra en lote. Se agrupa visualmente por origen (automáticos / manuales) y se conserva el histórico comprado.
 - **Ajustes** (pantalla futura, obligatoria antes de activar la nav): hogar actual y cambio de hogar, miembros e invitaciones, notificaciones, dieta/alergias, idioma y tema, cuenta, cerrar sesión y Acerca de/Licencias. Hasta que exista, se mantiene la navegación actual.
@@ -216,11 +216,12 @@ Fondo `surface`, pestañas flexibles de `minHeight: 48`. Activa: `accentSoft` / 
 | `/scan` | Escáner | Fondo oscuro para el visor, permisos/estados en tarjetas, CTA primario/acento |
 | `/products` | Productos | Lista de tarjetas y formulario integrado con la misma tipografía y chips |
 | `/shopping` | Compra | Filas con check, badges Auto/Manual/Listo, formularios integrados; sin carrito |
+| `/nutrition` | Dieta | Panel semanal por grupos con barras accesibles, calendario de 5 semanas, avisos de despensa y detalle buscable de alimentos; offline-first |
 | `/notifications` | Notificaciones | Formulario en tarjetas, switches en `primary`, estados de carga/error/offline |
 
 ### 7.3 Pantallas previstas (para mantener coherencia)
 
-- Fase 6: Dieta equilibrada (panel semanal por grupos, avisos y sugerencias de compra).
+- Fase 6 (tramo 6c): Dieta equilibrada (`/nutrition`) con panel semanal por grupos, avisos de despensa y detalle local buscable de alimentos; las sugerencias de compra llegan en 6d.
 - Fase 7–8 (opcionales): captura y revisión de ticket, historial, comparador de precios y gasto mensual.
 - Fase 9: desperdicio, ajustes/cuenta, recuperación de contraseña si se decide, licencias.
 - Huecos a decidir en su fase: miembros e invitaciones del hogar (backend ya listo) y perfil de usuario.
@@ -251,10 +252,10 @@ Hecho (identidad visual):
 - Figtree (TTF estáticos + `Figtree-OFL.txt`) cargada con `expo-font` desde el layout raíz; el splash espera a que esté lista.
 - Tokens en `mobile/src/core/ui/tokens.ts` y tema MD3 claro/oscuro en `mobile/src/core/ui/theme.ts` (incluye `useAppTheme()`).
 - Primitivas base en `mobile/src/core/ui/`: `AppText`, `AppScreen`, `HeroHeader`, `PillButton`, `SelectablePill`, `Badge`, `AppCard`, `ListRow`, `FormField`, `ExpiryCallout`, `StateViews` (`NoticeBanner`, `EmptyState`, `LoadingState`, `ErrorState`), `BottomNav` y `AppBottomNav`.
-- Pantallas actuales migradas a la nueva estructura: login/registro, hogares, inventario (agrupado en «Gasta esto primero» / «Todo en orden», acciones fijas y barra inferior), alta/edición de lote, escáner, productos, compra (sin carrito; flujo actual ítem a ítem), notificaciones y error de base de datos.
+- Pantallas actuales migradas a la nueva estructura: login/registro, hogares, inventario (agrupado en «Gasta esto primero» / «Todo en orden», acciones fijas y barra inferior), alta/edición de lote, escáner, productos, compra (sin carrito; flujo actual ítem a ítem), dieta, notificaciones y error de base de datos.
 - Pantallas nuevas: **Ajustes** (`/settings`, con hogar, accesos, cierre de sesión y entrada a licencias) y **Licencias y atribuciones** (`/licenses`, con Figtree OFL y Open Food Facts ODbL). `ScreenContainer` antiguo eliminado.
-- Tests: `theme.test.ts`, `ui-components.test.tsx` y `settings-screens.test.tsx`, además de los `testID` ajustados en las pantallas migradas. App: **312 tests en 28 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`).
+- Tests: `theme.test.ts`, `ui-components.test.tsx`, `settings-screens.test.tsx`, `nutrition-insights.test.ts` y `nutrition-screen.test.tsx`, además de los `testID` ajustados en las pantallas migradas. App: **349 tests en 32 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`).
 
 Siguiente:
-- Fase 6 (dieta equilibrada): añadir la cuarta pestaña de **Dieta** cuando exista la pantalla (sustituye a la reserva de Recetas).
-- El development build se regenerará cuando una funcionalidad nativa nueva lo exija, no solo por estos assets; incluirá icono, splash y fuente.
+- Fase 6 (tramo 6d): sugerencias de compra equilibradas en Dieta/Compra con `source = DIET_SUGGESTION` y cierre `v0.7`.
+- El development build se regenerará cuando una funcionalidad nativa nueva lo exija (en particular la prueba conjunta con `expo-camera` en el build de 5b), no solo por estos assets; incluirá icono, splash y fuente.

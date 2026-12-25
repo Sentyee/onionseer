@@ -1,6 +1,9 @@
 import type { ApiClient } from '@/src/core/network/apiClient';
 import { ApiError } from '@/src/core/network/apiError';
-import { withLocalChangeNotifier } from '@/src/features/inventory/data/localChangeNotifier';
+import {
+  subscribeLocalDataChanges,
+  withLocalChangeNotifier,
+} from '@/src/features/inventory/data/localChangeNotifier';
 import { createSyncApi } from '@/src/features/inventory/data/sync/syncApi';
 import { SyncEngine } from '@/src/features/inventory/data/sync/syncEngine';
 import { SyncScheduler } from '@/src/features/inventory/data/sync/syncScheduler';
@@ -1201,12 +1204,16 @@ describe('notificador local, debounce y estado del indicador', () => {
     const store = new MemoryInventoryStore();
     store.addHousehold(HOUSEHOLD);
     const notifier = jest.fn();
+    const localListener = jest.fn();
+    const unsubscribe = subscribeLocalDataChanges(localListener);
     const wrapped = withLocalChangeNotifier(store, notifier);
     const context = createTestContext();
 
     const product = createProduct(wrapped, context, HOUSEHOLD, { name: 'Leche', defaultUnit: 'L' });
     expect(notifier).toHaveBeenCalledWith(HOUSEHOLD);
+    expect(localListener).toHaveBeenCalledWith(HOUSEHOLD);
     notifier.mockClear();
+    localListener.mockClear();
 
     const { pull, push } = setupEngine();
     pull.mockResolvedValueOnce({ changes: [], nextCursor: 'c1' });
@@ -1220,6 +1227,7 @@ describe('notificador local, debounce y estado del indicador', () => {
     });
     await engine.sync(HOUSEHOLD);
     expect(notifier).not.toHaveBeenCalled();
+    expect(localListener).not.toHaveBeenCalled();
 
     store.applyPull(HOUSEHOLD, {
       changes: [productChange(remoteProduct({ id: 'pRemote', name: 'Remoto' }))],
@@ -1228,6 +1236,8 @@ describe('notificador local, debounce y estado del indicador', () => {
       fullPull: false,
     });
     expect(notifier).not.toHaveBeenCalled();
+    expect(localListener).not.toHaveBeenCalled();
+    unsubscribe();
   });
 
   it('aplaza cambios locales con debounce y omite el disparo si no hay red', async () => {

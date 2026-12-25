@@ -24,6 +24,7 @@ export class NutritionTargetsService {
   private readonly api: NutritionApi;
   private readonly repository: NutritionTargetsRepository;
   private readonly isOnline: () => Promise<boolean>;
+  private readonly listeners = new Set<() => void>();
   private inFlight: Promise<NutritionTargetsSyncResult> | null = null;
 
   constructor(options: NutritionTargetsServiceOptions) {
@@ -49,6 +50,24 @@ export class NutritionTargetsService {
     return this.repository.getCached();
   }
 
+  /** Avisa a la UI cuando hay una configuración nueva guardada en SQLite. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notifyListeners(): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener();
+      } catch {
+        // Un suscriptor roto no debe impedir guardar ni notificar al resto.
+      }
+    }
+  }
+
   private async run(): Promise<NutritionTargetsSyncResult> {
     const cached = this.repository.getCached();
     if (!(await this.isOnline())) {
@@ -57,6 +76,7 @@ export class NutritionTargetsService {
 
     const targets = await this.api.getTargets();
     this.repository.save(targets);
+    this.notifyListeners();
     return { status: 'synced', targets };
   }
 }

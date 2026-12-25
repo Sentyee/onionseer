@@ -4,7 +4,7 @@ El MVP son las fases 0 a 4 más una versión reducida de la 9. Las fases 7 y 8 s
 
 Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 
-**Estado:** Fases 0–5 completadas. Fase 6 (dieta equilibrada) en curso: 6a–6b completados; siguiente 6c pendiente de confirmación expresa.
+**Estado:** Fases 0–5 completadas. Fase 6 (dieta equilibrada) en curso: 6a–6c completados; siguiente 6d pendiente de confirmación expresa.
 
 | Fase | Contenido | Tamaño | MVP | Estado |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un de
 | 3 | Caducidad inteligente y notificaciones | M | Sí | Completada |
 | 4 | Lista de la compra y prioritarios | M | Sí | Completada |
 | 5 | Código de barras y catálogo ampliado | S | | Completada (5a–5b) |
-| 6 | Dieta equilibrada | M | | En curso (6a–6b) |
+| 6 | Dieta equilibrada | M | | En curso (6a–6c) |
 | 7 | Escaneo de tickets | L | Opcional | Pendiente |
 | 8 | Historial y comparador de precios | M | Opcional | Pendiente |
 | 9 | Pulido, estadísticas y presentación | M | Sí | Pendiente |
