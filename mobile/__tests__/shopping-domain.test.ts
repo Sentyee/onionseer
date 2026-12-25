@@ -21,6 +21,10 @@ import {
   updateItem,
   updateProduct,
 } from '@/src/features/inventory/domain/useCases';
+import {
+  addDietSuggestionToShoppingList,
+  findPendingShoppingItemForDietSuggestion,
+} from '@/src/features/shopping/domain/dietSuggestions';
 import { ShoppingError } from '@/src/features/shopping/domain/errors';
 import { planAutoPriorityRecalculation } from '@/src/features/shopping/domain/recalculation';
 import {
@@ -942,6 +946,217 @@ describe('compra local de un ítem de la lista', () => {
       location: 'FRIDGE',
     });
     expect(missing.item).toMatchObject({ expiresOn: null, expirySource: null });
+  });
+});
+
+describe('sugerencias de dieta en la lista de la compra', () => {
+  let store: MemoryInventoryStore;
+  let context: ReturnType<typeof createTestContext>;
+
+  beforeEach(() => {
+    store = new MemoryInventoryStore();
+    store.addHousehold(HOUSEHOLD);
+    store.addHousehold(OTHER_HOUSEHOLD);
+    context = createTestContext();
+  });
+
+  it('crea un pendiente DIET_SUGGESTION sin producto y reutiliza el mismo nombre normalizado', () => {
+    const first = addDietSuggestionToShoppingList(store, context, HOUSEHOLD, {
+      foodCatalogId: 'food-manzana',
+      name: 'Manzana',
+      quantityMilli: 12000,
+      unit: 'UNIT',
+    });
+
+    expect(first).toMatchObject({
+      productId: null,
+      name: 'Manzana',
+      quantityMilli: 12000,
+      unit: 'UNIT',
+      source: 'DIET_SUGGESTION',
+      status: 'PENDING',
+      syncStatus: 'PENDING_UPSERT',
+      localRevision: 1,
+      everSynced: false,
+    });
+    expect(
+      findPendingShoppingItemForDietSuggestion(store, HOUSEHOLD, {
+        foodCatalogId: 'food-manzana',
+        name: '  manzana ',
+        quantityMilli: 1000,
+        unit: 'UNIT',
+      })?.id,
+    ).toBe(first.id);
+
+    const reused = addDietSuggestionToShoppingList(store, context, HOUSEHOLD, {
+      foodCatalogId: 'food-manzana',
+      name: 'MANZANA',
+      quantityMilli: 99000,
+      unit: 'UNIT',
+    });
+    expect(reused.id).toBe(first.id);
+    expect(store.listShoppingItems(HOUSEHOLD)).toHaveLength(1);
+  });
+
+  it('vincula un producto activo del catálogo o del mismo nombre y convierte unidades exactas', () => {
+    store.products.set(
+      'p-leche',
+      productSeed({
+        id: 'p-leche',
+        name: 'Leche entera',
+        catalogFoodId: 'food-leche',
+        defaultUnit: 'L',
+      }),
+    );
+    const linked = addDietSuggestionToShoppingList(store, context, HOUSEHOLD, {
+      foodCatalogId: 'food-leche',
+      name: 'Leche',
+      quantityMilli: 250000,
+      unit: 'ML',
+    });
+    expect(linked).toMatchObject({
+      productId: 'p-leche',
+      name: 'Leche entera',
+      quantityMilli: 250,
+      unit: 'L',
+      source: 'DIET_SUGGESTION',
+    });
+
+    store.products.set(
+      'p-manzana',
+      productSeed({
+        id: 'p-manzana',
+        name: 'Manzana',
+        catalogFoodId: null,
+        defaultUnit: 'UNIT',
+      }),
+    );
+    const byName = addDietSuggestionToShoppingList(store, context, HOUSEHOLD, {
+      foodCatalogId: 'food-desconocido',
+      name: ' manzana ',
+      quantityMilli: 3000,
+      unit: 'UNIT',
+    });
+    expect(byName).toMatchObject({
+      productId: 'p-manzana',
+      name: 'Manzana',
+      quantityMilli: 3000,
+      unit: 'UNIT',
+      source: 'DIET_SUGGESTION',
+    });
+  });
+
+  it('reutiliza un pendiente manual o automático existente sin duplicar', () => {
+    const manual = createManualShoppingItem(store, context, HOUSEHOLD, {
+      name: 'Manzana',
+      quantityMilli: 1000,
+      unit: 'UNIT',
+    });
+    const reusedManual = addDietSuggestionToShoppingList(store, context, HOUSEHOLD, {
+      foodCatalogId: 'food-manzana',
+      name: 'Manzana',
+      quantityMilli: 12000,
+      unit: 'UNIT',
+    });
+    expect(reusedManual.id).toBe(manual.id);
+    expect(reusedManual.source).toBe('MANUAL');
+
+    store.products.set(
+      'p1',
+      productSeed({
+        id: 'p1',
+        name: 'Leche',
+        catalogFoodId: 'food-leche',
+        defaultUnit: 'L',
+        isPriority: true,
+        minQuantityMilli: 2000,
+      }),
+    );
+    refreshShoppingList(store, context, HOUSEHOLD);
+    const auto = listPendingShoppingItems(store, HOUSEHOLD).find(
+      (entry) => entry.productId === 'p1',
+    );
+    expect(auto?.source).toBe('AUTO_PRIORITY');
+    const reusedAuto = addDietSuggestionToShoppingList(store, context, HOUSEHOLD, {
+      foodCatalogId: 'food-leche',
+      name: 'Leche',
+      quantityMilli: 1000,
+      unit: 'L',
+    });
+    expect(reusedAuto.id).toBe(auto?.id);
+    expect(
+      listPendingShoppingItems(store, HOUSEHOLD).filter((entry) => entry.productId === 'p1'),
+    ).toHaveLength(1);
+  });
+
+  it('editar la sugerencia la pasa a MANUAL, refresh no la toca y bloquea automáticos', () => {
+    store.products.set(
+      'p1',
+      productSeed({
+        id: 'p1',
+        name: 'Leche',
+        catalogFoodId: 'food-leche',
+        defaultUnit: 'L',
+        isPriority: true,
+        minQuantityMilli: 2000,
+      }),
+    );
+    const suggestion = addDietSuggestionToShoppingList(store, context, HOUSEHOLD, {
+      foodCatalogId: 'food-leche',
+      name: 'Leche',
+      quantityMilli: 1000,
+      unit: 'L',
+    });
+    expect(suggestion).toMatchObject({ productId: 'p1', source: 'DIET_SUGGESTION' });
+
+    refreshShoppingList(store, context, HOUSEHOLD);
+    expect(store.listShoppingItems(HOUSEHOLD)).toHaveLength(1);
+    expect(store.getShoppingItem(HOUSEHOLD, suggestion.id)).toMatchObject({
+      source: 'DIET_SUGGESTION',
+      status: 'PENDING',
+    });
+
+    const edited = updateManualShoppingItem(store, context, HOUSEHOLD, suggestion.id, {
+      productId: 'p1',
+      name: 'Leche entera',
+      quantityMilli: 1500,
+      unit: 'L',
+    });
+    expect(edited).toMatchObject({
+      id: suggestion.id,
+      source: 'MANUAL',
+      name: 'Leche entera',
+      quantityMilli: 1500,
+      syncStatus: 'PENDING_UPSERT',
+    });
+  });
+
+  it('valida nombre, cantidad y unidad antes de crear nada', () => {
+    expect(() =>
+      addDietSuggestionToShoppingList(store, context, HOUSEHOLD, {
+        foodCatalogId: null,
+        name: '  ',
+        quantityMilli: 1000,
+        unit: 'UNIT',
+      }),
+    ).toThrow(expect.objectContaining({ key: 'shopping.validation.nameRequired' }));
+    expect(() =>
+      addDietSuggestionToShoppingList(store, context, HOUSEHOLD, {
+        foodCatalogId: null,
+        name: 'Manzana',
+        quantityMilli: 0,
+        unit: 'UNIT',
+      }),
+    ).toThrow(expect.objectContaining({ key: 'shopping.validation.quantityInvalid' }));
+    expect(() =>
+      addDietSuggestionToShoppingList(store, context, HOUSEHOLD, {
+        foodCatalogId: null,
+        name: 'Manzana',
+        quantityMilli: 1000,
+        unit: 'INVALID' as never,
+      }),
+    ).toThrow(expect.objectContaining({ key: 'inventory.validation.unitInvalid' }));
+    expect(store.listShoppingItems(HOUSEHOLD)).toHaveLength(0);
   });
 });
 

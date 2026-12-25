@@ -4,7 +4,7 @@ El MVP son las fases 0 a 4 más una versión reducida de la 9. Las fases 7 y 8 s
 
 Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 
-**Estado:** Fases 0–5 completadas. Fase 6 (dieta equilibrada) en curso: 6a–6c completados; siguiente 6d pendiente de confirmación expresa.
+**Estado:** Fases 0–6 completadas. Siguientes: Fase 7 (opcional) y Fase 8 (opcional) pendientes; Fase 9 pendiente.
 
 | Fase | Contenido | Tamaño | MVP | Estado |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un de
 | 3 | Caducidad inteligente y notificaciones | M | Sí | Completada |
 | 4 | Lista de la compra y prioritarios | M | Sí | Completada |
 | 5 | Código de barras y catálogo ampliado | S | | Completada (5a–5b) |
-| 6 | Dieta equilibrada | M | | En curso (6a–6c) |
+| 6 | Dieta equilibrada | M | | Completada (6a–6d) |
 | 7 | Escaneo de tickets | L | Opcional | Pendiente |
 | 8 | Historial y comparador de precios | M | Opcional | Pendiente |
 | 9 | Pulido, estadísticas y presentación | M | Sí | Pendiente |
@@ -53,6 +53,7 @@ Escáner con expo-camera (librería nativa: requiere un development build nuevo 
 Análisis por grupos de alimentos (referencia tipo «plato saludable», sin calorías ni vitaminas detalladas) con datos propios y sin proveedores externos; cuarta pestaña Dieta con calendario de semanas naturales hasta 1 mes atrás, cálculo offline-first desde SQLite con paridad en backend, objetivos por grupo configurables y sugerencias de compra para equilibrar.
 **Decisiones, contratos y verificación de los tramos (6a–6d):** `docs/11-fase-6-tramos.md`.
 **Hecho cuando:** la app analiza la dieta semanal por grupos, avisa de lo que falta para equilibrar y permite añadir sugerencias de compra sin duplicados.
+**Completada:** tramos 6a (configuración y caché), 6b (motor semanal y endpoint), 6c (pantalla Dieta, detalle local y avisos) y 6d (sugerencias de compra `DIET_SUGGESTION`, deduplicación y cierre `v0.7`); backend con **148 tests** en `mvn verify` y app con **362 tests en 33 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`), sin migraciones nuevas ni librerías nativas. Verificación manual de cierre realizada en `Medium_Phone_API_37.0` con backend reconstruido: sugerencias y avisos, alta de `DIET_SUGGESTION` sin duplicar, consumo sincronizado y edición por una segunda cuenta/API convertida a `MANUAL` y recogida por la app.
 
 ## Fase 7 (opcional) — Tickets
 Primero evaluar la viabilidad del OCR en el móvil con la librería elegida (si no es viable, proponer alternativas antes de seguir); después envío del texto, parsers por cadena con genérico de respaldo y pantalla de revisión obligatoria. Empezar con una o dos cadenas de uso habitual.

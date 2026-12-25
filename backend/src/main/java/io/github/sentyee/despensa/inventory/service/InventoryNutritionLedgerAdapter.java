@@ -12,6 +12,7 @@ import io.github.sentyee.despensa.nutrition.domain.NutritionItemData;
 import io.github.sentyee.despensa.nutrition.domain.NutritionLedgerData;
 import io.github.sentyee.despensa.nutrition.domain.NutritionMovementData;
 import io.github.sentyee.despensa.nutrition.domain.NutritionProductData;
+import io.github.sentyee.despensa.nutrition.domain.NutritionStockData;
 import io.github.sentyee.despensa.nutrition.service.NutritionLedgerPort;
 import java.time.Instant;
 import java.util.HashMap;
@@ -116,6 +117,57 @@ public class InventoryNutritionLedgerAdapter implements NutritionLedgerPort {
         Map.copyOf(itemsById),
         Map.copyOf(productsById),
         Map.copyOf(catalogFoodGroups));
+  }
+
+  @Override
+  public NutritionStockData loadActiveStock(UUID householdId) {
+    List<InventoryItem> activeItems =
+        itemRepository.findByHouseholdIdAndDeletedAtIsNull(householdId).stream()
+            .filter(item -> item.getQuantity() != null && item.getQuantity().signum() > 0)
+            .toList();
+    if (activeItems.isEmpty()) {
+      return NutritionStockData.empty();
+    }
+    Set<UUID> productIds =
+        activeItems.stream()
+            .map(InventoryItem::getProductId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    List<Product> products =
+        productIds.isEmpty()
+            ? List.of()
+            : productRepository.findByHouseholdIdAndIdIn(householdId, productIds);
+    Set<UUID> catalogFoodIds =
+        products.stream()
+            .map(Product::getCatalogFoodId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    Map<UUID, String> catalogFoodGroups = catalogService.findFoodGroups(catalogFoodIds);
+
+    Map<UUID, NutritionItemData> itemsById = new HashMap<>();
+    for (InventoryItem item : activeItems) {
+      itemsById.put(
+          item.getId(),
+          new NutritionItemData(
+              item.getId(),
+              item.getHouseholdId(),
+              item.getProductId(),
+              item.getKind(),
+              item.getUnit(),
+              item.getPortions()));
+    }
+    Map<UUID, NutritionProductData> productsById = new HashMap<>();
+    for (Product product : products) {
+      productsById.put(
+          product.getId(),
+          new NutritionProductData(
+              product.getId(),
+              product.getHouseholdId(),
+              product.getCatalogFoodId(),
+              product.getFoodGroup()));
+    }
+    return new NutritionStockData(
+        List.copyOf(itemsById.values()), Map.copyOf(productsById), Map.copyOf(catalogFoodGroups));
   }
 
   private NutritionMovementData toMovementData(InventoryMovement movement) {

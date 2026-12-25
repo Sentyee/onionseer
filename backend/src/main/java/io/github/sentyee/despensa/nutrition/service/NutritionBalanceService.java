@@ -46,6 +46,11 @@ public class NutritionBalanceService {
   }
 
   public NutritionBalanceResponse getBalance(UUID householdId, UUID userId, String weekStartRaw) {
+    return toResponse(calculate(householdId, userId, weekStartRaw));
+  }
+
+  /** Resultado puro del equilibrio semanal para un miembro del hogar (cualquier semana válida). */
+  public NutritionBalanceResult calculate(UUID householdId, UUID userId, String weekStartRaw) {
     Household household = householdAccess.requireMemberHousehold(householdId, userId);
     ZoneId zone = resolveZone(household.getTimezone());
     Instant now = clock.now();
@@ -56,10 +61,8 @@ public class NutritionBalanceService {
     Instant fromInclusive = week.weekStart().atStartOfDay(zone).toInstant();
     Instant toExclusive = week.weekEnd().plusDays(1).atStartOfDay(zone).toInstant();
     NutritionLedgerData ledger = ledgerPort.load(householdId, fromInclusive, toExclusive);
-    NutritionBalanceResult result =
-        NutritionBalanceCalculator.calculate(
-            householdId, nutritionService.getGroupTargets(), week, zone, ledger);
-    return toResponse(result);
+    return NutritionBalanceCalculator.calculate(
+        householdId, nutritionService.getGroupTargets(), week, zone, ledger);
   }
 
   private static ZoneId resolveZone(String timezone) {

@@ -29,8 +29,10 @@ import io.github.sentyee.despensa.shopping.domain.ShoppingStatus;
 import io.github.sentyee.despensa.shopping.mapper.ShoppingMapper;
 import io.github.sentyee.despensa.shopping.repository.ShoppingItemRepository;
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
@@ -124,6 +126,11 @@ public class ShoppingService {
     if (request.productId() != null
         && shoppingRepository.existsByHouseholdIdAndProductIdAndStatusAndDeletedAtIsNullAndIdNot(
             householdId, request.productId(), ShoppingStatus.PENDING, itemId)) {
+      throw new ShoppingItemDuplicateException();
+    }
+    if (existing != null
+        && existing.getSource() == ShoppingSource.DIET_SUGGESTION
+        && existsPendingWithNormalizedName(householdId, itemId, name)) {
       throw new ShoppingItemDuplicateException();
     }
 
@@ -331,6 +338,11 @@ public class ShoppingService {
             householdId, payload.productId(), ShoppingStatus.PENDING, itemId)) {
       throw new ShoppingItemDuplicateException();
     }
+    if (payload.status() == ShoppingStatus.PENDING
+        && payload.source() == ShoppingSource.DIET_SUGGESTION
+        && existsPendingWithNormalizedName(householdId, itemId, name)) {
+      throw new ShoppingItemDuplicateException();
+    }
 
     if (existing == null) {
       shoppingRepository.save(
@@ -350,12 +362,18 @@ public class ShoppingService {
     if (existing.getDeletedAt() != null) {
       existing.restore(userId, now);
     }
+    // Editar una sugerencia de dieta la convierte en manual (igual que en REST y en la app).
+    ShoppingSource effectiveSource =
+        existing.getSource() == ShoppingSource.DIET_SUGGESTION
+                && payload.source() == ShoppingSource.DIET_SUGGESTION
+            ? ShoppingSource.MANUAL
+            : payload.source();
     existing.replaceDetails(
         payload.productId(),
         name,
         payload.quantity(),
         payload.unit(),
-        payload.source(),
+        effectiveSource,
         payload.status(),
         userId,
         now);
@@ -410,5 +428,28 @@ public class ShoppingService {
     if (quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0) {
       throw new InvalidShoppingDataException();
     }
+  }
+
+  /**
+   * Evita otro pendiente del mismo hogar con el nombre normalizado (sin acentos, en minúsculas y
+   * con espacios colapsados). Se usa al editar sugerencias de dieta y en su push de sync.
+   */
+  private boolean existsPendingWithNormalizedName(UUID householdId, UUID exceptId, String name) {
+    String normalized = normalizeNameForComparison(name);
+    return shoppingRepository
+        .findByHouseholdIdAndStatusAndDeletedAtIsNull(householdId, ShoppingStatus.PENDING)
+        .stream()
+        .anyMatch(
+            item ->
+                !item.getId().equals(exceptId)
+                    && normalizeNameForComparison(item.getName()).equals(normalized));
+  }
+
+  private static String normalizeNameForComparison(String value) {
+    if (value == null) {
+      return "";
+    }
+    String decomposed = Normalizer.normalize(value.trim(), Normalizer.Form.NFD);
+    return decomposed.replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
   }
 }

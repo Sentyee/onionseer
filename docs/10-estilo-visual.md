@@ -216,12 +216,12 @@ Fondo `surface`, pestañas flexibles de `minHeight: 48`. Activa: `accentSoft` / 
 | `/scan` | Escáner | Fondo oscuro para el visor, permisos/estados en tarjetas, CTA primario/acento |
 | `/products` | Productos | Lista de tarjetas y formulario integrado con la misma tipografía y chips |
 | `/shopping` | Compra | Filas con check, badges Auto/Manual/Listo, formularios integrados; sin carrito |
-| `/nutrition` | Dieta | Panel semanal por grupos con barras accesibles, calendario de 5 semanas, avisos de despensa y detalle buscable de alimentos; offline-first |
+| `/nutrition` | Dieta | Panel semanal por grupos con barras accesibles, calendario de 5 semanas, avisos de despensa, sugerencias de compra (añadir sin duplicados con `DIET_SUGGESTION`) y detalle buscable de alimentos; offline-first |
 | `/notifications` | Notificaciones | Formulario en tarjetas, switches en `primary`, estados de carga/error/offline |
 
 ### 7.3 Pantallas previstas (para mantener coherencia)
 
-- Fase 6 (tramo 6c): Dieta equilibrada (`/nutrition`) con panel semanal por grupos, avisos de despensa y detalle local buscable de alimentos; las sugerencias de compra llegan en 6d.
+- Fase 6 (tramo 6d completado): Dieta equilibrada (`/nutrition`) con panel semanal por grupos, avisos de despensa, detalle local buscable de alimentos y sugerencias de compra que se añaden a la lista con `DIET_SUGGESTION` (reutilizando pendientes por producto/nombre normalizado y pasando a `MANUAL` al editarse).
 - Fase 7–8 (opcionales): captura y revisión de ticket, historial, comparador de precios y gasto mensual.
 - Fase 9: desperdicio, ajustes/cuenta, recuperación de contraseña si se decide, licencias.
 - Huecos a decidir en su fase: miembros e invitaciones del hogar (backend ya listo) y perfil de usuario.
@@ -254,8 +254,8 @@ Hecho (identidad visual):
 - Primitivas base en `mobile/src/core/ui/`: `AppText`, `AppScreen`, `HeroHeader`, `PillButton`, `SelectablePill`, `Badge`, `AppCard`, `ListRow`, `FormField`, `ExpiryCallout`, `StateViews` (`NoticeBanner`, `EmptyState`, `LoadingState`, `ErrorState`), `BottomNav` y `AppBottomNav`.
 - Pantallas actuales migradas a la nueva estructura: login/registro, hogares, inventario (agrupado en «Gasta esto primero» / «Todo en orden», acciones fijas y barra inferior), alta/edición de lote, escáner, productos, compra (sin carrito; flujo actual ítem a ítem), dieta, notificaciones y error de base de datos.
 - Pantallas nuevas: **Ajustes** (`/settings`, con hogar, accesos, cierre de sesión y entrada a licencias) y **Licencias y atribuciones** (`/licenses`, con Figtree OFL y Open Food Facts ODbL). `ScreenContainer` antiguo eliminado.
-- Tests: `theme.test.ts`, `ui-components.test.tsx`, `settings-screens.test.tsx`, `nutrition-insights.test.ts` y `nutrition-screen.test.tsx`, además de los `testID` ajustados en las pantallas migradas. App: **349 tests en 32 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`).
+- Tests: `theme.test.ts`, `ui-components.test.tsx`, `settings-screens.test.tsx`, `nutrition-insights.test.ts`, `nutrition-suggestions.test.ts` y `nutrition-screen.test.tsx`, además de los `testID` ajustados en las pantallas migradas. App: **362 tests en 33 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`).
 
 Siguiente:
-- Fase 6 (tramo 6d): sugerencias de compra equilibradas en Dieta/Compra con `source = DIET_SUGGESTION` y cierre `v0.7`.
+- Fase 7 (opcional) y Fase 8 (opcional) pendientes; Fase 9 de pulido y presentación pendiente. El tramo 6d y la Fase 6 cierran con `v0.7`; verificación manual de cierre realizada en emulador (ver `docs/11-fase-6-tramos.md`).
 - El development build se regenerará cuando una funcionalidad nativa nueva lo exija (en particular la prueba conjunta con `expo-camera` en el build de 5b), no solo por estos assets; incluirá icono, splash y fuente.

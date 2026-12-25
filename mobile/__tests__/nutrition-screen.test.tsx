@@ -1,6 +1,10 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
 
-import { FOOD_GROUPS, type FoodGroup } from '@/src/features/catalog/domain/catalog';
+import {
+  FOOD_GROUPS,
+  type FoodCatalogEntry,
+  type FoodGroup,
+} from '@/src/features/catalog/domain/catalog';
 import type { Household } from '@/src/features/household/domain/household';
 import type {
   InventoryItem,
@@ -15,6 +19,7 @@ import type {
   NutritionTargets,
 } from '@/src/features/nutrition/domain/nutritionTargets';
 import { NutritionScreen } from '@/src/features/nutrition/ui/NutritionScreen';
+import { MemoryInventoryStore } from '../test-utils/memoryInventoryStore';
 import { renderWithProviders } from '../test-utils/render';
 
 function textOf(node: { props: Record<string, unknown> }): string {
@@ -236,6 +241,27 @@ function buildSnapshot(): NutritionLocalSnapshot {
       { id: 'food-fruta', foodGroup: 'FRUTA' },
       { id: 'food-verdura', foodGroup: 'VERDURA' },
     ],
+    catalogFoods: [
+      {
+        id: 'food-fruta',
+        nameEs: 'Manzana',
+        nameEn: 'Apple',
+        foodGroup: 'FRUTA',
+        defaultUnit: 'UNIT',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'food-verdura',
+        nameEs: 'Zanahoria',
+        nameEn: 'Carrot',
+        foodGroup: 'VERDURA',
+        defaultUnit: 'KG',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ] satisfies FoodCatalogEntry[],
+    shoppingItems: [],
   };
 }
 
@@ -259,12 +285,18 @@ const mockTargetsService = {
 const mockLocalRepository = {
   loadSnapshot: (householdId: string) => mockLoadSnapshot(householdId),
 };
-const mockInventoryContext = { now: () => mockNow };
+const mockStore = new MemoryInventoryStore();
+let mockIdCounter = 0;
+const mockInventoryContext = {
+  now: () => mockNow,
+  newId: () => `suggestion-${++mockIdCounter}`,
+};
 
 jest.mock('@/src/services', () => ({
   getAppDatabase: () => ({}),
   getNutritionTargetsService: () => mockTargetsService,
   getNutritionLocalRepository: () => mockLocalRepository,
+  getInventoryStore: () => mockStore,
   get inventoryContext() {
     return mockInventoryContext;
   },
@@ -274,9 +306,12 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockOnline = true;
   mockNow = '2026-01-09T10:00:00.000Z';
+  mockIdCounter = 0;
   mockTargets = buildTargets();
   mockSnapshot = buildSnapshot();
   mockLoadSnapshot.mockImplementation(() => mockSnapshot);
+  mockStore.clear();
+  mockStore.addHousehold(HOUSEHOLD.id);
   mockSync.mockImplementation(async () => ({
     status: mockTargets ? 'synced' : 'offline',
     targets: mockTargets,
@@ -331,8 +366,20 @@ describe('NutritionScreen: panel semanal y detalle local', () => {
     expect(queryByTestId('nutrition-warning-NO_FRESH_PRODUCE')).toBeNull();
 
     expect(getByTestId('nutrition-detail-title')).toBeTruthy();
-    expect(getByText('Manzana')).toBeTruthy();
-    expect(getByText('Lentejas')).toBeTruthy();
+    expect(getByTestId('nutrition-food-name-product:p-manzana').props.children).toBe('Manzana');
+    expect(getByTestId('nutrition-food-name-dish:lentejas').props.children).toBe('Lentejas');
+    expect(getByTestId('nutrition-suggestion-FRUTA')).toBeTruthy();
+    expect(getByTestId('nutrition-suggestion-food-FRUTA').props.children).toBe('Manzana');
+    expect(getByTestId('nutrition-suggestion-amount-FRUTA').props.children).toBe(
+      '12 ud de Manzana',
+    );
+    expect(getByTestId('nutrition-suggestion-reason-FRUTA').props.children).toBe(
+      'Bajo el objetivo semanal de Fruta',
+    );
+    expect(getByTestId('nutrition-suggestion-food-VERDURA').props.children).toBe('Zanahoria');
+    expect(getByTestId('nutrition-suggestion-amount-VERDURA').props.children).toBe(
+      '3.15 kg de Zanahoria',
+    );
     expect(getByTestId('nutrition-previous-product:p-manzana').props.children).toBe(
       'Antes de esta semana se comió hace 17 días (sáb, 20 dic).',
     );
@@ -341,8 +388,8 @@ describe('NutritionScreen: panel semanal y detalle local', () => {
     );
 
     await fireEvent.changeText(getByTestId('nutrition-food-search'), 'lente');
-    expect(queryByText('Manzana')).toBeNull();
-    expect(getByText('Lentejas')).toBeTruthy();
+    expect(queryByTestId('nutrition-food-name-product:p-manzana')).toBeNull();
+    expect(getByTestId('nutrition-food-name-dish:lentejas').props.children).toBe('Lentejas');
 
     await fireEvent.changeText(getByTestId('nutrition-food-search'), 'inexistente');
     expect(getByTestId('nutrition-detail-empty')).toBeTruthy();
@@ -480,5 +527,95 @@ describe('NutritionScreen: configuración, red y errores', () => {
     mockSessionState = { activeHouseholdId: null };
     const { getByTestId } = await renderWithProviders(<NutritionScreen />);
     expect(getByTestId('redirect').props.children).toBe('/households');
+  });
+});
+
+describe('NutritionScreen: sugerencias de compra', () => {
+  it('añade una sugerencia a la lista local con source DIET_SUGGESTION y evita duplicados', async () => {
+    mockLoadSnapshot.mockImplementation(() => ({
+      ...mockSnapshot,
+      shoppingItems: mockStore.listShoppingItems(HOUSEHOLD.id),
+    }));
+
+    const { getByTestId, getByText } = await renderWithProviders(<NutritionScreen />);
+
+    expect(getByTestId('nutrition-suggestion-FRUTA')).toBeTruthy();
+    expect(getByTestId('nutrition-suggestion-add-FRUTA')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('nutrition-suggestion-add-FRUTA'));
+
+    const items = mockStore.listShoppingItems(HOUSEHOLD.id);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      productId: null,
+      name: 'Manzana',
+      quantityMilli: 12000,
+      unit: 'UNIT',
+      source: 'DIET_SUGGESTION',
+      status: 'PENDING',
+    });
+    expect(getByTestId('nutrition-suggestion-feedback')).toBeTruthy();
+    expect(getByText('Sugerencia añadida a la lista de la compra.')).toBeTruthy();
+    expect(getByText('Ya en la lista')).toBeTruthy();
+    expect(getByTestId('nutrition-suggestion-pending-FRUTA')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('nutrition-suggestion-add-FRUTA'));
+    expect(mockStore.listShoppingItems(HOUSEHOLD.id)).toHaveLength(1);
+  });
+
+  it('reutiliza un pendiente manual con el mismo nombre normalizado', async () => {
+    mockStore.saveShoppingItem({
+      id: 'manual-manzana',
+      householdId: HOUSEHOLD.id,
+      productId: null,
+      name: '  manzana ',
+      quantityMilli: 1000,
+      unit: 'UNIT',
+      source: 'MANUAL',
+      status: 'PENDING',
+      addedBy: null,
+      boughtBy: null,
+      boughtAt: null,
+      createdAt: '2026-01-09T09:00:00.000Z',
+      updatedAt: '2026-01-09T09:00:00.000Z',
+      deletedAt: null,
+      syncStatus: 'SYNCED',
+      localRevision: 0,
+      rejectedReason: null,
+      everSynced: true,
+    });
+    mockLoadSnapshot.mockImplementation(() => ({
+      ...mockSnapshot,
+      shoppingItems: mockStore.listShoppingItems(HOUSEHOLD.id),
+    }));
+
+    const { getByTestId, queryByTestId, getByText } = await renderWithProviders(
+      <NutritionScreen />,
+    );
+
+    expect(getByText('Ya en la lista')).toBeTruthy();
+    expect(getByTestId('nutrition-suggestion-pending-FRUTA')).toBeTruthy();
+    expect(queryByTestId('nutrition-suggestions-empty')).toBeNull();
+    await fireEvent.press(getByTestId('nutrition-suggestion-add-FRUTA'));
+    expect(mockStore.listShoppingItems(HOUSEHOLD.id)).toHaveLength(1);
+    expect(mockStore.listShoppingItems(HOUSEHOLD.id)[0].source).toBe('MANUAL');
+  });
+
+  it('muestra estado vacío si no hay sugerencias', async () => {
+    mockSnapshot = { ...buildSnapshot(), catalogFoods: [] };
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<NutritionScreen />);
+
+    expect(getByTestId('nutrition-suggestions-empty')).toBeTruthy();
+    expect(queryByTestId('nutrition-suggestion-FRUTA')).toBeNull();
+  });
+
+  it('sin red sigue calculando y mostrando sugerencias locales', async () => {
+    mockOnline = false;
+
+    const { getByTestId } = await renderWithProviders(<NutritionScreen />);
+
+    expect(getByTestId('nutrition-offline-notice')).toBeTruthy();
+    expect(getByTestId('nutrition-suggestion-FRUTA')).toBeTruthy();
   });
 });

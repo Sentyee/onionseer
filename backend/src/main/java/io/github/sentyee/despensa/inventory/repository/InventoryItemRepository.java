@@ -42,6 +42,8 @@ public interface InventoryItemRepository
 
   List<InventoryItem> findByHouseholdId(UUID householdId);
 
+  List<InventoryItem> findByHouseholdIdAndDeletedAtIsNull(UUID householdId);
+
   List<InventoryItem> findByHouseholdIdAndUpdatedAtGreaterThanEqual(
       UUID householdId, Instant updatedAt);
 

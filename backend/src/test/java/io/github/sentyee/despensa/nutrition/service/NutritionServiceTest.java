@@ -88,8 +88,13 @@ class NutritionServiceTest {
         .hasMessageContaining("desconocido");
 
     List<NutritionProperties.GroupTarget> duplicate = validGroups();
+    int otherIndex = 0;
+    while (duplicate.get(otherIndex).group().equals(FoodGroups.FRUTA)) {
+      otherIndex++;
+    }
     duplicate.set(
-        1, new NutritionProperties.GroupTarget(FoodGroups.FRUTA, BigDecimal.ONE, validServing()));
+        otherIndex,
+        new NutritionProperties.GroupTarget(FoodGroups.FRUTA, BigDecimal.ONE, validServing()));
     assertThatThrownBy(
             () -> new NutritionService(new NutritionProperties("1", UPDATED_AT, duplicate)))
         .isInstanceOf(IllegalStateException.class)

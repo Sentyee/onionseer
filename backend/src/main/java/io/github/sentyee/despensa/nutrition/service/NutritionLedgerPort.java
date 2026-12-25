@@ -1,6 +1,7 @@
 package io.github.sentyee.despensa.nutrition.service;
 
 import io.github.sentyee.despensa.nutrition.domain.NutritionLedgerData;
+import io.github.sentyee.despensa.nutrition.domain.NutritionStockData;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -15,4 +16,10 @@ public interface NutritionLedgerPort {
    * cantidad de sus lotes y los lotes/productos/grupos necesarios para resolver y convertir.
    */
   NutritionLedgerData load(UUID householdId, Instant fromInclusive, Instant toExclusive);
+
+  /**
+   * Carga los lotes con stock activo del hogar (no borrados y con cantidad mayor que cero) y los
+   * productos/grupos del catálogo necesarios para resolver su grupo de alimentos.
+   */
+  NutritionStockData loadActiveStock(UUID householdId);
 }

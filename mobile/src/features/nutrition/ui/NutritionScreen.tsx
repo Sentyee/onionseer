@@ -24,6 +24,11 @@ import { useSyncRuntimeStore } from '@/src/features/inventory/data/sync/syncStat
 import { foodGroupLabelKey, unitLabelKey } from '@/src/features/inventory/domain/labels';
 import { formatMilliToQuantity } from '@/src/features/inventory/domain/quantity';
 import {
+  computeDietSuggestions,
+  type DietSuggestion,
+  type DietSuggestionsResult,
+} from '@/src/features/nutrition/domain/dietSuggestions';
+import {
   computeNutritionBalance,
   type NutritionBalanceResult,
   type NutritionBalanceStatus,
@@ -52,13 +57,30 @@ import {
   type NutritionPantryWarning,
 } from '@/src/features/nutrition/domain/nutritionWarnings';
 import { useNutritionTargets } from '@/src/features/nutrition/ui/useNutritionTargets';
-import { getAppDatabase, getNutritionLocalRepository, inventoryContext } from '@/src/services';
+import {
+  addDietSuggestionToShoppingList,
+  findPendingShoppingItemForDietSuggestion,
+  type DietSuggestionShoppingInput,
+} from '@/src/features/shopping/domain/dietSuggestions';
+import {
+  getAppDatabase,
+  getInventoryStore,
+  getNutritionLocalRepository,
+  inventoryContext,
+} from '@/src/services';
 
 interface ComputedWeek {
   result: NutritionBalanceResult | null;
   detail: NutritionConsumptionDetail | null;
   pantryWarnings: NutritionPantryWarning[];
+  suggestions: DietSuggestionsResult | null;
   error: boolean;
+}
+
+interface SuggestionFeedback {
+  householdId: string;
+  tone: 'success' | 'warning';
+  key: string;
 }
 
 function statusTone(status: NutritionBalanceStatus): BadgeTone {
@@ -107,6 +129,7 @@ export function NutritionScreen() {
   const runtimeVersion = runtime?.version ?? 0;
 
   const [refreshToken, setRefreshToken] = useState(0);
+  const [suggestionFeedback, setSuggestionFeedback] = useState<SuggestionFeedback | null>(null);
   const [selection, setSelection] = useState<{
     householdId: string | null;
     weekStart: string | null;
@@ -205,7 +228,13 @@ export function NutritionScreen() {
   const snapshot = snapshotState.snapshot;
   const computed = useMemo<ComputedWeek>(() => {
     if (!activeHouseholdId || !household || !targetsState.targets || !snapshot) {
-      return { result: null, detail: null, pantryWarnings: [], error: false };
+      return {
+        result: null,
+        detail: null,
+        pantryWarnings: [],
+        suggestions: null,
+        error: false,
+      };
     }
     try {
       const result = computeNutritionBalance({
@@ -236,11 +265,49 @@ export function NutritionScreen() {
         products: snapshot.products,
         foods: snapshot.foods,
       });
-      return { result, detail, pantryWarnings, error: false };
+      const currentBalance =
+        week.weekStart === currentWeekStart
+          ? result
+          : computeNutritionBalance({
+              householdId: activeHouseholdId,
+              now,
+              timeZone: household.timezone,
+              weekStart: null,
+              targets: targetsState.targets,
+              movements: snapshot.movements,
+              items: snapshot.items,
+              products: snapshot.products,
+              foods: snapshot.foods,
+            });
+      const suggestions = computeDietSuggestions({
+        householdId: activeHouseholdId,
+        targets: targetsState.targets,
+        balance: currentBalance,
+        activeItems: snapshot.items,
+        products: snapshot.products,
+        foods: snapshot.foods,
+        catalogFoods: snapshot.catalogFoods,
+      });
+      return { result, detail, pantryWarnings, suggestions, error: false };
     } catch {
-      return { result: null, detail: null, pantryWarnings: [], error: true };
+      return {
+        result: null,
+        detail: null,
+        pantryWarnings: [],
+        suggestions: null,
+        error: true,
+      };
     }
-  }, [activeHouseholdId, household, targetsState.targets, snapshot, now, today, week.weekStart]);
+  }, [
+    activeHouseholdId,
+    household,
+    targetsState.targets,
+    snapshot,
+    now,
+    today,
+    week.weekStart,
+    currentWeekStart,
+  ]);
 
   const filteredFoods = useMemo(
     () => (computed.detail ? filterConsumedFoodEntries(computed.detail.entries, foodQuery) : []),
@@ -264,6 +331,42 @@ export function NutritionScreen() {
       updateSelection({ weekStart: next === currentWeekStart ? null : next });
     }
   };
+
+  const store = getInventoryStore();
+  const languageIsEnglish = language.toLowerCase().startsWith('en');
+  const suggestionName = (suggestion: DietSuggestion) =>
+    languageIsEnglish ? suggestion.nameEn : suggestion.nameEs;
+  const suggestionInput = (suggestion: DietSuggestion): DietSuggestionShoppingInput => ({
+    foodCatalogId: suggestion.foodCatalogId,
+    name: suggestionName(suggestion),
+    quantityMilli: suggestion.quantityMilli,
+    unit: suggestion.unit,
+  });
+  const onAddSuggestion = (suggestion: DietSuggestion) => {
+    setSuggestionFeedback(null);
+    try {
+      addDietSuggestionToShoppingList(
+        store,
+        inventoryContext,
+        activeHouseholdId,
+        suggestionInput(suggestion),
+      );
+      setSuggestionFeedback({
+        householdId: activeHouseholdId,
+        tone: 'success',
+        key: 'nutrition.suggestions.added',
+      });
+      reload();
+    } catch {
+      setSuggestionFeedback({
+        householdId: activeHouseholdId,
+        tone: 'warning',
+        key: 'nutrition.suggestions.error',
+      });
+    }
+  };
+  const visibleSuggestionFeedback =
+    suggestionFeedback?.householdId === activeHouseholdId ? suggestionFeedback : null;
 
   const result = computed.result;
   const detail = computed.detail;
@@ -605,6 +708,99 @@ export function NutritionScreen() {
             ))
           )}
 
+          <AppText variant="sectionTitle" testID="nutrition-suggestions-title">
+            {t('nutrition.suggestions.title')}
+          </AppText>
+          <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
+            {t('nutrition.suggestions.subtitle')}
+          </AppText>
+          {visibleSuggestionFeedback ? (
+            <NoticeBanner
+              tone={visibleSuggestionFeedback.tone}
+              testID="nutrition-suggestion-feedback"
+              message={t(visibleSuggestionFeedback.key)}
+            />
+          ) : null}
+          {!computed.suggestions || computed.suggestions.suggestions.length === 0 ? (
+            <NoticeBanner
+              tone="info"
+              testID="nutrition-suggestions-empty"
+              message={t('nutrition.suggestions.empty')}
+            />
+          ) : (
+            <View style={styles.suggestionList}>
+              {computed.suggestions.suggestions.map((suggestion) => {
+                const name = suggestionName(suggestion);
+                const groupLabel = t(foodGroupLabelKey(suggestion.group));
+                const pending = findPendingShoppingItemForDietSuggestion(
+                  store,
+                  activeHouseholdId,
+                  suggestionInput(suggestion),
+                );
+                return (
+                  <AppCard
+                    key={suggestion.group}
+                    testID={`nutrition-suggestion-${suggestion.group}`}
+                    style={styles.suggestionCard}
+                  >
+                    <View style={styles.suggestionHeader}>
+                      <AppText
+                        variant="itemTitle"
+                        style={styles.flex}
+                        testID={`nutrition-suggestion-food-${suggestion.group}`}
+                      >
+                        {name}
+                      </AppText>
+                      <Badge label={groupLabel} tone="neutral" />
+                    </View>
+                    <AppText
+                      variant="bodySecondary"
+                      testID={`nutrition-suggestion-amount-${suggestion.group}`}
+                    >
+                      {t('nutrition.suggestions.amount', {
+                        quantity: formatMilliToQuantity(suggestion.quantityMilli),
+                        unit: t(unitLabelKey(suggestion.unit)),
+                        food: name,
+                      })}
+                    </AppText>
+                    <AppText
+                      variant="bodySecondary"
+                      color={theme.tokens.textMuted}
+                      testID={`nutrition-suggestion-reason-${suggestion.group}`}
+                    >
+                      {t(
+                        suggestion.reason === 'LOW'
+                          ? 'nutrition.suggestions.reasonLow'
+                          : 'nutrition.suggestions.reasonNoStock',
+                        { group: groupLabel },
+                      )}
+                    </AppText>
+                    {pending ? (
+                      <AppText
+                        variant="bodySecondary"
+                        color={theme.tokens.textMuted}
+                        testID={`nutrition-suggestion-pending-${suggestion.group}`}
+                      >
+                        {t('nutrition.suggestions.pendingHint')}
+                      </AppText>
+                    ) : null}
+                    <PillButton
+                      testID={`nutrition-suggestion-add-${suggestion.group}`}
+                      variant="primary"
+                      compact
+                      onPress={() => onAddSuggestion(suggestion)}
+                      disabled={pending !== null}
+                    >
+                      {pending
+                        ? t('nutrition.suggestions.alreadyInList')
+                        : t('nutrition.suggestions.addButton')}
+                    </PillButton>
+                  </AppCard>
+                );
+              })}
+            </View>
+          )}
+
           {detail.entries.length > 0 ? (
             <>
               <AppText variant="sectionTitle" testID="nutrition-detail-title">
@@ -677,6 +873,13 @@ const styles = StyleSheet.create({
     borderRadius: radii.badge,
   },
   unclassified: { gap: spacing.xxs, paddingTop: spacing.xs },
+  suggestionList: { gap: spacing.sm },
+  suggestionCard: { gap: spacing.xs },
+  suggestionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
   foodList: { gap: spacing.sm },
   foodCard: { gap: spacing.xs },
   foodHeader: {
