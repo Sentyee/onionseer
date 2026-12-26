@@ -38,6 +38,16 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
       @Param("from") LocalDate from,
       @Param("to") LocalDate to);
 
+  /** Observaciones de varios productos hasta una fecha final inclusiva (estadísticas). */
+  @Query(
+      "select p from PriceObservation p"
+          + " where p.householdId = :householdId and p.productId in :productIds"
+          + " and p.observedOn <= :toInclusive")
+  List<PriceObservation> findForProductsUpTo(
+      @Param("householdId") UUID householdId,
+      @Param("productIds") Collection<UUID> productIds,
+      @Param("toInclusive") LocalDate toInclusive);
+
   List<PriceObservation> findByHouseholdIdAndReceiptLineIdIn(
       UUID householdId, Collection<UUID> receiptLineIds);
 

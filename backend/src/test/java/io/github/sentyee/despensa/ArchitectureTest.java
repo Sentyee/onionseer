@@ -112,6 +112,28 @@ class ArchitectureTest {
   }
 
   @Test
+  void statsDoesNotAccessOtherModulesRepositoriesDirectly() {
+    ArchRuleDefinition.noClasses()
+        .that()
+        .resideInAPackage("..stats..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAnyPackage(
+            "..auth.repository..",
+            "..households.repository..",
+            "..catalog.repository..",
+            "..inventory.repository..",
+            "..shopping.repository..",
+            "..notifications.repository..",
+            "..sync.repository..",
+            "..users.repository..",
+            "..prices.repository..",
+            "..receipts.repository..",
+            "..prices..")
+        .check(new ClassFileImporter().importPackages("io.github.sentyee.despensa"));
+  }
+
+  @Test
   void pricesDoesNotAccessOtherModulesRepositoriesDirectly() {
     ArchRuleDefinition.noClasses()
         .that()

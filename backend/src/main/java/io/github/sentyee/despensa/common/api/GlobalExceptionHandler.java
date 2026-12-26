@@ -19,6 +19,7 @@ import io.github.sentyee.despensa.common.domain.InvalidReceiptDataException;
 import io.github.sentyee.despensa.common.domain.InvalidRefreshTokenException;
 import io.github.sentyee.despensa.common.domain.InvalidShoppingDataException;
 import io.github.sentyee.despensa.common.domain.InvalidStateTransitionException;
+import io.github.sentyee.despensa.common.domain.InvalidStatsRangeException;
 import io.github.sentyee.despensa.common.domain.InvalidSyncCursorException;
 import io.github.sentyee.despensa.common.domain.InvalidTimezoneException;
 import io.github.sentyee.despensa.common.domain.LastAdminException;
@@ -123,6 +124,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(InvalidPriceMonthException.class)
   ProblemDetail handleInvalidPriceMonth(Locale locale) {
     return problem(HttpStatus.BAD_REQUEST, "error.invalid.price.month", locale);
+  }
+
+  @ExceptionHandler(InvalidStatsRangeException.class)
+  ProblemDetail handleInvalidStatsRange(Locale locale) {
+    return problem(HttpStatus.BAD_REQUEST, "error.invalid.stats.range", locale);
   }
 
   @ExceptionHandler(InvalidBarcodeException.class)

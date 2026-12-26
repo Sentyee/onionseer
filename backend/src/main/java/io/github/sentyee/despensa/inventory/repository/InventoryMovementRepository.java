@@ -33,6 +33,18 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
       @Param("fromInclusive") Instant fromInclusive,
       @Param("toExclusive") Instant toExclusive);
 
+  /** Movimientos de varios tipos en un rango semiabierto, para estadísticas de desperdicio. */
+  @Query(
+      "select m from InventoryMovement m"
+          + " where m.householdId = :householdId and m.type in :types"
+          + " and m.createdAt >= :fromInclusive and m.createdAt < :toExclusive"
+          + " order by m.createdAt asc, m.id asc")
+  List<InventoryMovement> findByHouseholdAndTypesInRange(
+      @Param("householdId") UUID householdId,
+      @Param("types") Collection<MovementType> types,
+      @Param("fromInclusive") Instant fromInclusive,
+      @Param("toExclusive") Instant toExclusive);
+
   /** Historial completo de cantidades de los lotes implicados, en orden cronológico estable. */
   @Query(
       "select m from InventoryMovement m"
