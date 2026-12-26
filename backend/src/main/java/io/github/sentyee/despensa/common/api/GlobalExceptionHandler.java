@@ -38,6 +38,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** Convierte las excepciones de la app en ProblemDetail (RFC 7807), respetando Accept-Language. */
 @RestControllerAdvice
@@ -201,6 +203,11 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(ResourceNotFoundException.class)
   ProblemDetail handleNotFound(Locale locale) {
+    return problem(HttpStatus.NOT_FOUND, "error.not.found", locale);
+  }
+
+  @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+  ProblemDetail handleNoRoute(Locale locale) {
     return problem(HttpStatus.NOT_FOUND, "error.not.found", locale);
   }
 

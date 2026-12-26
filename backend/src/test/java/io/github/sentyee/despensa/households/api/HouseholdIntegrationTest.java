@@ -310,7 +310,7 @@ class HouseholdIntegrationTest extends IntegrationTestSupport {
             .andReturn();
     var content = objectMapper.readTree(all.getResponse().getContentAsString()).get("content");
     assertThat(content.size()).isEqualTo(2);
-    var byUser = new java.util.HashMap<UUID, com.fasterxml.jackson.databind.JsonNode>();
+    var byUser = new java.util.HashMap<UUID, tools.jackson.databind.JsonNode>();
     content.forEach(node -> byUser.put(UUID.fromString(node.get("userId").asText()), node));
     assertThat(byUser.get(ana.id()).get("role").asText()).isEqualTo("ADMIN");
     assertThat(byUser.get(ana.id()).get("email").asText()).isEqualTo(ana.email());

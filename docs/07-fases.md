@@ -4,7 +4,7 @@ El MVP son las fases 0 a 4 más una versión reducida de la 9. Las fases 7 y 8 s
 
 Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 
-**Estado:** Fases 0–8 completadas (7 y 8 opcionales; 8 cerrada con `v0.9`). Siguiente: Fase 9 pendiente.
+**Estado:** Fases 0–8 completadas (7 y 8 opcionales; 8 cerrada con `v0.9`). Fase 9 en curso: **9a completado**; siguiente 9b (plan en `docs/14-fase-9-tramos.md`).
 
 | Fase | Contenido | Tamaño | MVP | Estado |
 |---|---|---|---|---|
@@ -17,7 +17,7 @@ Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un de
 | 6 | Dieta equilibrada | M | | Completada (6a–6d) |
 | 7 | Escaneo de tickets | L | Opcional | Completada (7a–7d; `v0.8`) |
 | 8 | Historial y comparador de precios | M | Opcional | Completada (8a–8c; `v0.9`) |
-| 9 | Pulido, estadísticas y presentación | M | Sí | Pendiente |
+| 9 | Pulido, estadísticas y presentación | M | Sí | En curso (9a completado; 9b–9g pendientes) |
 
 ## Fase 0 — Preparación
 Monorepo, docker-compose con PostgreSQL, proyecto Firebase, esqueleto del backend, esqueleto Expo con TypeScript estricto, cuenta y configuración de EAS, primer development build instalado en el dispositivo Android de pruebas, CI funcionando con un test vacío en ambos proyectos.
@@ -74,4 +74,6 @@ Observaciones al confirmar tickets, normalización por kg/litro/unidad, comparat
 
 ## Fase 9 — Pulido y presentación
 Estadísticas de desperdicio, estados vacíos y de error, modo oscuro, accesibilidad, build de producción con EAS, README, ADRs y revisión de seguridad (incluye rate limiting en `/auth/*`, recuperación de contraseña si se decide y evitar secretos JWT de desarrollo en producción).
+**Plan definitivo y tramos (9a–9g):** `docs/14-fase-9-tramos.md`.
+**9a completada (backend):** Spring Boot 4.1.4, springdoc 3.2.0, Jackson 3 y Testcontainers 2.0.5; `application-prod.yml` con `ProductionConfigValidator` fail-fast (JWT/BD/FCM/User-Agent/SMTP), Swagger y actuator no esencial deshabilitados en `prod`; 404 uniforme para rutas inexistentes; backend con **190 tests** en `mvn verify` (10 nuevos) y app sin cambios (460 tests en 43 suites).
 **Hecho cuando:** una persona externa puede clonar el repo, levantarlo con el README y entender el proyecto en cinco minutos.

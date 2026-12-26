@@ -1,8 +1,5 @@
 package io.github.sentyee.despensa.sync.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
 import io.github.sentyee.despensa.common.domain.InvalidShoppingDataException;
 import io.github.sentyee.despensa.common.domain.ProductHasActiveItemsException;
@@ -55,6 +52,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Sincronización por deltas pull/push.
@@ -359,7 +359,7 @@ public class SyncService {
     T value;
     try {
       value = objectMapper.treeToValue(payload, type);
-    } catch (JsonProcessingException | IllegalArgumentException ex) {
+    } catch (JacksonException | IllegalArgumentException ex) {
       throw new SyncRejectedException(SyncRejectReason.INVALID_PAYLOAD);
     }
     if (value == null) {

@@ -5,7 +5,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.github.sentyee.despensa.inventory.api.InventoryItemResponse;
 import io.github.sentyee.despensa.inventory.api.ProductResponse;
 import java.math.BigDecimal;
@@ -15,6 +14,7 @@ import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
 
 /** Utilidades comunes a los tests de integración del inventario (tramo 1c). */
 public abstract class InventoryTestSupport extends IntegrationTestSupport {

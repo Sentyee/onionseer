@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.github.sentyee.despensa.households.api.HouseholdResponse;
 import io.github.sentyee.despensa.inventory.api.InventoryItemResponse;
 import io.github.sentyee.despensa.inventory.api.ProductResponse;
@@ -19,6 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
 
 class DietSuggestionsIntegrationTest extends InventoryTestSupport {
 
@@ -62,7 +62,7 @@ class DietSuggestionsIntegrationTest extends InventoryTestSupport {
     assertThat(fruta.get("foodCatalogId").asText())
         .isEqualTo("00000000-0000-4000-8000-000000000023");
 
-    assertThat(first.get("suggestions").findValuesAsText("group")).doesNotContain("OTROS");
+    assertThat(first.get("suggestions").findValuesAsString("group")).doesNotContain("OTROS");
 
     JsonNode second = getSuggestions(carlos, casa.id());
     assertThat(second.get("suggestions")).isEqualTo(first.get("suggestions"));

@@ -72,6 +72,12 @@ barcodes:
     negative-ttl: ${BARCODES_CACHE_NEGATIVE_TTL:1h}
     max-size: ${BARCODES_CACHE_MAX_SIZE:10000}
 
+password-reset:
+  # En desarrollo/tests el modo y el envío los resuelve la Fase 9b; en prod exige smtp.
+  mode: ${PASSWORD_RESET_MODE:auto}
+  from: ${PASSWORD_RESET_FROM:}
+  ttl-minutes: ${PASSWORD_RESET_TTL_MINUTES:30}
+
 nutrition:
   # Configuración versionada de la dieta equilibrada (referencia tipo plato saludable).
   # La app la cachea en SQLite para calcular sin red; no es una tabla de la base de datos.

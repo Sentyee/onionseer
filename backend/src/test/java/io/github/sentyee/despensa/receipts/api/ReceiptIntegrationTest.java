@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.github.sentyee.despensa.households.api.HouseholdResponse;
 import io.github.sentyee.despensa.inventory.api.ProductResponse;
 import io.github.sentyee.despensa.support.InventoryTestSupport;
@@ -24,6 +23,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
 
 class ReceiptIntegrationTest extends InventoryTestSupport {
 
@@ -63,7 +63,7 @@ class ReceiptIntegrationTest extends InventoryTestSupport {
         .isEqualByComparingTo("2.76");
     assertThat(created.get("lines").get(1).get("unitPrice").isNull()).isTrue();
     assertThat(created.get("lines").get(4).get("lineNo").asInt()).isEqualTo(5);
-    assertThat(created.get("lines").findValuesAsText("parsedName"))
+    assertThat(created.get("lines").findValuesAsString("parsedName"))
         .noneMatch(name -> name.contains("PARKING"));
     UUID storeId = UUID.fromString(created.get("storeId").asText());
 

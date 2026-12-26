@@ -1,0 +1,57 @@
+# Perfil de producción: sin valores de desarrollo por defecto.
+# ProductionConfigValidator falla al arrancar si falta cualquiera de estas variables.
+spring:
+  datasource:
+    url: ${DB_URL:}
+    username: ${DB_USER:}
+    password: ${DB_PASSWORD:}
+  mail:
+    host: ${SPRING_MAIL_HOST:}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SPRING_MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${SPRING_MAIL_STARTTLS:true}
+            required: ${SPRING_MAIL_STARTTLS_REQUIRED:true}
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:}
+
+notifications:
+  push:
+    mode: ${NOTIFICATIONS_PUSH_MODE:firebase}
+
+barcodes:
+  provider:
+    user-agent: ${OPENFOODFACTS_USER_AGENT:}
+
+password-reset:
+  mode: ${PASSWORD_RESET_MODE:smtp}
+  from: ${PASSWORD_RESET_FROM:}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+    include-binding-errors: never

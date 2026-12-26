@@ -9,7 +9,7 @@
 - Escrituras idempotentes: `PUT /recurso/{uuid}` hace upsert (el UUID lo genera el cliente). Un reintento tras un corte de red no duplica.
 - `updated_at` lo pone siempre el servidor.
 - Un recurso de otro hogar devuelve 404, no 403.
-- Documentación con OpenAPI/Swagger. Rate limiting en `/auth/*` y llamadas a APIs externas: pendiente (no implementado; previsto para la Fase 9). Open Food Facts se mitiga con caché Caffeine en memoria, timeouts y `User-Agent` obligatorio (ver `GET /barcodes/{code}`).
+- Documentación con OpenAPI/Swagger. Rate limiting en `/auth/*` y llamadas a APIs externas: pendiente (previsto para el tramo 9b). Open Food Facts se mitiga con caché Caffeine en memoria, timeouts y `User-Agent` obligatorio (ver `GET /barcodes/{code}`). En perfil `prod` (desde 9a) Swagger/OpenAPI, `/actuator/info` y demás endpoints de actuator no esenciales están deshabilitados, y las rutas inexistentes devuelven `404` `ProblemDetail` con código `error.not.found`.
 
 ## Endpoints
 

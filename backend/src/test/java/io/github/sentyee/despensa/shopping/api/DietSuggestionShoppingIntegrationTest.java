@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.github.sentyee.despensa.households.api.HouseholdResponse;
 import io.github.sentyee.despensa.support.InventoryTestSupport;
 import java.math.BigDecimal;
@@ -13,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 class DietSuggestionShoppingIntegrationTest extends InventoryTestSupport {
 
@@ -155,9 +155,9 @@ class DietSuggestionShoppingIntegrationTest extends InventoryTestSupport {
         .isZero();
     JsonNode pending = listPending(ana, casa.id());
     assertThat(pending.get("totalElements").asInt()).isEqualTo(2);
-    assertThat(pending.get("content").findValuesAsText("id"))
+    assertThat(pending.get("content").findValuesAsString("id"))
         .contains(suggestionId.toString(), syncEditableId.toString());
-    assertThat(pending.get("content").findValuesAsText("source")).containsOnly("MANUAL");
+    assertThat(pending.get("content").findValuesAsString("source")).containsOnly("MANUAL");
   }
 
   private String shoppingUrl(UUID householdId, UUID itemId) {

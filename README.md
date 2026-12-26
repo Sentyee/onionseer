@@ -4,7 +4,7 @@ Gestiona la comida de un hogar en tres ubicaciones —Despensa, Nevera y Congela
 
 ## Stack
 
-- **Backend:** Java 21, Spring Boot 3.5.16, Spring Security, Spring Data JPA, PostgreSQL, Flyway, MapStruct, Caffeine, springdoc-openapi. Monolito modular (`io.github.sentyee.despensa`).
+- **Backend:** Java 21, Spring Boot 4.1.4, Spring Security, Spring Data JPA, PostgreSQL, Flyway, MapStruct, Caffeine, springdoc-openapi. Monolito modular (`io.github.sentyee.despensa`).
 - **App:** Expo SDK 58 (React Native + TypeScript estricto), Expo Router, React Native Paper, TanStack Query, Zustand, expo-sqlite + Drizzle, expo-camera (escáner de códigos de barras y captura de tickets), expo-image-picker + rn-mlkit-ocr / ML Kit Text Recognition (OCR local de tickets con modelo latín empaquetado), i18next. Development build con EAS.
 - **Infra:** Docker Compose, GitHub Actions, Firebase Cloud Messaging.
 

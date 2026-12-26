@@ -2,16 +2,17 @@ package io.github.sentyee.despensa.sync.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.sentyee.despensa.inventory.api.UpsertItemRequest;
 import io.github.sentyee.despensa.inventory.api.UpsertProductRequest;
 import io.github.sentyee.despensa.shopping.api.ShoppingItemPayload;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /** La app envía los decimales como strings exactos; Jackson debe aceptarlos como BigDecimal. */
 class SyncPayloadDeserializationTest {
 
-  private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+  private final ObjectMapper objectMapper = JsonMapper.builder().findAndAddModules().build();
 
   @Test
   void acceptsDecimalStringsInSyncPayloads() throws Exception {
