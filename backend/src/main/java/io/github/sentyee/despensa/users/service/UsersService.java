@@ -67,6 +67,13 @@ public class UsersService {
     return user;
   }
 
+  /** Actualiza la contraseña con hash BCrypt (lo usa la recuperación de contraseña). */
+  public void updatePassword(UUID userId, String rawPassword) {
+    User user = getById(userId);
+    user.updatePasswordHash(passwordEncoder.encode(rawPassword));
+    userRepository.save(user);
+  }
+
   @Transactional(readOnly = true)
   public UserDietaryProfile getDietaryProfile(UUID userId) {
     return profileRepository

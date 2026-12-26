@@ -23,6 +23,33 @@ security:
     secret: ${JWT_SECRET:dev-only-cambia-este-valor-0123456789abcdef0123456789abcdef}
     access-token-minutes: ${JWT_ACCESS_MINUTES:15}
     refresh-token-days: ${JWT_REFRESH_DAYS:7}
+  rate-limit:
+    # Rate limiting en memoria por instancia (Caffeine). En tests se desactiva.
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    # Actívalo solo detrás de un proxy propio que sobrescriba X-Forwarded-For.
+    trust-forwarded-for: ${RATE_LIMIT_TRUST_FORWARDED_FOR:false}
+    max-keys: ${RATE_LIMIT_MAX_KEYS:10000}
+    login:
+      limit: ${RATE_LIMIT_LOGIN_LIMIT:10}
+      window: ${RATE_LIMIT_LOGIN_WINDOW:1m}
+    register:
+      limit: ${RATE_LIMIT_REGISTER_LIMIT:5}
+      window: ${RATE_LIMIT_REGISTER_WINDOW:1m}
+    password-forgot:
+      limit: ${RATE_LIMIT_PASSWORD_FORGOT_LIMIT:5}
+      window: ${RATE_LIMIT_PASSWORD_FORGOT_WINDOW:1m}
+    password-reset:
+      limit: ${RATE_LIMIT_PASSWORD_RESET_LIMIT:10}
+      window: ${RATE_LIMIT_PASSWORD_RESET_WINDOW:1m}
+    refresh:
+      limit: ${RATE_LIMIT_REFRESH_LIMIT:60}
+      window: ${RATE_LIMIT_REFRESH_WINDOW:1m}
+    logout:
+      limit: ${RATE_LIMIT_LOGOUT_LIMIT:60}
+      window: ${RATE_LIMIT_LOGOUT_WINDOW:1m}
+    barcodes:
+      limit: ${RATE_LIMIT_BARCODES_LIMIT:30}
+      window: ${RATE_LIMIT_BARCODES_WINDOW:1m}
 
 households:
   # Días de validez de una invitación antes de caducar.
@@ -36,6 +63,10 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+  health:
+    # El health no debe depender de que el SMTP responda; si no, un corte de correo marca la app DOWN.
+    mail:
+      enabled: false
 
 springdoc:
   swagger-ui:
@@ -73,7 +104,9 @@ barcodes:
     max-size: ${BARCODES_CACHE_MAX_SIZE:10000}
 
 password-reset:
-  # En desarrollo/tests el modo y el envío los resuelve la Fase 9b; en prod exige smtp.
+  # auto: SMTP si hay SPRING_MAIL_HOST y PASSWORD_RESET_FROM; si no, log solo fuera de prod.
+  # smtp: envío real (Mailpit en desarrollo, proveedor SMTP en producción).
+  # log: enlace al log solo en desarrollo/tests. noop: sin envío (tests).
   mode: ${PASSWORD_RESET_MODE:auto}
   from: ${PASSWORD_RESET_FROM:}
   ttl-minutes: ${PASSWORD_RESET_TTL_MINUTES:30}

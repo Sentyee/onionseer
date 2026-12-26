@@ -9,7 +9,8 @@
 - Escrituras idempotentes: `PUT /recurso/{uuid}` hace upsert (el UUID lo genera el cliente). Un reintento tras un corte de red no duplica.
 - `updated_at` lo pone siempre el servidor.
 - Un recurso de otro hogar devuelve 404, no 403.
-- Documentación con OpenAPI/Swagger. Rate limiting en `/auth/*` y llamadas a APIs externas: pendiente (previsto para el tramo 9b). Open Food Facts se mitiga con caché Caffeine en memoria, timeouts y `User-Agent` obligatorio (ver `GET /barcodes/{code}`). En perfil `prod` (desde 9a) Swagger/OpenAPI, `/actuator/info` y demás endpoints de actuator no esenciales están deshabilitados, y las rutas inexistentes devuelven `404` `ProblemDetail` con código `error.not.found`.
+- Documentación con OpenAPI/Swagger. En perfil `prod` (desde 9a) Swagger/OpenAPI, `/actuator/info` y demás endpoints de actuator no esenciales están deshabilitados, y las rutas inexistentes devuelven `404` `ProblemDetail` con código `error.not.found`.
+- Rate limiting en memoria (desde 9b): filtro `RateLimitFilter` tras la autenticación JWT con reglas configurables en `security.rate-limit.*` (Caffeine acotado con ventana fija por regla). Límites por defecto: `login` 10/min, `register` 5/min, `password/forgot` 5/min, `password/reset` 10/min, `refresh`/`logout` 60/min por IP; `GET /barcodes/**` 30/min por usuario autenticado (o IP si no lo hay). Clave por IP remota (`RemoteAddr`); `X-Forwarded-For` solo se usa si `security.rate-limit.trust-forwarded-for=true`, pensado para un proxy propio que sobrescriba la cabecera. `OPTIONS` y health no se limitan. Al superar el límite responde `429` `application/problem+json` con `Retry-After` en segundos, `code: "error.rate.limit"` y mensaje es/en. Es un límite por instancia: un despliegue horizontal necesitaría un almacén compartido. En tests generales se desactiva (`security.rate-limit.enabled=false` en `src/test/resources/application.properties`); en desarrollo/producción está activo por defecto y es ajustable por entorno (`RATE_LIMIT_*`).
 
 ## Endpoints
 
@@ -20,13 +21,14 @@
 | POST | `/auth/login` | Access y refresh token |
 | POST | `/auth/refresh` | Rota el refresh token |
 | POST | `/auth/logout` | Revoca el refresh token |
-| POST | `/auth/password/forgot` y `/reset` | Recuperar contraseña (no implementado; diferido a la Fase 9) |
+| POST | `/auth/password/forgot` | Solicitar recuperación de contraseña (siempre `202` vacío, sin enumerar cuentas) |
+| POST | `/auth/password/reset` | Restablecer contraseña con token de un solo uso (`204`) |
 | GET/PATCH | `/users/me` | Perfil |
 | PUT | `/users/me/dietary-profile` | Dieta y alergias (`dietType` sin valores cerrados ni CHECK todavía) |
 | POST/DELETE | `/users/me/devices` | Upsert/baja del token FCM del móvil con `{fcmToken}` en el cuerpo (204, idempotente, solo del usuario autenticado; la baja solo borra filas de su usuario) |
 | DELETE | `/users/me` | Borrar cuenta y datos |
 
-La recuperación de contraseña (`/auth/password/forgot` y `/reset`) queda fuera de la Fase 3 y pospuesta a la Fase 9; requiere un proveedor de email que no está en el stack actual.
+**Recuperación de contraseña (desde 9b):** ambos endpoints son públicos y están sujetos a rate limiting. `POST /auth/password/forgot` recibe `{ email }` (formato válido y ≤255 caracteres) y responde **siempre `202` vacío** exista o no la cuenta y aunque falle el envío (el error se registra sin filtrar al cliente). Si el usuario existe, invalida sus tokens de recuperación anteriores no usados, crea un token aleatorio de 32 bytes (solo guarda su hash SHA-256 en `password_reset_tokens`), con TTL por defecto de 30 minutos (`password-reset.ttl-minutes`, `PASSWORD_RESET_TTL_MINUTES`) y envía el enlace `onionseer://reset-password?token=...` mediante `PasswordResetSender` (SMTP detrás de interfaz, log solo en desarrollo, noop en tests). `POST /auth/password/reset` recibe `{ token, newPassword }`, valida la contraseña (8–72 caracteres, como el registro), consume el token una sola vez de forma transaccional (bloqueo pesimista), actualiza el hash BCrypt y revoca todos los refresh tokens activos y el resto de tokens de recuperación del usuario; responde `204`. Token ausente, caducado o ya usado → `400` `error.invalid.password.reset` es/en. En perfil `prod` el arranque exige `PASSWORD_RESET_MODE=smtp`, `SPRING_MAIL_HOST` y `PASSWORD_RESET_FROM` real (`ProductionConfigValidator`). En desarrollo con Docker Compose se añade Mailpit (`http://localhost:8025`, SMTP en `mailpit:1025`) para ver los correos sin credenciales externas; el sender de log solo está permitido fuera de `prod`.
 
 ### Hogares
 | Método | Ruta | Descripción |

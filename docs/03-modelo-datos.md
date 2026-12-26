@@ -15,12 +15,15 @@
 | `users` | email (único, en minúsculas), password_hash, display_name, locale (es/en), created_at |
 | `user_dietary_profile` | user_id (PK/FK), diet_type (sin CHECK; valores admitidos pendientes), allergies (TEXT[]), created_at, updated_at |
 | `refresh_tokens` | user_id, token_hash (SHA-256, nunca en claro), expires_at, revoked, created_at |
+| `password_reset_tokens` | id (servidor), user_id (FK en cascada), token_hash (SHA-256 único, V12), expires_at, used_at, created_at; índice `(user_id, expires_at)` |
 | `device_tokens` | id, user_id, fcm_token (≤512), last_seen, created_at; único `(user_id, fcm_token)`; endpoints en 3c |
 | `households` | name, currency (por defecto `EUR`), timezone (por defecto `Europe/Madrid`), created_at, updated_at |
 | `household_members` | household_id, user_id (PK compuesta), role (ADMIN/MEMBER), joined_at |
 | `household_invitations` | household_id, code (10 caracteres, único, mayúsculas), expires_at (7 días por defecto), created_by, used_at, used_by, created_at |
 
 Las alergias se guardan por usuario. Al descartarse las recetas en la Fase 6, ni las alergias ni `diet_type` se usan para filtrar recomendaciones; `diet_type` sigue admitiendo `NULL` y sin CHECK porque sus valores permanecen sin definir.
+
+**Recuperación de contraseña (tramo 9b, `V12__password_reset_tokens.sql`):** `password_reset_tokens` guarda solo el hash SHA-256 del token aleatorio (nunca el token en claro), `expires_at` (TTL configurable, 30 min por defecto), `used_at` para impedir reutilización y FK `ON DELETE CASCADE` con `users`. Al solicitar un nuevo enlace se marcan como usados los tokens anteriores no usados del usuario; al restablecer se consume el token con bloqueo pesimista, se marca como usado el resto de tokens no usados y se revocan los `refresh_tokens` activos. El modelo no viaja en la sincronización de hogares ni tiene migración Drizzle en la app. Rate limiting (desde 9b) es estado en memoria Caffeine por instancia, sin tabla.
 
 ## Catálogo global (solo lectura, sincronizado a la app)
 | Tabla | Campos principales |

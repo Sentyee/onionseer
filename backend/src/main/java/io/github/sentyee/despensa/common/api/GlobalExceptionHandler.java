@@ -12,6 +12,7 @@ import io.github.sentyee.despensa.common.domain.InvalidCredentialsException;
 import io.github.sentyee.despensa.common.domain.InvalidInventoryDataException;
 import io.github.sentyee.despensa.common.domain.InvalidInvitationException;
 import io.github.sentyee.despensa.common.domain.InvalidNutritionPeriodException;
+import io.github.sentyee.despensa.common.domain.InvalidPasswordResetException;
 import io.github.sentyee.despensa.common.domain.InvalidPriceMonthException;
 import io.github.sentyee.despensa.common.domain.InvalidPriceRangeException;
 import io.github.sentyee.despensa.common.domain.InvalidReceiptDataException;
@@ -76,6 +77,11 @@ public class GlobalExceptionHandler {
             ? "error.invalid.refresh.token"
             : "error.invalid.credentials";
     return problem(HttpStatus.UNAUTHORIZED, code, locale);
+  }
+
+  @ExceptionHandler(InvalidPasswordResetException.class)
+  ProblemDetail handleInvalidPasswordReset(Locale locale) {
+    return problem(HttpStatus.BAD_REQUEST, "error.invalid.password.reset", locale);
   }
 
   @ExceptionHandler(ForbiddenOperationException.class)
@@ -221,6 +227,7 @@ public class GlobalExceptionHandler {
     ProblemDetail detail = ProblemDetail.forStatus(status);
     detail.setTitle(status.getReasonPhrase());
     detail.setDetail(messageSource.getMessage(code, null, code, locale));
+    detail.setProperty("code", code);
     return detail;
   }
 
