@@ -1,6 +1,6 @@
-# ADR 0004 — Expo con development build
+# ADR 0004 — Expo with a development build
 
-- **Estado:** aceptado (Fase 0)
-- **Contexto:** las notificaciones push requieren código nativo. Se compila con EAS y las pruebas de la app se hacen en el emulador Android; las pruebas en móvil físico se reservan para el final del desarrollo, cuando sean necesarias.
-- **Decisión:** development build propio desde la Fase 0, compilado con EAS en la nube; Expo Go queda descartado.
-- **Consecuencias:** una sola compilación inicial con `expo-dev-client`; se recompila solo al añadir una librería nativa o cambiar la configuración de la app.
+- **Status:** Accepted
+- **Context:** push notifications, camera, OCR and SQLite require native code; Expo Go does not include the required native modules.
+- **Decision:** use Expo with a project-specific development build compiled in the cloud with EAS. Use EAS profiles `development` (dev client), `preview` (release APK for testing) and `production` (release AAB).
+- **Consequences:** no Expo Go; a new development build is only needed when native dependencies or native configuration change. Production builds keep `usesCleartextTraffic=false` and use HTTPS; the `preview` profile alone may opt into local HTTP via `PREVIEW_ALLOW_CLEARTEXT=1` for emulator smoke tests.

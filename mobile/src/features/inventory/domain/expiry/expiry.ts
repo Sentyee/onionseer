@@ -165,7 +165,7 @@ const MISSING_TIMESTAMP: ExpiryCalculation = {
 
 /**
  * Calcula la caducidad que corresponde a la situación actual del lote según
- * `docs/04-caducidad.md`. Devuelve `missing` si falta una regla o el instante
+ * `docs/03-data-model.md#expiry-calculation`. Devuelve `missing` si falta una regla o el instante
  * necesario (filas antiguas abiertas/descongeladas sin timestamp): en ese caso
  * la UI pide fecha manual y nunca se inventa un valor.
  */

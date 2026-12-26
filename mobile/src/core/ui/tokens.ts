@@ -7,7 +7,7 @@ export const fontFamilies = {
   extraBold: 'Figtree-ExtraBold',
 } as const;
 
-/** Colores semánticos de la identidad visual (ver docs/10-estilo-visual.md). */
+/** Semantic colors of the visual identity (see docs/06-ui-guidelines.md). */
 export interface AppTokens {
   background: string;
   surface: string;

@@ -17,7 +17,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # Bandeja SMTP local de desarrollo para ver los correos de recuperación de contraseña.
+  # Local SMTP inbox for development, used to inspect password-reset emails.
   mailpit:
     image: axllent/mailpit:v1.35.1
     container_name: onionseer-mailpit
@@ -39,8 +39,8 @@ services:
       DB_USER: ${DB_USER:-onionseer}
       DB_PASSWORD: ${DB_PASSWORD:-onionseer}
       SERVER_PORT: 8080
-      # Opcional: proveedor de códigos de barras (Open Food Facts v3).
-      # El User-Agent con contacto real debe configurarse en producción; el valor por defecto es de desarrollo.
+      # Optional: barcode provider (Open Food Facts v3).
+      # A User-Agent with real contact details must be configured in production; the default is development-only.
       OPENFOODFACTS_BASE_URL: ${OPENFOODFACTS_BASE_URL:-https://world.openfoodfacts.org}
       OPENFOODFACTS_USER_AGENT: ${OPENFOODFACTS_USER_AGENT:-Onionseer/0.6 (dev@onionseer.example)}
       OPENFOODFACTS_CONNECT_TIMEOUT: ${OPENFOODFACTS_CONNECT_TIMEOUT:-2s}
@@ -48,19 +48,19 @@ services:
       BARCODES_CACHE_POSITIVE_TTL: ${BARCODES_CACHE_POSITIVE_TTL:-24h}
       BARCODES_CACHE_NEGATIVE_TTL: ${BARCODES_CACHE_NEGATIVE_TTL:-1h}
       BARCODES_CACHE_MAX_SIZE: ${BARCODES_CACHE_MAX_SIZE:-10000}
-      # Opcional: si faltan, el backend usa NoopPushSender fuera del perfil prod.
+      # Optional: if missing, the backend uses NoopPushSender outside the prod profile.
       NOTIFICATIONS_PUSH_MODE: ${NOTIFICATIONS_PUSH_MODE:-auto}
       FIREBASE_CREDENTIALS_PATH: ${FIREBASE_CREDENTIALS_PATH:-}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
       FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
       FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-}
-      # Recuperación de contraseña (desarrollo): Mailpit captura los correos en http://localhost:8025.
+      # Password recovery (development): Mailpit captures emails at http://localhost:8025.
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}
       PASSWORD_RESET_MODE: ${PASSWORD_RESET_MODE:-smtp}
       PASSWORD_RESET_FROM: ${PASSWORD_RESET_FROM:-no-reply@onionseer.local}
       PASSWORD_RESET_TTL_MINUTES: ${PASSWORD_RESET_TTL_MINUTES:-30}
-      # Rate limiting en memoria (valores por defecto en application.yml).
+      # In-memory rate limiting (defaults are in application.yml).
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       RATE_LIMIT_TRUST_FORWARDED_FOR: ${RATE_LIMIT_TRUST_FORWARDED_FOR:-false}
     ports:
