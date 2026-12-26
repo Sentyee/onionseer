@@ -4,7 +4,7 @@ El MVP son las fases 0 a 4 más una versión reducida de la 9. Las fases 7 y 8 s
 
 Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 
-**Estado:** Fases 0–8 completadas (7 y 8 opcionales; 8 cerrada con `v0.9`). Fase 9 en curso: **9a–9d completados**; siguiente 9e (plan en `docs/14-fase-9-tramos.md`).
+**Estado:** Fases 0–8 completadas (7 y 8 opcionales; 8 cerrada con `v0.9`). Fase 9 en curso: **9a–9e completados**; siguiente 9f (plan en `docs/14-fase-9-tramos.md`).
 
 | Fase | Contenido | Tamaño | MVP | Estado |
 |---|---|---|---|---|
@@ -17,7 +17,7 @@ Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un de
 | 6 | Dieta equilibrada | M | | Completada (6a–6d) |
 | 7 | Escaneo de tickets | L | Opcional | Completada (7a–7d; `v0.8`) |
 | 8 | Historial y comparador de precios | M | Opcional | Completada (8a–8c; `v0.9`) |
-| 9 | Pulido, estadísticas y presentación | M | Sí | En curso (9a–9d completados; 9e–9g pendientes) |
+| 9 | Pulido, estadísticas y presentación | M | Sí | En curso (9a–9e completados; 9f–9g pendientes) |
 
 ## Fase 0 — Preparación
 Monorepo, docker-compose con PostgreSQL, proyecto Firebase, esqueleto del backend, esqueleto Expo con TypeScript estricto, cuenta y configuración de EAS, primer development build instalado en el dispositivo Android de pruebas, CI funcionando con un test vacío en ambos proyectos.
@@ -76,5 +76,6 @@ Observaciones al confirmar tickets, normalización por kg/litro/unidad, comparat
 Estadísticas de desperdicio, estados vacíos y de error, modo oscuro, accesibilidad, build de producción con EAS, README, ADRs y revisión de seguridad (incluye rate limiting en `/auth/*`, recuperación de contraseña si se decide y evitar secretos JWT de desarrollo en producción).
 **Plan definitivo y tramos (9a–9g):** `docs/14-fase-9-tramos.md`.
 **9a completada (backend):** Spring Boot 4.1.4, springdoc 3.2.0, Jackson 3 y Testcontainers 2.0.5; `application-prod.yml` con `ProductionConfigValidator` fail-fast (JWT/BD/FCM/User-Agent/SMTP), Swagger y actuator no esencial deshabilitados en `prod`; 404 uniforme para rutas inexistentes; backend con **190 tests** en `mvn verify` (10 nuevos) y app sin cambios (460 tests en 43 suites).
-**9d completada (backend):** módulo `stats` con `WasteStatsCalculator` puro, `WasteController` (`GET /households/{hid}/stats/waste?from=&to=`), `WasteStatsService` (rango por defecto mes natural del hogar, máximo 366 días, 400 `error.invalid.stats.range` es/en, hogar ajeno 404), puertos `WasteInventoryPort`/`WastePricePort` implementados en `inventory`/`prices`, regla ArchUnit y 7 tests nuevos (4 unitarios, 2 de integración, 1 ArchUnit); backend con **220 tests** en `mvn verify` (Spotless verde), sin migración nueva y app sin cambios (**490 tests en 46 suites**). Próximo tramo: 9e (dominio/local de estadísticas en la app).
+**9d completada (backend):** módulo `stats` con `WasteStatsCalculator` puro, `WasteController` (`GET /households/{hid}/stats/waste?from=&to=`), `WasteStatsService` (rango por defecto mes natural del hogar, máximo 366 días, 400 `error.invalid.stats.range` es/en, hogar ajeno 404), puertos `WasteInventoryPort`/`WastePricePort` implementados en `inventory`/`prices`, regla ArchUnit y 7 tests nuevos (4 unitarios, 2 de integración, 1 ArchUnit); backend con **220 tests** en `mvn verify` (Spotless verde), sin migración nueva y app sin cambios (**490 tests en 46 suites**).
+**9e completada (app):** dominio puro `features/stats/domain` (`types.ts`, `calendar.ts` con mes/rango/366 días en zona del hogar reutilizando `prices`, `calculator.ts` espejo de `WasteStatsCalculator` con milésimas/céntimos/`BigInt`/`HALF_UP` y `computeWasteStats` sobre instantánea local reutilizando observaciones de `prices`) y repositorio de solo lectura `features/stats/data/statsLocalRepository.ts` (tickets `CONFIRMED`, movimientos `CONSUME`/`DISCARD`, lotes/productos incluidos borrados, sin migración Drizzle ni cambios nativos) registrado en `services.ts`; 11 tests nuevos (7 de dominio/paridad y 4 de repositorio con SQLite real), app con **501 tests en 48 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`), backend sin cambios (**220 tests**). Próximo tramo: 9f (pantalla `/stats`, pulido y revisión visual).
 **Hecho cuando:** una persona externa puede clonar el repo, levantarlo con el README y entender el proyecto en cinco minutos.
