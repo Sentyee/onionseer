@@ -139,6 +139,17 @@ export interface PriceComparisonResult {
   groups: PriceComparisonGroup[];
 }
 
+export interface PriceProductSummary {
+  productId: string;
+  productName: string;
+  foodGroup: PriceFoodGroup;
+  latestObservedOn: string;
+  latestNormalizedPriceScaled4: bigint;
+  latestUnitPriceCents: number;
+  latestBaseUnit: PriceBaseUnit;
+  observationCount: number;
+}
+
 export interface PriceSpendingStore {
   storeId: string;
   storeName: string;

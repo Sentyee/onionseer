@@ -55,6 +55,8 @@ import { createSqliteNutritionTargetsRepository } from '@/src/features/nutrition
 import { NutritionTargetsService } from '@/src/features/nutrition/data/nutritionTargetsService';
 import type { NutritionLocalRepository } from '@/src/features/nutrition/domain/nutritionLocalRepository';
 import type { NutritionTargetsRepository } from '@/src/features/nutrition/domain/nutritionTargetsRepository';
+import { createSqlitePricesLocalRepository } from '@/src/features/prices/data/pricesLocalRepository';
+import type { PricesLocalRepository } from '@/src/features/prices/domain/pricesLocalRepository';
 
 /**
  * Raíz de composición: crea una sola instancia de los servicios de red.
@@ -81,6 +83,7 @@ let nutritionApi: NutritionApi | null = null;
 let nutritionTargetsRepository: NutritionTargetsRepository | null = null;
 let nutritionTargetsService: NutritionTargetsService | null = null;
 let nutritionLocalRepository: NutritionLocalRepository | null = null;
+let pricesLocalRepository: PricesLocalRepository | null = null;
 let notificationPreferencesApi: NotificationPreferencesApi | null = null;
 let deviceTokenApi: DeviceTokenApi | null = null;
 let pushDeviceClient: PushDeviceClient | null = null;
@@ -246,6 +249,14 @@ export function getNutritionLocalRepository(): NutritionLocalRepository {
   return nutritionLocalRepository;
 }
 
+/** Lectura local (SQLite) de tickets confirmados para precios; nunca escribe. */
+export function getPricesLocalRepository(): PricesLocalRepository {
+  if (!pricesLocalRepository) {
+    pricesLocalRepository = createSqlitePricesLocalRepository(getDatabase());
+  }
+  return pricesLocalRepository;
+}
+
 export function getNotificationPreferencesApi(): NotificationPreferencesApi {
   if (!notificationPreferencesApi) {
     notificationPreferencesApi = createNotificationPreferencesApi(getApiClient());
@@ -363,6 +374,7 @@ export function resetServicesForTests(): void {
   nutritionTargetsRepository = null;
   nutritionTargetsService = null;
   nutritionLocalRepository = null;
+  pricesLocalRepository = null;
   notificationPreferencesApi = null;
   deviceTokenApi = null;
   pushDeviceClient = null;

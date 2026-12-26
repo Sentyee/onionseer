@@ -6,6 +6,10 @@ function isEnglish(language: string): boolean {
   return language.toLowerCase().startsWith('en');
 }
 
+function localeFor(language: string): string {
+  return isEnglish(language) ? 'en-US' : 'es-ES';
+}
+
 function decimalSeparator(language: string): string {
   return isEnglish(language) ? '.' : ',';
 }
@@ -61,6 +65,34 @@ export function formatNormalizedPrice(
 
 export function priceGroupLabelKey(group: PriceFoodGroup): string {
   return `prices.groups.${group}`;
+}
+
+function civilDate(date: string): Date {
+  return new Date(`${date}T00:00:00.000Z`);
+}
+
+/** Fecha civil localizada YYYY-MM-DD (p. ej. "2 dic 2025" en es, "Dec 2, 2025" en en). */
+export function formatPriceDay(date: string, language: string): string {
+  const formatter = new Intl.DateTimeFormat(localeFor(language), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return formatter.format(civilDate(date));
+}
+
+/** Mes YYYY-MM localizado y con inicial mayúscula ("Diciembre de 2026", "December 2026"). */
+export function formatPriceMonth(month: string, language: string): string {
+  const year = Number(month.slice(0, 4));
+  const monthNumber = Number(month.slice(5, 7));
+  const formatter = new Intl.DateTimeFormat(localeFor(language), {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  const text = formatter.format(new Date(Date.UTC(year, monthNumber - 1, 1)));
+  return text.length > 0 ? `${text[0].toUpperCase()}${text.slice(1)}` : text;
 }
 
 /** Estado textual de una tienda dentro de un grupo de unidad base. */

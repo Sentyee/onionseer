@@ -494,13 +494,22 @@ export default function ShoppingScreen() {
           title={t('shopping.title')}
           subtitle={t('shopping.subtitle', { household: household.name })}
           actions={
-            <IconButton
-              testID="shopping-back"
-              icon="arrow-left"
-              iconColor={theme.tokens.onPrimary}
-              accessibilityLabel={t('shopping.back')}
-              onPress={() => router.back()}
-            />
+            <>
+              <IconButton
+                testID="shopping-prices"
+                icon="chart-line"
+                iconColor={theme.tokens.onPrimary}
+                accessibilityLabel={t('prices.openFromShopping')}
+                onPress={() => router.push('/prices')}
+              />
+              <IconButton
+                testID="shopping-back"
+                icon="arrow-left"
+                iconColor={theme.tokens.onPrimary}
+                accessibilityLabel={t('shopping.back')}
+                onPress={() => router.back()}
+              />
+            </>
           }
         >
           {!isOnline ? (

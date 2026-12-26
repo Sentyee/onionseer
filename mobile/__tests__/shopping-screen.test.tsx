@@ -199,6 +199,9 @@ describe('ShoppingScreen', () => {
     await fireEvent.press(getByTestId('shopping-back'));
     expect(mockBack).toHaveBeenCalled();
 
+    await fireEvent.press(getByTestId('shopping-prices'));
+    expect(mockPush).toHaveBeenCalledWith('/prices');
+
     await fireEvent.press(getByTestId('shopping-refresh'));
     expect(mockStore.listShoppingItems(HOUSEHOLD.id)).toHaveLength(1);
     const generated = mockStore.listShoppingItems(HOUSEHOLD.id)[0];

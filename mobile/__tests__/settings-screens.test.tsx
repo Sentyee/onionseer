@@ -87,6 +87,12 @@ describe('SettingsScreen', () => {
     await fireEvent.press(getByTestId('settings-notifications'));
     expect(mockPush).toHaveBeenCalledWith('/notifications');
 
+    await fireEvent.press(getByTestId('settings-receipts'));
+    expect(mockPush).toHaveBeenCalledWith('/receipts');
+
+    await fireEvent.press(getByTestId('settings-prices'));
+    expect(mockPush).toHaveBeenCalledWith('/prices');
+
     await fireEvent.press(getByTestId('settings-licenses'));
     expect(mockPush).toHaveBeenCalledWith('/licenses');
 

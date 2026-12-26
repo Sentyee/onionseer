@@ -1,4 +1,4 @@
-import { isFoodGroup } from '@/src/features/catalog/domain/catalog';
+import { isFoodGroup, normalizeSearchText } from '@/src/features/catalog/domain/catalog';
 import {
   isValidPriceDate,
   priceMonthBounds,
@@ -22,6 +22,7 @@ import {
   type PriceObservation,
   type PriceProductInfo,
   type PriceProductRecord,
+  type PriceProductSummary,
   type PriceRangeOptions,
   type PriceReceiptRecord,
   type PriceSpendingGroup,
@@ -213,6 +214,74 @@ function filterObservationsForProduct(
     }
     return true;
   });
+}
+
+/**
+ * Productos del hogar con al menos una observación confirmada. La fecha y el
+ * precio "último" siguen el mismo desempate que el comparador. Orden
+ * alfabético por nombre normalizado y, en empate, por id.
+ */
+export function listPricedProducts(snapshot: PricesLocalSnapshot): PriceProductSummary[] {
+  const { products, foods } = buildHouseholdMaps(snapshot);
+  const observations = buildPriceObservations(snapshot);
+  const grouped = new Map<string, PriceObservation[]>();
+  for (const observation of observations) {
+    const list = grouped.get(observation.productId);
+    if (list) {
+      list.push(observation);
+    } else {
+      grouped.set(observation.productId, [observation]);
+    }
+  }
+
+  const summaries: PriceProductSummary[] = [];
+  for (const [productId, productObservations] of grouped) {
+    const product = products.get(productId);
+    if (!product) {
+      continue;
+    }
+    let latest = productObservations[0];
+    for (const observation of productObservations) {
+      if (
+        observation.observedOn > latest.observedOn ||
+        (observation.observedOn === latest.observedOn &&
+          comparePriceIds(observation.receiptLineId, latest.receiptLineId) < 0)
+      ) {
+        latest = observation;
+      }
+    }
+    summaries.push({
+      productId,
+      productName: product.name,
+      foodGroup: resolveProductFoodGroup(product, foods),
+      latestObservedOn: latest.observedOn,
+      latestNormalizedPriceScaled4: latest.normalizedPriceScaled4,
+      latestUnitPriceCents: latest.unitPriceCents,
+      latestBaseUnit: latest.baseUnit,
+      observationCount: productObservations.length,
+    });
+  }
+
+  return summaries.sort((left, right) => {
+    const leftName = normalizeSearchText(left.productName);
+    const rightName = normalizeSearchText(right.productName);
+    if (leftName !== rightName) {
+      return leftName < rightName ? -1 : 1;
+    }
+    return comparePriceIds(left.productId, right.productId);
+  });
+}
+
+/** Filtra la lista de productos con precios por nombre normalizado (es/en). */
+export function filterPricedProducts(
+  products: readonly PriceProductSummary[],
+  query: string,
+): PriceProductSummary[] {
+  const needle = normalizeSearchText(query);
+  if (needle.length === 0) {
+    return [...products];
+  }
+  return products.filter((product) => normalizeSearchText(product.productName).includes(needle));
 }
 
 export function computePriceHistory(

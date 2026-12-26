@@ -7,12 +7,15 @@ import {
   priceMonthBounds,
   resolvePriceMonth,
   resolvePriceRange,
+  shiftPriceMonth,
 } from '@/src/features/prices/domain/calendar';
 import { es } from '@/src/core/i18n/locales/es';
 import { en } from '@/src/core/i18n/locales/en';
 import {
   formatNormalizedPrice,
   formatPriceCents,
+  formatPriceDay,
+  formatPriceMonth,
   priceBaseUnitLabel,
   priceComparisonRank,
   priceComparisonRankLabelKey,
@@ -24,6 +27,8 @@ import {
   computeMonthlySpending,
   computePriceComparison,
   computePriceHistory,
+  filterPricedProducts,
+  listPricedProducts,
   resolvePriceProductInfo,
 } from '@/src/features/prices/domain/insights';
 import { normalizePriceLine } from '@/src/features/prices/domain/normalization';
@@ -861,6 +866,93 @@ describe('construcción local, resolución de grupo y exclusiones', () => {
 
     expect(computePriceHistory(snapshot, OTHER_PRODUCT)).toBeNull();
     expect(computePriceHistory({ ...snapshot, products: [] }, PRODUCT_ID)).toBeNull();
+  });
+
+  it('lista productos con precios, resuelve último precio y busca sin acentos', () => {
+    const snapshot = snapshotFromSpecs(
+      [
+        {
+          lineId: LINE_1,
+          productId: PRODUCT_ID,
+          storeId: STORE_1,
+          observedOn: '2025-10-02',
+          unit: 'L',
+          quantityMilli: 1000,
+          totalPriceCents: 120,
+          unitPriceCents: 120,
+        },
+        {
+          lineId: LINE_2,
+          productId: PRODUCT_ID,
+          storeId: STORE_1,
+          observedOn: '2025-10-02',
+          unit: 'L',
+          quantityMilli: 1000,
+          totalPriceCents: 130,
+          unitPriceCents: 130,
+        },
+        {
+          lineId: LINE_3,
+          productId: OTHER_PRODUCT,
+          storeId: STORE_2,
+          observedOn: '2025-10-03',
+          unit: 'UNIT',
+          quantityMilli: 1000,
+          totalPriceCents: 180,
+          unitPriceCents: 180,
+        },
+      ],
+      {
+        products: [
+          product(PRODUCT_ID, 'Leche entera', 'LACTEO'),
+          product(OTHER_PRODUCT, 'Pan', 'CEREAL', null, {
+            deletedAt: '2026-01-01T00:00:00.000Z',
+          }),
+          product(THIRD_PRODUCT, 'Sin compras', 'FRUTA'),
+        ],
+      },
+    );
+
+    const products = listPricedProducts(snapshot);
+    expect(products.map((item) => item.productName)).toEqual(['Leche entera', 'Pan']);
+    expect(products[0]).toMatchObject({
+      productId: PRODUCT_ID,
+      foodGroup: 'LACTEO',
+      latestObservedOn: '2025-10-02',
+      latestNormalizedPriceScaled4: 12_000n,
+      latestUnitPriceCents: 120,
+      latestBaseUnit: 'L',
+      observationCount: 2,
+    });
+    expect(products[1]).toMatchObject({
+      productId: OTHER_PRODUCT,
+      foodGroup: 'CEREAL',
+      latestObservedOn: '2025-10-03',
+      latestNormalizedPriceScaled4: 18_000n,
+      latestBaseUnit: 'UNIT',
+      observationCount: 1,
+    });
+
+    expect(filterPricedProducts(products, 'leche').map((item) => item.productId)).toEqual([
+      PRODUCT_ID,
+    ]);
+    expect(filterPricedProducts(products, ' PAN ').map((item) => item.productId)).toEqual([
+      OTHER_PRODUCT,
+    ]);
+    expect(filterPricedProducts(products, '')).toHaveLength(2);
+    expect(filterPricedProducts(products, 'inexistente')).toEqual([]);
+  });
+
+  it('desplaza meses y formatea día/mes localizados es/en', () => {
+    expect(shiftPriceMonth('2025-01', -1)).toBe('2024-12');
+    expect(shiftPriceMonth('2025-12', 1)).toBe('2026-01');
+    expect(shiftPriceMonth('2024-02', 0)).toBe('2024-02');
+    expect(() => shiftPriceMonth('2025-13', 1)).toThrow(InvalidPriceMonthError);
+
+    expect(formatPriceDay('2025-10-03', 'es')).toBe('3 oct 2025');
+    expect(formatPriceDay('2025-10-03', 'en')).toBe('Oct 3, 2025');
+    expect(formatPriceMonth('2025-10', 'es')).toBe('Octubre de 2025');
+    expect(formatPriceMonth('2025-10', 'en')).toBe('October 2025');
   });
 
   it('resuelve el grupo por catálogo, luego producto y luego SIN_CLASIFICAR, incluso borrado', () => {

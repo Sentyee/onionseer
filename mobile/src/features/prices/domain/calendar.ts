@@ -157,3 +157,20 @@ export function priceMonthBounds(month: string): { from: string; to: string } {
     to: `${match[1]}-${match[2]}-${lastDay}`,
   };
 }
+
+/** Desplaza un mes `YYYY-MM` un número entero de meses (hacia atrás si es negativo). */
+export function shiftPriceMonth(month: string, deltaMonths: number): string {
+  const bounds = priceMonthBounds(month);
+  if (!Number.isInteger(deltaMonths)) {
+    throw new InvalidPriceMonthError();
+  }
+  const year = Number(bounds.from.slice(0, 4));
+  const monthNumber = Number(bounds.from.slice(5, 7));
+  const total = year * 12 + (monthNumber - 1) + deltaMonths;
+  const nextYear = Math.floor(total / 12);
+  const nextMonth = total - nextYear * 12 + 1;
+  if (nextYear < 0 || nextYear > 9999) {
+    throw new InvalidPriceMonthError();
+  }
+  return `${String(nextYear).padStart(4, '0')}-${String(nextMonth).padStart(2, '0')}`;
+}

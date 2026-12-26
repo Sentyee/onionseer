@@ -42,6 +42,8 @@ Para la consulta de códigos de barras, el backend llama a la API v3 de **Open F
 
 El OCR local de tickets (Fase 7) usa [`rn-mlkit-ocr`](https://github.com/ahmeterenodaci/rn-mlkit-ocr) (MIT License, Copyright 2025 ahmeterenodaci) sobre Google ML Kit Text Recognition. El texto de la licencia MIT se incluye en `mobile/assets/licenses/` y en Ajustes → Licencias. Las imágenes de tickets de prueba se quedan solo en local y nunca se versionan en el repositorio. El backend interpreta el texto con parsers propios (Mercadona, Lidl y Carrefour, más genérico de respaldo), exige revisión antes de confirmar y registra observaciones de precio normalizadas solo al confirmar. La app confirma offline-first: crea los lotes en una transacción SQLite local con UUID de cliente, encola el envío sin red y lo reintenta al recuperar conexión sin duplicar productos, lotes, movimientos ni observaciones.
 
+El historial y comparador de precios (Fase 8) usa solo los tickets confirmados del propio hogar: la app calcula offline desde SQLite el gasto mensual por tienda y grupo, el comparador por unidad base (kg/L/ud) y el historial en `/prices` y `/prices/[productId]` (accesibles desde Compra y Ajustes), refrescando la caché de tickets con `ReceiptService.refreshCache` cuando hay red; el backend replica los mismos cálculos en `GET /api/v1/households/{hid}/prices/...` para paridad de API.
+
 ## Calidad
 
 ```powershell

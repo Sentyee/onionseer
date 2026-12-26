@@ -2,7 +2,7 @@
 
 > Define la identidad visual definitiva de Onionseer a partir del mockup de tres pantallas (claro y oscuro) y del logo aportados por el proyecto. Las diferencias funcionales con el mockup se resuelven siempre a favor de la app cuando suponen un cambio grande; el mockup manda en identidad visual y en mejoras de presentación acordadas.
 >
-> Estado: identidad visual definida e implementada en las pantallas actuales (auth, hogares, inventario, lotes, escáner, productos, compra, dieta, notificaciones, Ajustes y Licencias), con barra inferior de 4 pestañas activa (Inventario · Compra · Dieta · Ajustes). **No se ha generado ningún development build nuevo**: los cambios de icono, splash y carga de fuente se incluirán en el siguiente build que ya haga falta por una funcionalidad nativa.
+> Estado: identidad visual definida e implementada en las pantallas actuales (auth, hogares, inventario, lotes, escáner, productos, compra, dieta, notificaciones, tickets, precios, Ajustes y Licencias), con barra inferior de 4 pestañas activa (Inventario · Compra · Dieta · Ajustes). **No se ha generado ningún development build nuevo**: los cambios de icono, splash y carga de fuente se incluirán en el siguiente build que ya haga falta por una funcionalidad nativa.
 
 ## 1. Principios
 
@@ -203,7 +203,7 @@ Fondo `surface`, pestañas flexibles de `minHeight: 48`. Activa: `accentSoft` / 
 - **Compra** mantiene el flujo actual de comprar ítem a ítem: el check abre el formulario de compra (ubicación, cantidad y caducidad). No hay carrito ni compra en lote. Se agrupa visualmente por origen (automáticos / manuales) y se conserva el histórico comprado.
 - **Ajustes** (pantalla futura, obligatoria antes de activar la nav): hogar actual y cambio de hogar, miembros e invitaciones, notificaciones, dieta/alergias, idioma y tema, cuenta, cerrar sesión y Acerca de/Licencias. Hasta que exista, se mantiene la navegación actual.
 - En Fase 6, **Dieta** será la cuarta pestaña; el análisis por grupos y las sugerencias de compra viven en esa pantalla (y la compra reutiliza la pantalla Compra). El desperdicio queda para la Fase 9.
-- En Fase 7–8 (opcionales), tickets y precios irán dentro de Compra/Análisis, no como pestañas nuevas.
+- En Fase 7–8 (opcionales), tickets y precios viven dentro de Compra/Análisis, no como pestañas nuevas: los tickets se abren desde Inventario y Ajustes; los precios (`/prices` y `/prices/[productId]`) desde el icono de la cabecera de Compra y la fila de Ajustes.
 
 ### 7.2 Mapa de pantallas actuales
 
@@ -215,6 +215,8 @@ Fondo `surface`, pestañas flexibles de `minHeight: 48`. Activa: `accentSoft` / 
 | `/item/new`, `/item/[id]` | Lote | Formulario completo real con todos sus campos; cabecera indica ubicación; acciones de edición como filas/botones |
 | `/scan` | Escáner | Fondo oscuro para el visor, permisos/estados en tarjetas, CTA primario/acento |
 | `/receipts`, `/receipts/scan`, `/receipts/[id]` | Tickets | Lista offline con estados y borrado; captura con cámara/galería y OCR local; revisión obligatoria editable y estados de confirmación pendiente/confirmado/error con reintento visible |
+| `/prices` | Precios | Gasto mensual en tarjeta destacada con selector de mes, barras simples accesibles por tienda y grupo, nota de líneas confirmadas, buscador y lista de productos con último precio; estados vacío/carga/error/offline y refresco manual |
+| `/prices/[productId]` | Detalle de precio | Comparador por unidad base en tarjetas por tienda con precio último/medio, observaciones, fecha y badge textual `Más barata`/`Más cara`/`Solo una tienda`, e historial descendente con precio normalizado/unitario |
 | `/products` | Productos | Lista de tarjetas y formulario integrado con la misma tipografía y chips |
 | `/shopping` | Compra | Filas con check, badges Auto/Manual/Listo, formularios integrados; sin carrito |
 | `/nutrition` | Dieta | Panel semanal por grupos con barras accesibles, calendario de 5 semanas, avisos de despensa, sugerencias de compra (añadir sin duplicados con `DIET_SUGGESTION`) y detalle buscable de alimentos; offline-first |
@@ -223,10 +225,11 @@ Fondo `surface`, pestañas flexibles de `minHeight: 48`. Activa: `accentSoft` / 
 ### 7.3 Pantallas previstas (para mantener coherencia)
 
 - Fase 6 (tramo 6d completado): Dieta equilibrada (`/nutrition`) con panel semanal por grupos, avisos de despensa, detalle local buscable de alimentos y sugerencias de compra que se añaden a la lista con `DIET_SUGGESTION` (reutilizando pendientes por producto/nombre normalizado y pasando a `MANUAL` al editarse).
-- Fase 7 completada (tramos 7a–7d): captura y revisión de ticket (`/receipts`, `/receipts/scan`, `/receipts/[id]`), OCR local, confirmación offline-first con lotes y observaciones; la Fase 8 (opcional) añadirá historial, comparador de precios y gasto mensual.
+- Fase 7 completada (tramos 7a–7d): captura y revisión de ticket (`/receipts`, `/receipts/scan`, `/receipts/[id]`), OCR local, confirmación offline-first con lotes y observaciones.
+- Fase 8 completada (tramos 8a–8c, cierre `v0.9`): precios (`/prices`, `/prices/[productId]`) con gasto mensual, comparador por tienda en la misma unidad base, historial y modo offline-first desde SQLite; accesos desde Compra y Ajustes sin añadir pestañas.
 - Fase 9: desperdicio, ajustes/cuenta, recuperación de contraseña si se decide, licencias.
 - Huecos a decidir en su fase: miembros e invitaciones del hogar (backend ya listo) y perfil de usuario.
-- Las pantallas futuras usan los mismos tokens y componentes; los gráficos de precios/gasto/nutrición serán simples, con resumen textual y colores accesibles para daltonismo.
+- Los cálculos son barras simples con resumen textual accesible y estado textual junto al color (`Más barata`/`Más cara`/`Solo una tienda`), sin librería de gráficos; las pantallas de precios usan los mismos tokens y primitivas y objetivos táctiles de 48 dp.
 
 ## 8. Accesibilidad e internacionalización
 
@@ -254,9 +257,9 @@ Hecho (identidad visual):
 - Tokens en `mobile/src/core/ui/tokens.ts` y tema MD3 claro/oscuro en `mobile/src/core/ui/theme.ts` (incluye `useAppTheme()`).
 - Primitivas base en `mobile/src/core/ui/`: `AppText`, `AppScreen`, `HeroHeader`, `PillButton`, `SelectablePill`, `Badge`, `AppCard`, `ListRow`, `FormField`, `ExpiryCallout`, `StateViews` (`NoticeBanner`, `EmptyState`, `LoadingState`, `ErrorState`), `BottomNav` y `AppBottomNav`.
 - Pantallas actuales migradas a la nueva estructura: login/registro, hogares, inventario (agrupado en «Gasta esto primero» / «Todo en orden», acciones fijas y barra inferior), alta/edición de lote, escáner, productos, compra (sin carrito; flujo actual ítem a ítem), dieta, notificaciones y error de base de datos.
-- Pantallas nuevas: **Ajustes** (`/settings`, con hogar, accesos, cierre de sesión y entrada a licencias) y **Licencias y atribuciones** (`/licenses`, con Figtree OFL y Open Food Facts ODbL). `ScreenContainer` antiguo eliminado.
-- Tests: `theme.test.ts`, `ui-components.test.tsx`, `settings-screens.test.tsx`, `nutrition-insights.test.ts`, `nutrition-suggestions.test.ts`, `nutrition-screen.test.tsx`, `receipts-ocr.test.tsx`, `receipts-domain.test.ts`, `receipts-api.test.ts`, `receipts-service.test.ts`, `receipts-list-screen.test.tsx`, `receipts-scan-screen.test.tsx` y `receipts-review-screen.test.tsx`, además de los `testID` ajustados en las pantallas migradas. App: **429 tests en 40 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`).
+- Pantallas nuevas: **Ajustes** (`/settings`, con hogar, accesos, cierre de sesión y entrada a licencias), **Licencias y atribuciones** (`/licenses`, con Figtree OFL y Open Food Facts ODbL) y **Precios** (`/prices`, `/prices/[productId]`, con gasto mensual y comparador/historial offline-first). `ScreenContainer` antiguo eliminado.
+- Tests: `theme.test.ts`, `ui-components.test.tsx`, `settings-screens.test.tsx`, `nutrition-insights.test.ts`, `nutrition-suggestions.test.ts`, `nutrition-screen.test.tsx`, `prices-domain.test.ts`, `prices-repository.test.ts`, `prices-screen.test.tsx`, `receipts-ocr.test.tsx`, `receipts-domain.test.ts`, `receipts-api.test.ts`, `receipts-service.test.ts`, `receipts-list-screen.test.tsx`, `receipts-scan-screen.test.tsx` y `receipts-review-screen.test.tsx`, además de los `testID` ajustados en las pantallas migradas. App: **460 tests en 43 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`).
 
 Siguiente:
-- Fase 7 completada y cerrada con `v0.8`; Fase 8 (opcional) de historial/comparador pendiente; Fase 9 de pulido y presentación pendiente. El tramo 6d y la Fase 6 cerraron con `v0.7`; verificación manual en `docs/12-fase-7-tramos.md` y `docs/08-tramos-fases-2-6.md`.
+- Fase 8 completada y cerrada con `v0.9` (verificación manual en `docs/13-fase-8-tramos.md`); Fase 9 de pulido y presentación pendiente. El tramo 6d y la Fase 6 cerraron con `v0.7`; la Fase 7 con `v0.8` (verificación manual en `docs/12-fase-7-tramos.md` y `docs/08-tramos-fases-2-6.md`).
 - El development build se regenerará cuando una funcionalidad nativa nueva lo exija (en particular la prueba conjunta con `expo-camera` en el build de 5b), no solo por estos assets; incluirá icono, splash y fuente.
