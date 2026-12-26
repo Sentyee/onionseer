@@ -11,7 +11,6 @@
 |---|---|
 | <img src="docs/screenshots/inventory-light.png" width="270" alt="Inventory in light theme"> | <img src="docs/screenshots/inventory-dark.png" width="270" alt="Inventory in dark theme"> |
 
-More emulator screenshots (light and dark, no personal data) in [`docs/screenshots/`](docs/screenshots/).
 
 ## Features
 
