@@ -1,7 +1,8 @@
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, eq, inArray, ne } from 'drizzle-orm';
 
 import type { AppDatabase } from '@/src/core/database/client';
 import { appSettings, households as householdsTable } from '@/src/core/database/schema';
+import { THEME_MODE_KEY } from '@/src/core/ui/themePreference';
 import type { Household } from '@/src/features/household/domain/household';
 
 export const ACTIVE_HOUSEHOLD_KEY = 'active_household_id';
@@ -150,10 +151,14 @@ export function clearActiveHousehold(db: AppDatabase): void {
   db.delete(appSettings).where(eq(appSettings.key, ACTIVE_HOUSEHOLD_KEY)).run();
 }
 
-/** Borra los datos locales del usuario (logout o sesión caducada). El catálogo global de solo lectura se conserva. */
+/**
+ * Borra los datos locales del usuario (logout o sesión caducada). El catálogo
+ * global de solo lectura se conserva y la preferencia de apariencia del
+ * dispositivo (`theme_mode`) se mantiene; el borrado de cuenta la limpia aparte.
+ */
 export function clearLocalData(db: AppDatabase): void {
   db.transaction((tx) => {
-    tx.delete(appSettings).run();
+    tx.delete(appSettings).where(ne(appSettings.key, THEME_MODE_KEY)).run();
     // Las FK ON DELETE CASCADE limpian sync_state, productos, lotes y movimientos.
     tx.delete(householdsTable).run();
   });

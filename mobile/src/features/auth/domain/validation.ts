@@ -76,6 +76,42 @@ export function validateRegisterForm(
   return errors;
 }
 
+export interface ForgotPasswordFormValues {
+  email: string;
+}
+
+export function validateForgotPasswordForm(
+  values: ForgotPasswordFormValues,
+): FieldErrorKeys<keyof ForgotPasswordFormValues> {
+  const errors: FieldErrorKeys<keyof ForgotPasswordFormValues> = {};
+  const email = validateEmail(values.email);
+  if (email) {
+    errors.email = email;
+  }
+  return errors;
+}
+
+export interface ResetPasswordFormValues {
+  password: string;
+  confirmPassword: string;
+}
+
+export function validateResetPasswordForm(
+  values: ResetPasswordFormValues,
+): FieldErrorKeys<keyof ResetPasswordFormValues> {
+  const errors: FieldErrorKeys<keyof ResetPasswordFormValues> = {};
+  const password = validatePassword(values.password);
+  if (password) {
+    errors.password = password;
+  }
+  if (values.confirmPassword.length === 0) {
+    errors.confirmPassword = 'validation.confirmPasswordRequired';
+  } else if (values.confirmPassword !== values.password) {
+    errors.confirmPassword = 'validation.passwordMismatch';
+  }
+  return errors;
+}
+
 export function hasErrors(errors: Record<string, string | undefined>): boolean {
   return Object.values(errors).some((value) => value !== undefined);
 }

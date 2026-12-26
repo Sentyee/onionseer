@@ -61,6 +61,9 @@ describe('i18n', () => {
       'unknown',
       'receipt_text_mismatch',
       'receipt_immutable',
+      'rate_limited',
+      'invalid_password_reset',
+      'account_delete_conflict',
     ];
     for (const code of codes) {
       expect(typeof es.errors[code]).toBe('string');

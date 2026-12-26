@@ -27,6 +27,36 @@ export const es = {
     goToRegister: 'Crear una cuenta',
     haveAccount: '¿Ya tienes cuenta?',
     goToLogin: 'Inicia sesión',
+    forgotLink: '¿Has olvidado tu contraseña?',
+    forgotTitle: 'Recupera tu contraseña',
+    forgotSubtitle: 'Te enviaremos un enlace a tu correo.',
+    forgotBody:
+      'Escribe el correo de tu cuenta y te enviaremos un enlace para crear una contraseña nueva.',
+    forgotSubmit: 'Enviar enlace',
+    forgotSubmitting: 'Enviando…',
+    forgotSentTitle: 'Revisa tu correo',
+    forgotSentBody:
+      'Si existe una cuenta con ese correo, recibirás un enlace para restablecer la contraseña. Caduca en 30 minutos y solo se puede usar una vez.',
+    backToLogin: 'Volver a iniciar sesión',
+    back: 'Volver',
+    recoveryOffline:
+      'Sin conexión: necesitas internet para completar la recuperación de contraseña.',
+    resetTitle: 'Nueva contraseña',
+    resetSubtitle: 'Elige una contraseña nueva para tu cuenta.',
+    resetBody:
+      'Escribe y confirma tu contraseña nueva. Se cerrarán las sesiones abiertas en otros dispositivos.',
+    newPasswordLabel: 'Nueva contraseña',
+    confirmPasswordLabel: 'Repite la contraseña',
+    resetSubmit: 'Guardar contraseña',
+    resetSubmitting: 'Guardando…',
+    resetSuccessTitle: 'Contraseña actualizada',
+    resetSuccessBody:
+      'Ya puedes iniciar sesión con tu contraseña nueva. Las sesiones anteriores se han cerrado.',
+    resetGoToLogin: 'Ir a iniciar sesión',
+    resetInvalidLinkTitle: 'Enlace no válido',
+    resetInvalidLinkBody:
+      'Falta el código del enlace o no es válido. Solicita un enlace nuevo para restablecer la contraseña.',
+    resetRequestNewLink: 'Solicitar otro enlace',
   },
   households: {
     title: 'Tus hogares',
@@ -82,7 +112,28 @@ export const es = {
     accountSection: 'Cuenta',
     logout: 'Cerrar sesión',
     loggingOut: 'Cerrando sesión…',
-    offlineNotice: 'Sin conexión: el cambio de hogar y el cierre de sesión siguen disponibles.',
+    offlineNotice:
+      'Sin conexión: el cambio de hogar y el cierre de sesión siguen disponibles. Eliminar la cuenta requiere conexión.',
+    appearanceSection: 'Apariencia',
+    appearance: {
+      title: 'Tema',
+      body: 'Elige si la app sigue el sistema o usa siempre claro u oscuro.',
+      system: 'Sistema',
+      light: 'Claro',
+      dark: 'Oscuro',
+    },
+    deleteAccount: {
+      title: 'Eliminar cuenta',
+      body: 'Borra tu cuenta y los datos personales asociados a ella.',
+      button: 'Eliminar mi cuenta',
+      confirmTitle: '¿Eliminar tu cuenta definitivamente?',
+      confirmBody:
+        'Esta acción no se puede deshacer. Se borrarán tu cuenta, tus sesiones y los hogares personales. Si compartes un hogar, transfiere antes la administración o sal de él.',
+      confirmButton: 'Sí, eliminar mi cuenta',
+      deleting: 'Eliminando cuenta…',
+      cancel: 'Cancelar',
+      offline: 'Sin conexión no se puede eliminar la cuenta. Conéctate para continuar.',
+    },
     aboutSection: 'Acerca de',
     licenses: 'Licencias y atribuciones',
     licensesBody: 'Figtree, Open Food Facts y otros terceros',
@@ -804,12 +855,19 @@ export const es = {
       'No se pudo consultar Open Food Facts; inténtalo de nuevo o rellena los datos a mano.',
     receipt_text_mismatch: 'Ya existe un ticket con ese identificador y otro texto.',
     receipt_immutable: 'Un ticket confirmado no se puede modificar.',
+    rate_limited: 'Demasiados intentos. Espera un momento y vuelve a intentarlo.',
+    invalid_password_reset:
+      'El enlace para restablecer la contraseña no es válido, ha caducado o ya se utilizó.',
+    account_delete_conflict:
+      'No se puede eliminar la cuenta: eres el único administrador de un hogar compartido. Transfiere la administración o sal del hogar antes.',
   },
   validation: {
     emailRequired: 'Escribe tu correo electrónico.',
     emailInvalid: 'El correo electrónico no tiene un formato válido.',
     passwordRequired: 'Escribe una contraseña.',
     passwordLength: 'La contraseña debe tener entre 8 y 72 caracteres.',
+    confirmPasswordRequired: 'Repite la contraseña.',
+    passwordMismatch: 'Las contraseñas no coinciden.',
     displayNameRequired: 'Escribe tu nombre.',
     displayNameLength: 'El nombre no puede superar los 100 caracteres.',
     householdNameRequired: 'Escribe un nombre para el hogar.',

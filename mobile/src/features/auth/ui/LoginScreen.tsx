@@ -85,6 +85,16 @@ export default function LoginScreen() {
           errorText={fieldErrors.password ? t(fieldErrors.password) : null}
         />
 
+        <PillButton
+          testID="login-forgot"
+          variant="text"
+          onPress={() => router.push('/forgot-password')}
+          disabled={submitting}
+          style={styles.forgot}
+        >
+          {t('auth.forgotLink')}
+        </PillButton>
+
         {submitError ? (
           <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID="login-error">
             {t(submitError)}
@@ -116,5 +126,6 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   form: { gap: spacing.sm },
+  forgot: { alignSelf: 'flex-end' },
   footer: { alignItems: 'center', gap: spacing.xxs, marginTop: spacing.xs },
 });

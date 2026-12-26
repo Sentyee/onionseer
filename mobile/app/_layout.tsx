@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initializeI18n } from '@/src/core/i18n';
+import { getDatabase } from '@/src/core/database/client';
 import { AppCard } from '@/src/core/ui/AppCard';
 import { AppScreen } from '@/src/core/ui/AppScreen';
 import { AppText } from '@/src/core/ui/AppText';
@@ -16,6 +17,7 @@ import { useAppFonts } from '@/src/core/ui/fonts';
 import { HeroHeader } from '@/src/core/ui/HeroHeader';
 import { PillButton } from '@/src/core/ui/PillButton';
 import { getPaperTheme, useAppTheme } from '@/src/core/ui/theme';
+import { resolveColorScheme, useThemePreferenceStore } from '@/src/core/ui/themePreference';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
 import { configureForegroundNotificationHandler } from '@/src/features/notifications/data/pushDeviceClient';
 
@@ -51,6 +53,8 @@ function RootNavigator({ status }: { status: 'anonymous' | 'authenticated' }) {
       <Stack.Protected guard={status === 'authenticated'}>
         <Stack.Screen name="(app)" />
       </Stack.Protected>
+      <Stack.Screen name="forgot-password" />
+      <Stack.Screen name="reset-password" />
     </Stack>
   );
 }
@@ -59,7 +63,11 @@ export default function RootLayout() {
   const status = useSessionStore((state) => state.status);
   const dbError = useSessionStore((state) => state.dbError);
   const bootstrap = useSessionStore((state) => state.bootstrap);
-  const colorScheme = useColorScheme();
+  const systemColorScheme = useColorScheme();
+  const themeMode = useThemePreferenceStore((state) => state.mode);
+  const themeHydrated = useThemePreferenceStore((state) => state.hydrated);
+  const hydrateTheme = useThemePreferenceStore((state) => state.hydrate);
+  const colorScheme = resolveColorScheme(themeMode, systemColorScheme);
   const theme = getPaperTheme(colorScheme);
   const fonts = useAppFonts();
   const [queryClient] = useState(
@@ -77,6 +85,19 @@ export default function RootLayout() {
   }, [bootstrap]);
 
   useEffect(() => {
+    if (status === 'loading' || themeHydrated) {
+      return;
+    }
+    let db = null;
+    try {
+      db = getDatabase();
+    } catch {
+      db = null;
+    }
+    hydrateTheme(db);
+  }, [status, themeHydrated, hydrateTheme]);
+
+  useEffect(() => {
     configureForegroundNotificationHandler();
   }, []);
 
@@ -87,7 +108,7 @@ export default function RootLayout() {
     return () => subscription.remove();
   }, []);
 
-  const ready = status !== 'loading' && (fonts.loaded || fonts.error !== null);
+  const ready = status !== 'loading' && themeHydrated && (fonts.loaded || fonts.error !== null);
   useEffect(() => {
     if (ready) {
       void SplashScreen.hideAsync().catch(() => {});

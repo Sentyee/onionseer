@@ -150,4 +150,44 @@ describe('API de autenticación', () => {
       auth: false,
     });
   });
+
+  it('forgotPassword envía el correo sin Bearer y traduce validación y límite', async () => {
+    const request = jest.fn(async () => null);
+    const api = createAuthApi(stubClient(request));
+
+    await api.forgotPassword('ana@example.com');
+
+    expect(request).toHaveBeenCalledWith('/auth/password/forgot', {
+      method: 'POST',
+      body: { email: 'ana@example.com' },
+      auth: false,
+      statusCodes: { 400: 'validation', 429: 'rate_limited' },
+    });
+  });
+
+  it('resetPassword envía token y contraseña nueva con error de enlace inválido', async () => {
+    const request = jest.fn(async () => null);
+    const api = createAuthApi(stubClient(request));
+
+    await api.resetPassword('token-1', 'nueva123');
+
+    expect(request).toHaveBeenCalledWith('/auth/password/reset', {
+      method: 'POST',
+      body: { token: 'token-1', newPassword: 'nueva123' },
+      auth: false,
+      statusCodes: { 400: 'invalid_password_reset', 429: 'rate_limited' },
+    });
+  });
+
+  it('deleteAccount llama a DELETE /users/me con Bearer y traduce el conflicto', async () => {
+    const request = jest.fn(async () => null);
+    const api = createAuthApi(stubClient(request));
+
+    await api.deleteAccount();
+
+    expect(request).toHaveBeenCalledWith('/users/me', {
+      method: 'DELETE',
+      statusCodes: { 409: 'account_delete_conflict' },
+    });
+  });
 });

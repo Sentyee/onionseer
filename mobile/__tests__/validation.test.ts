@@ -2,9 +2,11 @@ import {
   hasErrors,
   validateDisplayName,
   validateEmail,
+  validateForgotPasswordForm,
   validateLoginForm,
   validatePassword,
   validateRegisterForm,
+  validateResetPasswordForm,
 } from '@/src/features/auth/domain/validation';
 import {
   validateHouseholdName,
@@ -84,5 +86,31 @@ describe('validaciones de formularios', () => {
     expect(validateJoinCode(' ')).toBe('validation.joinCodeRequired');
     expect(validateJoinCode('x'.repeat(33))).toBe('validation.joinCodeLength');
     expect(validateJoinCode('ABC123')).toBeNull();
+  });
+
+  it('valida el correo de recuperación de contraseña', () => {
+    expect(validateForgotPasswordForm({ email: '' })).toEqual({
+      email: 'validation.emailRequired',
+    });
+    expect(validateForgotPasswordForm({ email: 'mal' })).toEqual({
+      email: 'validation.emailInvalid',
+    });
+    expect(hasErrors(validateForgotPasswordForm({ email: 'ana@example.com' }))).toBe(false);
+  });
+
+  it('valida la nueva contraseña y su confirmación', () => {
+    expect(validateResetPasswordForm({ password: '', confirmPassword: '' })).toEqual({
+      password: 'validation.passwordRequired',
+      confirmPassword: 'validation.confirmPasswordRequired',
+    });
+    expect(validateResetPasswordForm({ password: 'corta', confirmPassword: 'otra' })).toEqual({
+      password: 'validation.passwordLength',
+      confirmPassword: 'validation.passwordMismatch',
+    });
+    expect(
+      hasErrors(
+        validateResetPasswordForm({ password: 'secreta123', confirmPassword: 'secreta123' }),
+      ),
+    ).toBe(false);
   });
 });

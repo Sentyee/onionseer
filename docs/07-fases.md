@@ -4,7 +4,7 @@ El MVP son las fases 0 a 4 más una versión reducida de la 9. Las fases 7 y 8 s
 
 Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un development build nuevo solo al añadir una librería con código nativo o cambiar la configuración nativa, no en cada cambio.
 
-**Estado:** Fases 0–8 completadas (7 y 8 opcionales; 8 cerrada con `v0.9`). Fase 9 en curso: **9a completado**; siguiente 9b (plan en `docs/14-fase-9-tramos.md`).
+**Estado:** Fases 0–8 completadas (7 y 8 opcionales; 8 cerrada con `v0.9`). Fase 9 en curso: **9a–9c completados**; siguiente 9d (plan en `docs/14-fase-9-tramos.md`).
 
 | Fase | Contenido | Tamaño | MVP | Estado |
 |---|---|---|---|---|
@@ -17,7 +17,7 @@ Los builds en la nube (EAS) tienen cola y cuota mensual limitada: compilar un de
 | 6 | Dieta equilibrada | M | | Completada (6a–6d) |
 | 7 | Escaneo de tickets | L | Opcional | Completada (7a–7d; `v0.8`) |
 | 8 | Historial y comparador de precios | M | Opcional | Completada (8a–8c; `v0.9`) |
-| 9 | Pulido, estadísticas y presentación | M | Sí | En curso (9a completado; 9b–9g pendientes) |
+| 9 | Pulido, estadísticas y presentación | M | Sí | En curso (9a–9c completados; 9d–9g pendientes) |
 
 ## Fase 0 — Preparación
 Monorepo, docker-compose con PostgreSQL, proyecto Firebase, esqueleto del backend, esqueleto Expo con TypeScript estricto, cuenta y configuración de EAS, primer development build instalado en el dispositivo Android de pruebas, CI funcionando con un test vacío en ambos proyectos.

@@ -140,6 +140,20 @@ describe('ApiClient', () => {
     });
   });
 
+  it('traduce un 429 a rate_limited sin depender del cuerpo', async () => {
+    const fetchFn = jest.fn(async () =>
+      jsonResponse(429, { status: 429, detail: 'Demasiados intentos.' }),
+    );
+    const { client } = createClient(fetchFn);
+
+    const error = await client
+      .request('/auth/login', { method: 'POST', body: {}, auth: false })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 429, code: 'rate_limited' });
+    expect(apiErrorKey(error)).toBe('errors.rate_limited');
+  });
+
   it('ante un 401 renueva con un solo refresh y reintenta la petición', async () => {
     const refreshCalls: string[] = [];
     const fetchFn = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

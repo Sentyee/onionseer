@@ -4,6 +4,7 @@ import { getDatabase, initializeDatabase, type AppDatabase } from '@/src/core/da
 import { isOnlineNow } from '@/src/core/network/connectivity';
 import { getCurrentLanguage } from '@/src/core/i18n';
 import { RefreshUnavailableError, SessionExpiredError } from '@/src/core/network/tokenManager';
+import { deleteThemeMode, useThemePreferenceStore } from '@/src/core/ui/themePreference';
 import {
   clearLocalData,
   getActiveHouseholdId,
@@ -33,6 +34,7 @@ export interface SessionState {
   login(email: string, password: string): Promise<void>;
   register(values: RegisterValues): Promise<void>;
   logout(): Promise<void>;
+  deleteAccount(): Promise<void>;
   selectHousehold(householdId: string): boolean;
   syncActiveHousehold(): void;
   expireSession(): Promise<void>;
@@ -153,6 +155,24 @@ export const useSessionStore = create<SessionState>((set) => ({
     await manager.clear();
     clearSyncRuntimeForSession();
     safeClearLocalData(getDatabase());
+    set({ status: 'anonymous', activeHouseholdId: null });
+  },
+
+  async deleteAccount() {
+    // Si el backend rechaza (409 por único admin, sin red, etc.) no se toca nada local.
+    await getAuthApi().deleteAccount();
+    const manager = getTokenManager();
+    const db = getDatabase();
+    await resetPushRegistrationSafely();
+    await manager.clear();
+    clearSyncRuntimeForSession();
+    safeClearLocalData(db);
+    try {
+      deleteThemeMode(db);
+    } catch {
+      // La base local podría no estar operativa; el estado en memoria se reinicia igualmente.
+    }
+    useThemePreferenceStore.getState().reset();
     set({ status: 'anonymous', activeHouseholdId: null });
   },
 

@@ -35,6 +35,14 @@ describe('LoginScreen', () => {
     expect(getByTestId('login-submit')).toBeTruthy();
   });
 
+  it('navega a recuperar contraseña desde el enlace del login', async () => {
+    const { getByTestId, getByText } = await renderWithProviders(<LoginScreen />);
+
+    expect(getByText('¿Has olvidado tu contraseña?')).toBeTruthy();
+    await fireEvent.press(getByTestId('login-forgot'));
+    expect(mockPush).toHaveBeenCalledWith('/forgot-password');
+  });
+
   it('valida los campos obligatorios sin llamar al servicio', async () => {
     const { getByTestId, getByText } = await renderWithProviders(<LoginScreen />);
 

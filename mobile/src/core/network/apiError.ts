@@ -12,6 +12,9 @@ export type ApiErrorCode =
   | 'barcode_provider_unavailable'
   | 'receipt_text_mismatch'
   | 'receipt_immutable'
+  | 'rate_limited'
+  | 'invalid_password_reset'
+  | 'account_delete_conflict'
   | 'network'
   | 'timeout'
   | 'server'
@@ -90,6 +93,8 @@ export class ApiError extends Error {
       code = 'forbidden';
     } else if (status === 404) {
       code = 'not_found';
+    } else if (status === 429) {
+      code = 'rate_limited';
     } else if (status >= 500) {
       code = 'server';
     } else {
