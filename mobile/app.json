@@ -2,7 +2,7 @@
   "expo": {
     "name": "Onionseer",
     "slug": "onionseer",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "onionseer",
@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.sentyee.onionseer",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#1F5C3A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

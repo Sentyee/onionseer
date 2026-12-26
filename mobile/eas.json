@@ -9,6 +9,26 @@
       "android": {
         "distribution": "internal"
       }
+    },
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "http://10.0.2.2:8080/api/v1",
+        "PREVIEW_ALLOW_CLEARTEXT": "1"
+      }
+    },
+    "production": {
+      "environment": "production",
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.onionseer.example/api/v1"
+      }
     }
   }
 }
