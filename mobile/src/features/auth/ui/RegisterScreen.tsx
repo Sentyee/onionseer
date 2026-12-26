@@ -103,7 +103,13 @@ export default function RegisterScreen() {
         />
 
         {submitError ? (
-          <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID="register-error">
+          <AppText
+            variant="bodySecondary"
+            color={theme.tokens.dangerText}
+            testID="register-error"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
             {t(submitError)}
           </AppText>
         ) : null}

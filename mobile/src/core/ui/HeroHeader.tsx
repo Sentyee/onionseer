@@ -10,6 +10,8 @@ export interface HeroHeaderProps {
   title: string;
   subtitle?: string;
   actions?: ReactNode;
+  /** Coloca las acciones en una fila propia bajo el título y el contenido extra. */
+  actionsBelow?: boolean;
   children?: ReactNode;
   testID?: string;
   titleTestID?: string;
@@ -21,6 +23,7 @@ export function HeroHeader({
   title,
   subtitle,
   actions,
+  actionsBelow = false,
   children,
   testID,
   titleTestID,
@@ -58,9 +61,14 @@ export function HeroHeader({
             </AppText>
           ) : null}
         </View>
-        {actions ? <View style={styles.actions}>{actions}</View> : null}
+        {actions && !actionsBelow ? <View style={styles.actions}>{actions}</View> : null}
       </View>
       {children ? <View style={styles.extra}>{children}</View> : null}
+      {actions && actionsBelow ? (
+        <View testID="hero-actions-below" style={styles.actionsBelow}>
+          {actions}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -73,15 +81,26 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
     gap: spacing.xs,
   },
-  titleBlock: { flex: 1, gap: spacing.xxs },
+  titleBlock: { flexGrow: 1, flexShrink: 1, flexBasis: 200, gap: spacing.xxs },
   subtitle: { marginTop: 0 },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: spacing.xxs,
+    marginLeft: 'auto',
   },
   extra: { marginTop: spacing.sm, gap: spacing.xs },
+  actionsBelow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xxs,
+    marginTop: spacing.xs,
+  },
 });

@@ -635,7 +635,7 @@ export function NutritionScreen() {
                                   backgroundColor:
                                     group.status === 'HIGH'
                                       ? theme.tokens.accent
-                                      : theme.tokens.primary,
+                                      : theme.tokens.primaryText,
                                 },
                               ]}
                             />

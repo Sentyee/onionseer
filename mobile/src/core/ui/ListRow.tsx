@@ -61,7 +61,12 @@ export function ListRow({
 
   if (!onPress) {
     return (
-      <View testID={testID} style={rowStyle}>
+      <View
+        testID={testID}
+        accessible={accessibilityLabel !== undefined}
+        accessibilityLabel={accessibilityLabel}
+        style={rowStyle}
+      >
         {content}
       </View>
     );
@@ -90,6 +95,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.rowPaddingHorizontal,
     borderRadius: radii.card,
     minHeight: layout.touchTarget,
+    flexWrap: 'wrap',
   },
   textBlock: { flex: 1, gap: 2 },
   subtitle: { marginTop: 0 },

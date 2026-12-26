@@ -61,8 +61,8 @@ export function AppScreen({
               <RefreshControl
                 refreshing={refreshing ?? false}
                 onRefresh={onRefresh}
-                colors={[theme.tokens.primary]}
-                tintColor={theme.tokens.primary}
+                colors={[theme.tokens.primaryText]}
+                tintColor={theme.tokens.primaryText}
               />
             ) : undefined
           }

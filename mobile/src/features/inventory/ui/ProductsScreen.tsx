@@ -1,9 +1,10 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton, Switch } from 'react-native-paper';
+import { Switch } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { AppCard } from '@/src/core/ui/AppCard';
 import { AppScreen } from '@/src/core/ui/AppScreen';
 import { AppText } from '@/src/core/ui/AppText';
@@ -194,7 +195,6 @@ export default function ProductsScreen() {
       header={
         <HeroHeader
           title={t('inventory.products.title')}
-          subtitle={t('inventory.products.subtitle')}
           actions={
             <IconButton
               testID="products-back"
@@ -218,7 +218,13 @@ export default function ProductsScreen() {
       </PillButton>
 
       {pageError ? (
-        <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID="products-error">
+        <AppText
+          variant="bodySecondary"
+          color={theme.tokens.dangerText}
+          testID="products-error"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
           {t(pageError)}
         </AppText>
       ) : null}
@@ -271,6 +277,8 @@ export default function ProductsScreen() {
               variant="bodySecondary"
               color={theme.tokens.dangerText}
               testID="product-food-group-error"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
             >
               {t(formErrors.foodGroup)}
             </AppText>
@@ -308,7 +316,13 @@ export default function ProductsScreen() {
             ))}
           </View>
           {formErrors.defaultUnit ? (
-            <AppText variant="bodySecondary" color={theme.tokens.dangerText}>
+            <AppText
+              variant="bodySecondary"
+              color={theme.tokens.dangerText}
+              testID="product-default-unit-error"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
               {t(formErrors.defaultUnit)}
             </AppText>
           ) : null}
@@ -317,6 +331,7 @@ export default function ProductsScreen() {
             <AppText variant="sectionTitle">{t('inventory.products.priorityLabel')}</AppText>
             <Switch
               testID="product-priority"
+              accessibilityLabel={t('inventory.products.priorityLabel')}
               value={isPriority}
               onValueChange={(value) => {
                 setIsPriority(value);

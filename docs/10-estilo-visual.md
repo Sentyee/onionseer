@@ -1,4 +1,4 @@
-# Identidad y estilo visual
+﻿# Identidad y estilo visual
 
 > Define la identidad visual definitiva de Onionseer a partir del mockup de tres pantallas (claro y oscuro) y del logo aportados por el proyecto. Las diferencias funcionales con el mockup se resuelven siempre a favor de la app cuando suponen un cambio grande; el mockup manda en identidad visual y en mejoras de presentación acordadas.
 >
@@ -58,6 +58,7 @@ Generados en `mobile/assets/images/` desde los SVG de `design/brand/`:
 | `text` | Texto principal | `#17261D` | `#E6F0E6` |
 | `textMuted` | Texto secundario y labels | `#52645A` | `#A9BBAE` |
 | `primary` | Cabecera, botón principal, selección | `#1F5C3A` | `#1E5034` |
+| `primaryText` | Texto, iconos, controles y barras sobre fondos/superficies | `#1F5C3A` | `#B5E3B9` |
 | `onPrimary` | Texto/icono sobre primario | `#FFFFFF` | `#FFFFFF` |
 | `primarySoft` | Botón/pestaña secundaria, chip inactivo | `#E2EBDD` | `#26372C` |
 | `onPrimarySoft` | Texto sobre primario suave | `#17261D` | `#E6F0E6` |
@@ -72,7 +73,7 @@ Generados en `mobile/assets/images/` desde los SVG de `design/brand/`:
 | `onSuccessSoft` | Texto de badge correcto | `#1F5C3A` | `#B5E3B9` |
 | `dangerContainer` | Badge urgente/caducado (Hoy) | `#B93815` | `#B93815` |
 | `onDangerContainer` | Texto sobre urgente | `#FFFFFF` | `#FFFFFF` |
-| `outline` | Borde de campos y controles | `#9DB09F` | `#5C7563` |
+| `outline` | Borde de campos y controles | `#748C79` | `#5C7563` |
 | `checkOutline` | Borde de check de compra | `#1F5C3A` | `#7FCB9B` |
 
 ### 3.2 Tokens de extensión
@@ -89,7 +90,7 @@ El mockup no cubre todos los estados; se derivan de la misma paleta y se validar
 
 ### 3.3 Reglas de uso
 
-- **Verde** = acción principal, selección y confirmación. Botón principal y cabecera usan `primary` con texto blanco.
+- **Verde** = acción principal, selección y confirmación. Botón principal y cabecera usan `primary` con texto blanco. Para texto, iconos, controles (Paper), barras y botones de texto/outline sobre fondos o superficies se usa `primaryText` (`#1F5C3A` en claro, `#B5E3B9` en oscuro), que mantiene contraste AA frente a `background`, `surface` y `primarySoft`; el Paper `primary` mapea a `primaryText` para no perder visibilidad en oscuro.
 - **Naranja `#F28A1E`** = acento de marca y CTA de captura/escaneo/compra. **Siempre** lleva texto oscuro `#17261D`; nunca blanco encima.
 - **Naranja suave** = nav activa y fondos cálidos; en badges funciona como aviso. No usar naranja para errores.
 - **Rojo `#B93815`** = urgente, caducado y acciones destructivas.
@@ -233,7 +234,7 @@ Fondo `surface`, pestañas flexibles de `minHeight: 48`. Activa: `accentSoft` / 
 
 ## 8. Accesibilidad e internacionalización
 
-- Contraste mínimo AA en texto y controles; las combinaciones del mockup se comprobarán al implementar el tema (especialmente `onPrimarySoft`, `dangerText` y anillos de foco).
+- Contraste mínimo AA en texto y controles; las combinaciones del mockup se comprueban en `theme.test.ts` (pares de texto/badges ≥ 4,5:1 y bordes/controles ≥ 3:1 en claro y oscuro). En la auditoría de 9f se añadió `primaryText`, se mapeó el `primary` de Paper a ese token y se oscureció el `outline` claro a `#748C79` (≥ 3:1).
 - Objetivos táctiles de 48 dp; TalkBack con `accessibilityRole`, `accessibilityLabel` y estado de selección en chips y pestañas.
 - Escalado de fuente del sistema hasta 200 %; evitar alturas fijas en textos, permitir wrap y scroll. Badges y nav pueden limitar su multiplicador si comprometen la usabilidad, sin truncar información crítica.
 - No depender del color: caducidad, prioridad, sync y errores llevan texto.
@@ -248,18 +249,18 @@ Fondo `surface`, pestañas flexibles de `minHeight: 48`. Activa: `accentSoft` / 
 - **Proveedores futuros** (tickets, etc.): comprobar sus términos y añadir atribución antes de integrarlos. La Fase 6 (dieta equilibrada) no añade proveedores externos.
 - Toda pantalla de Ajustes → Acerca de / Licencias centralizará las atribuciones de terceros.
 
-## 10. Implementación
+## 10. Implementación actual
 
-Hecho (identidad visual):
+Hecho (identidad visual y 9f):
 - Este documento.
 - SVG de marca en `design/brand/` y assets PNG de app más icono/splash en `mobile/app.json`.
 - Figtree (TTF estáticos + `Figtree-OFL.txt`) cargada con `expo-font` desde el layout raíz; el splash espera a que esté lista.
-- Tokens en `mobile/src/core/ui/tokens.ts` y tema MD3 claro/oscuro en `mobile/src/core/ui/theme.ts` (incluye `useAppTheme()`).
-- Primitivas base en `mobile/src/core/ui/`: `AppText`, `AppScreen`, `HeroHeader`, `PillButton`, `SelectablePill`, `Badge`, `AppCard`, `ListRow`, `FormField`, `ExpiryCallout`, `StateViews` (`NoticeBanner`, `EmptyState`, `LoadingState`, `ErrorState`), `BottomNav` y `AppBottomNav`.
-- Pantallas actuales migradas a la nueva estructura: login/registro, hogares, inventario (agrupado en «Gasta esto primero» / «Todo en orden», acciones fijas y barra inferior), alta/edición de lote, escáner, productos, compra (sin carrito; flujo actual ítem a ítem), dieta, notificaciones y error de base de datos.
-- Pantallas nuevas: **Ajustes** (`/settings`, con hogar, accesos, cierre de sesión y entrada a licencias), **Licencias y atribuciones** (`/licenses`, con Figtree OFL y Open Food Facts ODbL) y **Precios** (`/prices`, `/prices/[productId]`, con gasto mensual y comparador/historial offline-first). `ScreenContainer` antiguo eliminado.
-- Tests: `theme.test.ts`, `ui-components.test.tsx`, `settings-screens.test.tsx`, `nutrition-insights.test.ts`, `nutrition-suggestions.test.ts`, `nutrition-screen.test.tsx`, `prices-domain.test.ts`, `prices-repository.test.ts`, `prices-screen.test.tsx`, `receipts-ocr.test.tsx`, `receipts-domain.test.ts`, `receipts-api.test.ts`, `receipts-service.test.ts`, `receipts-list-screen.test.tsx`, `receipts-scan-screen.test.tsx` y `receipts-review-screen.test.tsx`, además de los `testID` ajustados en las pantallas migradas. App: **460 tests en 43 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`).
+- Tokens en `mobile/src/core/ui/tokens.ts` y tema MD3 claro/oscuro en `mobile/src/core/ui/theme.ts` (incluye `useAppTheme()`); `primaryText` y `outline` claro ajustados para contraste AA/3:1.
+- Primitivas base en `mobile/src/core/ui/`: `AppText`, `AppIconButton` (48 dp), `AppScreen`, `HeroHeader` (acciones en línea o fila inferior con `actionsBelow` para cabeceras con muchos iconos), `PillButton`, `SelectablePill`, `Badge`, `AppCard`, `ListRow`, `FormField`, `ExpiryCallout`, `StateViews` (`NoticeBanner`, `EmptyState`, `LoadingState`, `ErrorState` con regiones vivas/rol de alerta), `BottomNav` y `AppBottomNav`.
+- Pantallas actualizadas: login/registro, hogares, inventario, alta/edición de lote, escáner, productos, compra, dieta, notificaciones, tickets, precios, estadísticas (`/stats`), ajustes, licencias y error de base de datos.
+- Pantallas nuevas de 9f: **Estadísticas de desperdicio** (`/stats`, con selector de mes, resumen consumido/tirado, valores estimados y tasa, cantidades por unidad, desglose por grupo en barras accesibles, top 5 descartado, nota de valor estimado y estados vacío/carga/error/offline/reintento; accesos desde Ajustes y cabecera de Inventario manteniendo 4 pestañas).
+- Auditoría 9f: modo oscuro verificado en todas las pantallas (solo fondo negro `#000000` de los visores de cámara como literal), foco/etiquetas y objetivos táctiles (botones de icono 48 dp, switches etiquetados, errores con `accessibilityRole="alert"` y `accessibilityLiveRegion`), estados completados y pruebas de regresión de escalado/colores/etiquetas en `accessibility.test.ts`, `theme.test.ts` y `ui-components.test.tsx`.
+- Tests actuales: app con **519 tests en 50 suites** con Node 22 (`npm run lint`, `npx tsc --noEmit`, `npm test`). Backend sin cambios (**220 tests** en `mvn verify`). Sin migración Drizzle, sin cambios nativos ni rebuild de EAS.
 
 Siguiente:
-- Fase 8 completada y cerrada con `v0.9` (verificación manual en `docs/13-fase-8-tramos.md`); Fase 9 de pulido y presentación pendiente. El tramo 6d y la Fase 6 cerraron con `v0.7`; la Fase 7 con `v0.8` (verificación manual en `docs/12-fase-7-tramos.md` y `docs/08-tramos-fases-2-6.md`).
-- El development build se regenerará cuando una funcionalidad nativa nueva lo exija (en particular la prueba conjunta con `expo-camera` en el build de 5b), no solo por estos assets; incluirá icono, splash y fuente.
+- Puerta de revisión visual de 9f completada y aprobada por el usuario; siguiente 9g (builds EAS `preview`/`production`, README, ADRs y cierre `v1.0`). El development build actual sigue siendo `79a15bdd-5fc7-4cfd-ac71-8a851cce6eb0`.

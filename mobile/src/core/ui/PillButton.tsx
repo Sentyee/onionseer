@@ -40,11 +40,11 @@ export function PillButton({
       break;
     case 'outline':
       mode = 'outlined';
-      textColor = theme.tokens.primary;
+      textColor = theme.tokens.primaryText;
       break;
     case 'text':
       mode = 'text';
-      textColor = theme.tokens.primary;
+      textColor = theme.tokens.primaryText;
       break;
     case 'danger':
       buttonColor = theme.tokens.dangerContainer;

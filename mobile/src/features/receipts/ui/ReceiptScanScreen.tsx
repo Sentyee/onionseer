@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Redirect, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { useTranslation } from 'react-i18next';
 
 import { AppCard } from '@/src/core/ui/AppCard';
@@ -248,7 +248,6 @@ export default function ReceiptScanScreen() {
       header={
         <HeroHeader
           title={t('receipts.scan.title')}
-          subtitle={t('receipts.scan.subtitle')}
           actions={
             <IconButton
               testID="receipt-scan-back"
@@ -354,7 +353,12 @@ export default function ReceiptScanScreen() {
       {status === 'error' ? (
         <AppCard testID="receipt-scan-error">
           <AppText variant="sectionTitle">{t('receipts.scan.errorTitle')}</AppText>
-          <AppText variant="bodySecondary" color={theme.tokens.dangerText}>
+          <AppText
+            variant="bodySecondary"
+            color={theme.tokens.dangerText}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
             {errorMessage}
           </AppText>
         </AppCard>

@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { useTranslation } from 'react-i18next';
 
 import { AppCard } from '@/src/core/ui/AppCard';
@@ -285,7 +285,7 @@ export function PricesScreen() {
                     amountCents={entry.totalCents}
                     totalCents={spending.totalCents}
                     maxCents={maxStoreCents}
-                    color={theme.tokens.primary}
+                    color={theme.tokens.primaryText}
                     language={language}
                   />
                 ))}

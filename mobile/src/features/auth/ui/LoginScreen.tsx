@@ -96,7 +96,13 @@ export default function LoginScreen() {
         </PillButton>
 
         {submitError ? (
-          <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID="login-error">
+          <AppText
+            variant="bodySecondary"
+            color={theme.tokens.dangerText}
+            testID="login-error"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
             {t(submitError)}
           </AppText>
         ) : null}

@@ -331,6 +331,12 @@ describe('InventoryScreen', () => {
     await fireEvent.press(getByTestId('inventory-products'));
     expect(mockPush).toHaveBeenCalledWith('/products');
 
+    expect(getByTestId('inventory-stats').props.accessibilityLabel).toBe(
+      'Estadísticas de desperdicio',
+    );
+    await fireEvent.press(getByTestId('inventory-stats'));
+    expect(mockPush).toHaveBeenCalledWith('/stats');
+
     await fireEvent.press(getByTestId('nav-shopping'));
     expect(mockPush).toHaveBeenCalledWith('/shopping');
 

@@ -49,7 +49,12 @@ export function NoticeBanner({
   }
 
   return (
-    <View testID={testID} style={[styles.notice, { backgroundColor }, style]}>
+    <View
+      testID={testID}
+      accessibilityRole={tone === 'danger' ? 'alert' : undefined}
+      accessibilityLiveRegion={tone === 'danger' ? 'assertive' : 'polite'}
+      style={[styles.notice, { backgroundColor }, style]}
+    >
       <AppText variant="bodySecondary" color={color} testID={labelTestID}>
         {message}
       </AppText>
@@ -113,8 +118,14 @@ export interface LoadingStateProps {
 export function LoadingState({ label, testID, style }: LoadingStateProps) {
   const theme = useAppTheme();
   return (
-    <View testID={testID} style={[styles.loading, style]}>
-      <ActivityIndicator color={theme.tokens.primary} />
+    <View
+      testID={testID}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      style={[styles.loading, style]}
+    >
+      <ActivityIndicator color={theme.tokens.primaryText} importantForAccessibility="no" />
       {label ? (
         <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
           {label}
@@ -146,7 +157,12 @@ export function ErrorState({
 }: ErrorStateProps) {
   const theme = useAppTheme();
   return (
-    <View testID={testID} style={[styles.error, { backgroundColor: theme.tokens.surface }, style]}>
+    <View
+      testID={testID}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="assertive"
+      style={[styles.error, { backgroundColor: theme.tokens.surface }, style]}
+    >
       <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID={messageTestID}>
         {message}
       </AppText>

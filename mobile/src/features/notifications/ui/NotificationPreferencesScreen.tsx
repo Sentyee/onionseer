@@ -1,11 +1,12 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton, Switch } from 'react-native-paper';
+import { Switch } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
 import { apiErrorKey } from '@/src/core/network/apiError';
 import { useIsOnline } from '@/src/core/network/useIsOnline';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { AppCard } from '@/src/core/ui/AppCard';
 import { AppScreen } from '@/src/core/ui/AppScreen';
 import { AppText } from '@/src/core/ui/AppText';
@@ -176,7 +177,13 @@ export default function NotificationPreferencesScreen() {
         />
       ) : loadError ? (
         <AppCard>
-          <AppText testID="notifications-load-error" variant="body" color={theme.tokens.dangerText}>
+          <AppText
+            testID="notifications-load-error"
+            variant="body"
+            color={theme.tokens.dangerText}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
             {t(loadError)}
           </AppText>
           <PillButton
@@ -190,10 +197,6 @@ export default function NotificationPreferencesScreen() {
         </AppCard>
       ) : (
         <AppCard style={styles.card}>
-          <AppText variant="body" color={theme.tokens.textMuted}>
-            {t('notifications.preferences.intro')}
-          </AppText>
-
           <FormField
             testID="notifications-days"
             label={t('notifications.preferences.daysLabel')}
@@ -214,6 +217,7 @@ export default function NotificationPreferencesScreen() {
             </View>
             <Switch
               testID="notifications-summary"
+              accessibilityLabel={t('notifications.preferences.summaryLabel')}
               value={values.dailySummary}
               onValueChange={updateSummary}
             />
@@ -237,6 +241,8 @@ export default function NotificationPreferencesScreen() {
               testID="notifications-save-error"
               variant="bodySecondary"
               color={theme.tokens.dangerText}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
             >
               {t(saveError)}
             </AppText>

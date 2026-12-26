@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { useTranslation } from 'react-i18next';
 
 import { AppCard } from '@/src/core/ui/AppCard';
@@ -21,7 +21,6 @@ export default function LicensesScreen() {
       header={
         <HeroHeader
           title={t('licenses.title')}
-          subtitle={t('licenses.subtitle')}
           actions={
             <IconButton
               testID="licenses-back"

@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { useTranslation } from 'react-i18next';
 
 import { apiErrorKey } from '@/src/core/network/apiError';
@@ -66,7 +66,6 @@ export default function ForgotPasswordScreen() {
       header={
         <HeroHeader
           title={t('auth.forgotTitle')}
-          subtitle={t('auth.forgotSubtitle')}
           actions={
             <IconButton
               testID="forgot-password-back"

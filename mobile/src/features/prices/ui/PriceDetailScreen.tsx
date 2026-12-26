@@ -1,7 +1,7 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { useTranslation } from 'react-i18next';
 
 import { AppCard } from '@/src/core/ui/AppCard';

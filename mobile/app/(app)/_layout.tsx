@@ -25,6 +25,7 @@ export default function AppLayout() {
       <Stack.Screen name="receipts/[id]" />
       <Stack.Screen name="prices/index" />
       <Stack.Screen name="prices/[productId]" />
+      <Stack.Screen name="stats" />
       <Stack.Screen name="products" />
       <Stack.Screen name="shopping" />
       <Stack.Screen name="nutrition" />

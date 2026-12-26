@@ -1,7 +1,7 @@
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { useTranslation } from 'react-i18next';
 
 import { apiErrorKey } from '@/src/core/network/apiError';
@@ -13,7 +13,7 @@ import { Badge } from '@/src/core/ui/Badge';
 import { FormField } from '@/src/core/ui/FormField';
 import { HeroHeader } from '@/src/core/ui/HeroHeader';
 import { PillButton } from '@/src/core/ui/PillButton';
-import { NoticeBanner } from '@/src/core/ui/StateViews';
+import { LoadingState, NoticeBanner } from '@/src/core/ui/StateViews';
 import { useAppTheme } from '@/src/core/ui/theme';
 import { spacing } from '@/src/core/ui/tokens';
 import { useSessionStore } from '@/src/features/auth/data/sessionStore';
@@ -583,7 +583,12 @@ export default function ReceiptReviewScreen() {
       <AppScreen testID="receipt-review" header={header}>
         <AppCard testID="receipt-review-error">
           <AppText variant="sectionTitle">{t('receipts.review.errorTitle')}</AppText>
-          <AppText variant="bodySecondary" color={theme.tokens.dangerText}>
+          <AppText
+            variant="bodySecondary"
+            color={theme.tokens.dangerText}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
             {t(receiptErrorReasonKey(receipt.errorReason))}
           </AppText>
           <PillButton
@@ -702,11 +707,7 @@ export default function ReceiptReviewScreen() {
   if (!form) {
     return (
       <AppScreen testID="receipt-review" header={header}>
-        <AppCard>
-          <AppText variant="bodySecondary" color={theme.tokens.textMuted}>
-            {t('common.loading')}
-          </AppText>
-        </AppCard>
+        <LoadingState testID="receipt-review-loading" label={t('common.loading')} />
       </AppScreen>
     );
   }
@@ -759,6 +760,8 @@ export default function ReceiptReviewScreen() {
             variant="bodySecondary"
             color={theme.tokens.dangerText}
             testID={`receipt-line-${line.id}-unit-error`}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
           >
             {t(lineErrors.unit)}
           </AppText>
@@ -813,6 +816,8 @@ export default function ReceiptReviewScreen() {
             variant="bodySecondary"
             color={theme.tokens.dangerText}
             testID={`receipt-line-${line.id}-product-error`}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
           >
             {t(lineErrors.product)}
           </AppText>
@@ -846,7 +851,13 @@ export default function ReceiptReviewScreen() {
           ))}
         </View>
         {lineErrors.location ? (
-          <AppText variant="bodySecondary" color={theme.tokens.dangerText}>
+          <AppText
+            variant="bodySecondary"
+            color={theme.tokens.dangerText}
+            testID={`receipt-line-${line.id}-location-error`}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
             {t(lineErrors.location)}
           </AppText>
         ) : null}
@@ -971,6 +982,8 @@ export default function ReceiptReviewScreen() {
             variant="bodySecondary"
             color={theme.tokens.dangerText}
             testID="receipt-store-error"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
           >
             {t(errors.store)}
           </AppText>
@@ -1004,6 +1017,8 @@ export default function ReceiptReviewScreen() {
           variant="bodySecondary"
           color={theme.tokens.dangerText}
           testID="receipt-lines-error"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
         >
           {t(errors.lines)}
         </AppText>

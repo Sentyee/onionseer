@@ -69,6 +69,10 @@ const appFonts: MD3Fonts = {
 };
 
 function buildTheme(base: MD3Theme, tokens: AppTokens, isDark: boolean): AppTheme {
+  // Paper usa `primary` para controles (Switch, foco de campos, enlaces), no
+  // para fondos sólidos: en oscuro debe ser el verde claro legible.
+  const paperPrimary = tokens.primaryText;
+  const paperOnPrimary = isDark ? '#17261D' : tokens.onPrimary;
   const error = tokens.dangerText;
   const onError = isDark ? '#17261D' : tokens.onDangerContainer;
   const errorContainer = isDark ? '#4A1C12' : '#FADAD3';
@@ -85,8 +89,8 @@ function buildTheme(base: MD3Theme, tokens: AppTokens, isDark: boolean): AppThem
     tokens,
     colors: {
       ...base.colors,
-      primary: tokens.primary,
-      onPrimary: tokens.onPrimary,
+      primary: paperPrimary,
+      onPrimary: paperOnPrimary,
       primaryContainer: tokens.primarySoft,
       onPrimaryContainer: tokens.onPrimarySoft,
       secondary: tokens.textMuted,

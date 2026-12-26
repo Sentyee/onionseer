@@ -29,7 +29,6 @@ export const es = {
     goToLogin: 'Inicia sesión',
     forgotLink: '¿Has olvidado tu contraseña?',
     forgotTitle: 'Recupera tu contraseña',
-    forgotSubtitle: 'Te enviaremos un enlace a tu correo.',
     forgotBody:
       'Escribe el correo de tu cuenta y te enviaremos un enlace para crear una contraseña nueva.',
     forgotSubmit: 'Enviar enlace',
@@ -42,7 +41,6 @@ export const es = {
     recoveryOffline:
       'Sin conexión: necesitas internet para completar la recuperación de contraseña.',
     resetTitle: 'Nueva contraseña',
-    resetSubtitle: 'Elige una contraseña nueva para tu cuenta.',
     resetBody:
       'Escribe y confirma tu contraseña nueva. Se cerrarán las sesiones abiertas en otros dispositivos.',
     newPasswordLabel: 'Nueva contraseña',
@@ -60,7 +58,6 @@ export const es = {
   },
   households: {
     title: 'Tus hogares',
-    subtitle: 'Elige en cuál quieres entrar.',
     emptyTitle: 'Aún no tienes hogares',
     emptyBody: 'Crea uno nuevo o únete con un código de invitación.',
     createTitle: 'Crear hogar',
@@ -107,13 +104,14 @@ export const es = {
     receiptsBody: 'Escanea tickets, revisa el borrador y consúltalos sin conexión',
     prices: 'Precios y gasto',
     pricesBody: 'Consulta el gasto mensual y compara precios por tienda',
+    stats: 'Estadísticas de desperdicio',
+    statsBody: 'Consulta lo consumido y tirado por mes',
     receiptOcrTest: 'Prueba OCR (7a)',
     receiptOcrTestBody: 'Prototipo local de lectura de tickets',
     accountSection: 'Cuenta',
     logout: 'Cerrar sesión',
     loggingOut: 'Cerrando sesión…',
-    offlineNotice:
-      'Sin conexión: el cambio de hogar y el cierre de sesión siguen disponibles. Eliminar la cuenta requiere conexión.',
+    offlineNotice: 'Sin conexión: el cambio de hogar y el cierre de sesión siguen disponibles.',
     appearanceSection: 'Apariencia',
     appearance: {
       title: 'Tema',
@@ -140,7 +138,6 @@ export const es = {
   },
   licenses: {
     title: 'Licencias y atribuciones',
-    subtitle: 'Créditos de contenido y fuentes de terceros',
     back: 'Volver',
     figtreeTitle: 'Figtree',
     figtreeBody:
@@ -148,9 +145,9 @@ export const es = {
     openFoodFactsTitle: 'Open Food Facts',
     openFoodFactsBody:
       'Datos de productos por código de barras bajo Open Database License (ODbL). Fuente: https://world.openfoodfacts.org. La app no está afiliada a Open Food Facts.',
-    mlkitTitle: 'OCR de tickets (rn-mlkit-ocr y ML Kit)',
+    mlkitTitle: 'Reconocimiento de texto en tickets (rn-mlkit-ocr y ML Kit)',
     mlkitBody:
-      'El OCR local usa rn-mlkit-ocr (MIT License, Copyright 2025 ahmeterenodaci) sobre Google ML Kit Text Recognition. El texto de la licencia MIT se incluye con la app; ML Kit es propiedad de Google y se rige por sus términos de uso.',
+      'El reconocimiento local usa rn-mlkit-ocr (MIT License, Copyright 2025 ahmeterenodaci) sobre Google ML Kit Text Recognition. El texto de la licencia MIT se incluye con la app; ML Kit es propiedad de Google y se rige por sus términos de uso.',
     appTitle: 'Onionseer',
     appBody:
       'Aplicación para organizar la comida del hogar. Todos los textos propios y el diseño son del proyecto; las marcas y contenidos de terceros pertenecen a sus autores.',
@@ -160,6 +157,7 @@ export const es = {
     householdLabel: 'Hogar',
     productsButton: 'Productos',
     receiptsButton: 'Tickets de compra',
+    statsButton: 'Estadísticas de desperdicio',
     shoppingButton: 'Lista de la compra',
     notificationsButton: 'Notificaciones',
     scanButton: 'Escanear',
@@ -313,7 +311,6 @@ export const es = {
     },
     products: {
       title: 'Productos',
-      subtitle: 'Gestiona los productos de tu hogar.',
       back: 'Volver',
       newButton: 'Nuevo producto',
       formNewTitle: 'Nuevo producto',
@@ -377,7 +374,7 @@ export const es = {
   },
   shopping: {
     title: 'Lista de la compra',
-    subtitle: 'De {{household}}. Funciona sin conexión y se sincroniza sola.',
+    subtitle: '{{household}}',
     back: 'Volver',
     newButton: 'Añadir a la lista',
     refreshButton: 'Recalcular',
@@ -529,7 +526,6 @@ export const es = {
   receipts: {
     ocrTest: {
       title: 'Prueba de OCR (7a)',
-      subtitle: 'Prototipo local: extrae el texto del ticket sin salir del móvil.',
       intro:
         'Elige una foto de un ticket. El OCR se ejecuta en el dispositivo; la imagen se borra al terminar y no se envía a ningún sitio.',
       pickButton: 'Elegir ticket de la galería',
@@ -583,9 +579,8 @@ export const es = {
     },
     scan: {
       title: 'Escanear ticket',
-      subtitle: 'El OCR se ejecuta en el móvil; la imagen nunca se envía.',
       privacy:
-        'La foto se procesa localmente y se borra al terminar. Solo el texto OCR viaja a tu servidor.',
+        'La foto se procesa localmente y se borra al terminar. Solo el texto reconocido viaja a tu servidor.',
       intro: 'Haz una foto o elige una imagen de la galería para extraer el texto.',
       takePhoto: 'Hacer foto',
       pickGallery: 'Elegir de la galería',
@@ -594,11 +589,11 @@ export const es = {
       emptyTitle: 'No se ha reconocido texto',
       emptyBody: 'Prueba con una foto más nítida, bien iluminada y sin sombras.',
       tooLongTitle: 'Texto demasiado largo',
-      tooLongBody: 'El texto OCR supera el límite de {{max}} caracteres y no se puede procesar.',
+      tooLongBody: 'El texto supera el límite de {{max}} caracteres y no se puede procesar.',
       errorTitle: 'No se pudo procesar el ticket',
-      errorModel: 'El modelo de OCR en latín no está disponible en este build.',
+      errorModel: 'No se pudo reconocer el texto en este dispositivo. Prueba de nuevo.',
       errorImage: 'No se pudo leer la imagen. Prueba con otra foto.',
-      errorOcr: 'El OCR ha fallado. Prueba de nuevo.',
+      errorOcr: 'No se pudo reconocer el texto. Prueba de nuevo.',
       errorGeneric: 'No se pudo procesar la imagen. Prueba de nuevo.',
       errorSave: 'No se pudo guardar el borrador en el dispositivo.',
       errorGallery: 'No se pudo abrir la galería.',
@@ -625,11 +620,11 @@ export const es = {
         'Sin conexión: la revisión se guarda en el dispositivo y se sincronizará al volver la red.',
       pendingParseTitle: 'Pendiente de analizar',
       pendingParseBody:
-        'El texto OCR ya está guardado en el dispositivo. Se analizará cuando haya conexión.',
+        'El texto ya está guardado en el dispositivo. Se analizará cuando haya conexión.',
       retryParse: 'Reintentar ahora',
       retryConfirm: 'Reintentar confirmación',
       errorTitle: 'No se pudo completar el ticket',
-      rawTextTitle: 'Texto OCR reconocido',
+      rawTextTitle: 'Texto reconocido',
       ticketData: 'Datos del ticket',
       storeLabel: 'Tienda',
       storeNew: 'Otra tienda',
@@ -670,7 +665,7 @@ export const es = {
     },
     validation: {
       checkFields: 'Revisa los campos marcados antes de guardar.',
-      ocrTextInvalid: 'El texto OCR no es válido.',
+      ocrTextInvalid: 'El texto no es válido.',
       storeRequired: 'Elige una tienda o escribe su nombre.',
       storeNameLength: 'El nombre de la tienda no puede superar los 120 caracteres.',
       dateRequired: 'Indica la fecha de compra.',
@@ -742,8 +737,6 @@ export const es = {
       title: 'Notificaciones',
       subtitle: 'Ajustes para {{household}}',
       back: 'Volver',
-      intro:
-        'Elige con cuánta antelación quieres recibir los avisos de caducidad y si quieres un resumen diario.',
       daysLabel: 'Días de antelación',
       daysHelper: 'Entre 1 y 30 días',
       summaryLabel: 'Resumen diario',
@@ -835,6 +828,74 @@ export const es = {
       emptyTitle: 'Sin precios confirmados',
       emptyBody: 'Confirma un ticket con este producto para ver la comparativa y el historial.',
     },
+  },
+  stats: {
+    title: 'Desperdicio',
+    subtitle: '{{household}}',
+    back: 'Volver',
+    offlineNotice: 'Sin conexión: se muestran las estadísticas guardadas en el móvil.',
+    loading: 'Cargando estadísticas…',
+    errors: {
+      localData: 'No se pudieron leer las estadísticas guardadas en el móvil.',
+    },
+    month: {
+      previous: 'Mes anterior',
+      next: 'Mes siguiente',
+    },
+    summary: {
+      title: 'Resumen del mes',
+      consumedMovements: 'Movimientos consumidos',
+      discardedMovements: 'Movimientos tirados',
+      consumedValue: 'Valor consumido (estimado)',
+      discardedValue: 'Valor tirado (estimado)',
+      wasteRate: 'Tasa de desperdicio',
+      byUnit: 'Cantidades por unidad',
+      unitConsumed: 'Consumido: {{quantity}}',
+      unitDiscarded: 'Tirado: {{quantity}}',
+      unitAccessibility: '{{unit}}: consumido {{consumed}}, tirado {{discarded}}',
+      unpricedConsumedOne: '1 movimiento consumido sin precio aplicable',
+      unpricedConsumedMany: '{{count}} movimientos consumidos sin precio aplicable',
+      unpricedDiscardedOne: '1 movimiento tirado sin precio aplicable',
+      unpricedDiscardedMany: '{{count}} movimientos tirados sin precio aplicable',
+      emptyTitle: 'Sin movimientos en este mes',
+      emptyBody: 'Cuando consumas o tires lotes de este mes verás aquí el resumen.',
+      emptyCurrentMonthTitle: 'Sin movimientos este mes',
+      emptyCurrentMonthBody: 'Cuando consumas o tires lotes verás aquí el resumen del desperdicio.',
+    },
+    value: {
+      note: 'Valor estimado con el último precio confirmado del propio hogar. Los movimientos sin precio y los platos preparados cuentan en las cantidades pero no en el importe.',
+    },
+    groups: {
+      FRUTA: 'Fruta',
+      VERDURA: 'Verdura',
+      PROTEINA: 'Proteína',
+      CEREAL: 'Cereal',
+      LEGUMBRE: 'Legumbre',
+      LACTEO: 'Lácteo',
+      GRASA: 'Grasa',
+      PLATO_PREPARADO: 'Plato preparado',
+      OTROS: 'Otros',
+      SIN_CLASIFICAR: 'Sin clasificar',
+      title: 'Desglose por grupo',
+      subtitle: 'Valor estimado consumido y tirado por grupo de alimentos.',
+      consumed: 'Consumido: {{count}} mov · {{value}}',
+      discarded: 'Tirado: {{count}} mov · {{value}}',
+      barAccessibility:
+        '{{group}}: consumido {{consumedMovements}} movimientos y {{consumedValue}}, tirado {{discardedMovements}} movimientos y {{discardedValue}}',
+      emptyTitle: 'Sin grupos en este periodo',
+      emptyBody: 'No hay consumos ni descartes que desglosar.',
+    },
+    top: {
+      title: 'Top 5 descartado',
+      subtitle: 'Productos con más valor o cantidad tirada en el periodo.',
+      meta: '{{group}} · {{quantity}}',
+      unpriced: 'Sin precio',
+      itemAccessibility: '{{name}}, {{meta}}, {{value}}',
+      emptyTitle: 'Nada descartado en este periodo',
+      emptyBody: 'Aquí verás los productos que más has tirado.',
+    },
+    preparedDish: 'Plato preparado',
+    unknownProduct: 'Producto sin identificar',
   },
   errors: {
     network: 'No hay conexión con el servidor.',

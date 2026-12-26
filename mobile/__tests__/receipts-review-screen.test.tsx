@@ -499,9 +499,10 @@ describe('ReceiptReviewScreen: estados de ticket', () => {
       [],
     );
     const spy = jest.spyOn(mockService, 'processDraft');
-    const { getByTestId } = await renderWithProviders(<ReceiptReviewScreen />);
+    const { getByTestId, getByText } = await renderWithProviders(<ReceiptReviewScreen />);
 
     expect(getByTestId('receipt-review-pending')).toBeTruthy();
+    expect(getByText('Texto reconocido')).toBeTruthy();
     expect(getByTestId('receipt-raw-text').props.children).toBe(
       'CARREFOUR\nLECHE 2,00\nTOTAL 2,00',
     );

@@ -138,7 +138,12 @@ beforeEach(() => {
 
 describe('ReceiptScanScreen: captura, OCR local y borrador', () => {
   it('reconoce una foto de galería, guarda el borrador, borra la imagen y navega a revisión', async () => {
-    const { getByTestId } = await renderWithProviders(<ReceiptScanScreen />);
+    const { getByTestId, getByText } = await renderWithProviders(<ReceiptScanScreen />);
+    expect(
+      getByText(
+        'La foto se procesa localmente y se borra al terminar. Solo el texto reconocido viaja a tu servidor.',
+      ),
+    ).toBeTruthy();
 
     await fireEvent.press(getByTestId('receipt-scan-pick-gallery'));
 

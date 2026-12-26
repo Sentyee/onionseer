@@ -1,7 +1,7 @@
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { useTranslation } from 'react-i18next';
 
 import { apiErrorKey } from '@/src/core/network/apiError';
@@ -243,6 +243,8 @@ export default function ReceiptListScreen() {
                             variant="bodySecondary"
                             color={theme.tokens.dangerText}
                             testID={`receipt-error-reason-${receipt.id}`}
+                            accessibilityRole="alert"
+                            accessibilityLiveRegion="polite"
                           >
                             {t(receiptErrorReasonKey(receipt.errorReason))}
                           </AppText>

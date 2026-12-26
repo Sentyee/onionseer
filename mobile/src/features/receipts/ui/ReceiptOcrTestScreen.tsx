@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { useTranslation } from 'react-i18next';
 
 import { AppCard } from '@/src/core/ui/AppCard';
@@ -117,7 +117,6 @@ export default function ReceiptOcrTestScreen() {
       header={
         <HeroHeader
           title={t('receipts.ocrTest.title')}
-          subtitle={t('receipts.ocrTest.subtitle')}
           actions={
             <IconButton
               testID="receipt-ocr-back"

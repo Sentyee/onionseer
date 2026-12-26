@@ -31,7 +31,6 @@ export const en: TranslationResources = {
     goToLogin: 'Sign in',
     forgotLink: 'Forgot your password?',
     forgotTitle: 'Recover your password',
-    forgotSubtitle: 'We will send you a link by email.',
     forgotBody: 'Enter your account email and we will send you a link to create a new password.',
     forgotSubmit: 'Send link',
     forgotSubmitting: 'Sending…',
@@ -42,7 +41,6 @@ export const en: TranslationResources = {
     back: 'Back',
     recoveryOffline: 'Offline: you need an internet connection to recover your password.',
     resetTitle: 'New password',
-    resetSubtitle: 'Choose a new password for your account.',
     resetBody:
       'Enter and confirm your new password. Sessions open on other devices will be closed.',
     newPasswordLabel: 'New password',
@@ -60,7 +58,6 @@ export const en: TranslationResources = {
   },
   households: {
     title: 'Your households',
-    subtitle: 'Choose which one to enter.',
     emptyTitle: 'No households yet',
     emptyBody: 'Create a new one or join with an invitation code.',
     createTitle: 'Create household',
@@ -107,13 +104,14 @@ export const en: TranslationResources = {
     receiptsBody: 'Scan receipts, review drafts and read them offline',
     prices: 'Prices and spending',
     pricesBody: 'Track monthly spending and compare prices by store',
+    stats: 'Waste statistics',
+    statsBody: 'See what was consumed and discarded each month',
     receiptOcrTest: 'OCR test (7a)',
     receiptOcrTestBody: 'Local receipt text recognition prototype',
     accountSection: 'Account',
     logout: 'Sign out',
     loggingOut: 'Signing out…',
-    offlineNotice:
-      'Offline: changing household and signing out are still available. Deleting your account requires a connection.',
+    offlineNotice: 'Offline: changing household and signing out are still available.',
     appearanceSection: 'Appearance',
     appearance: {
       title: 'Theme',
@@ -140,7 +138,6 @@ export const en: TranslationResources = {
   },
   licenses: {
     title: 'Licenses and attributions',
-    subtitle: 'Credits for third-party content and fonts',
     back: 'Back',
     figtreeTitle: 'Figtree',
     figtreeBody:
@@ -148,9 +145,9 @@ export const en: TranslationResources = {
     openFoodFactsTitle: 'Open Food Facts',
     openFoodFactsBody:
       'Barcode product data under the Open Database License (ODbL). Source: https://world.openfoodfacts.org. This app is not affiliated with Open Food Facts.',
-    mlkitTitle: 'Receipt OCR (rn-mlkit-ocr and ML Kit)',
+    mlkitTitle: 'Receipt text recognition (rn-mlkit-ocr and ML Kit)',
     mlkitBody:
-      'Local OCR uses rn-mlkit-ocr (MIT License, Copyright 2025 ahmeterenodaci) on top of Google ML Kit Text Recognition. The MIT license text is included with the app; ML Kit is owned by Google and governed by its terms of use.',
+      'Local text recognition uses rn-mlkit-ocr (MIT License, Copyright 2025 ahmeterenodaci) on top of Google ML Kit Text Recognition. The MIT license text is included with the app; ML Kit is owned by Google and governed by its terms of use.',
     appTitle: 'Onionseer',
     appBody:
       'App for organizing household food. All original text and design belong to the project; third-party brands and content belong to their authors.',
@@ -160,6 +157,7 @@ export const en: TranslationResources = {
     householdLabel: 'Household',
     productsButton: 'Products',
     receiptsButton: 'Receipts',
+    statsButton: 'Waste statistics',
     shoppingButton: 'Shopping list',
     notificationsButton: 'Notifications',
     scanButton: 'Scan',
@@ -311,7 +309,6 @@ export const en: TranslationResources = {
     },
     products: {
       title: 'Products',
-      subtitle: 'Manage your household products.',
       back: 'Back',
       newButton: 'New product',
       formNewTitle: 'New product',
@@ -375,7 +372,7 @@ export const en: TranslationResources = {
   },
   shopping: {
     title: 'Shopping list',
-    subtitle: 'For {{household}}. Works offline and syncs automatically.',
+    subtitle: '{{household}}',
     back: 'Back',
     newButton: 'Add to list',
     refreshButton: 'Recalculate',
@@ -528,7 +525,6 @@ export const en: TranslationResources = {
   receipts: {
     ocrTest: {
       title: 'OCR test (7a)',
-      subtitle: 'Local prototype: extract receipt text without leaving the phone.',
       intro:
         'Choose a receipt photo. OCR runs on the device; the image is deleted afterwards and is never sent anywhere.',
       pickButton: 'Choose receipt from gallery',
@@ -581,9 +577,8 @@ export const en: TranslationResources = {
     },
     scan: {
       title: 'Scan receipt',
-      subtitle: 'OCR runs on the phone; the image is never uploaded.',
       privacy:
-        'The photo is processed locally and deleted afterwards. Only the OCR text is sent to your server.',
+        'The photo is processed locally and deleted afterwards. Only the recognized text is sent to your server.',
       intro: 'Take a photo or choose an image from the gallery to extract the text.',
       takePhoto: 'Take photo',
       pickGallery: 'Choose from gallery',
@@ -592,11 +587,11 @@ export const en: TranslationResources = {
       emptyTitle: 'No text recognized',
       emptyBody: 'Try a sharper, well-lit photo without shadows.',
       tooLongTitle: 'Text too long',
-      tooLongBody: 'OCR text exceeds the {{max}}-character limit and cannot be processed.',
+      tooLongBody: 'The text exceeds the {{max}}-character limit and cannot be processed.',
       errorTitle: 'Could not process the receipt',
-      errorModel: 'The Latin OCR model is not available in this build.',
+      errorModel: 'Could not recognize text on this device. Try again.',
       errorImage: 'The image could not be read. Try another photo.',
-      errorOcr: 'OCR failed. Try again.',
+      errorOcr: 'Could not recognize the text. Try again.',
       errorGeneric: 'Could not process the image. Try again.',
       errorSave: 'Could not save the draft on this device.',
       errorGallery: 'Could not open the gallery.',
@@ -622,12 +617,11 @@ export const en: TranslationResources = {
       offlineNotice:
         'Offline: your review is saved on the device and will sync when the network returns.',
       pendingParseTitle: 'Pending analysis',
-      pendingParseBody:
-        'The OCR text is already saved on the device. It will be analysed when online.',
+      pendingParseBody: 'The text is already saved on the device. It will be analysed when online.',
       retryParse: 'Retry now',
       retryConfirm: 'Retry confirmation',
       errorTitle: 'The receipt could not be completed',
-      rawTextTitle: 'Recognized OCR text',
+      rawTextTitle: 'Recognized text',
       ticketData: 'Receipt details',
       storeLabel: 'Store',
       storeNew: 'Another store',
@@ -668,7 +662,7 @@ export const en: TranslationResources = {
     },
     validation: {
       checkFields: 'Check the highlighted fields before saving.',
-      ocrTextInvalid: 'The OCR text is not valid.',
+      ocrTextInvalid: 'The text is not valid.',
       storeRequired: 'Choose a store or enter its name.',
       storeNameLength: 'Store name cannot exceed 120 characters.',
       dateRequired: 'Enter the purchase date.',
@@ -738,8 +732,6 @@ export const en: TranslationResources = {
       title: 'Notifications',
       subtitle: 'Settings for {{household}}',
       back: 'Back',
-      intro:
-        'Choose how many days in advance you want expiry alerts and whether you want a daily summary.',
       daysLabel: 'Days in advance',
       daysHelper: 'Between 1 and 30 days',
       summaryLabel: 'Daily summary',
@@ -831,6 +823,75 @@ export const en: TranslationResources = {
       emptyTitle: 'No confirmed prices',
       emptyBody: 'Confirm a receipt with this product to see the comparison and history.',
     },
+  },
+  stats: {
+    title: 'Waste',
+    subtitle: '{{household}}',
+    back: 'Back',
+    offlineNotice: 'Offline: showing statistics stored on this phone.',
+    loading: 'Loading statistics…',
+    errors: {
+      localData: 'Could not read statistics stored on this phone.',
+    },
+    month: {
+      previous: 'Previous month',
+      next: 'Next month',
+    },
+    summary: {
+      title: 'Monthly summary',
+      consumedMovements: 'Consumed movements',
+      discardedMovements: 'Discarded movements',
+      consumedValue: 'Consumed value (estimated)',
+      discardedValue: 'Discarded value (estimated)',
+      wasteRate: 'Waste rate',
+      byUnit: 'Quantities by unit',
+      unitConsumed: 'Consumed: {{quantity}}',
+      unitDiscarded: 'Discarded: {{quantity}}',
+      unitAccessibility: '{{unit}}: consumed {{consumed}}, discarded {{discarded}}',
+      unpricedConsumedOne: '1 consumed movement with no applicable price',
+      unpricedConsumedMany: '{{count}} consumed movements with no applicable price',
+      unpricedDiscardedOne: '1 discarded movement with no applicable price',
+      unpricedDiscardedMany: '{{count}} discarded movements with no applicable price',
+      emptyTitle: 'No movements this month',
+      emptyBody: 'Once you consume or discard batches this month, the summary will appear here.',
+      emptyCurrentMonthTitle: 'No movements this month',
+      emptyCurrentMonthBody:
+        'Once you consume or discard batches, the waste summary will appear here.',
+    },
+    value: {
+      note: 'Estimated value using the latest confirmed price from this household. Movements without a price and prepared dishes count toward quantities but not toward amounts.',
+    },
+    groups: {
+      FRUTA: 'Fruit',
+      VERDURA: 'Vegetable',
+      PROTEINA: 'Protein',
+      CEREAL: 'Cereal',
+      LEGUMBRE: 'Legume',
+      LACTEO: 'Dairy',
+      GRASA: 'Fat',
+      PLATO_PREPARADO: 'Prepared dish',
+      OTROS: 'Other',
+      SIN_CLASIFICAR: 'Unclassified',
+      title: 'Breakdown by group',
+      subtitle: 'Estimated consumed and discarded value by food group.',
+      consumed: 'Consumed: {{count}} mov · {{value}}',
+      discarded: 'Discarded: {{count}} mov · {{value}}',
+      barAccessibility:
+        '{{group}}: consumed {{consumedMovements}} movements and {{consumedValue}}, discarded {{discardedMovements}} movements and {{discardedValue}}',
+      emptyTitle: 'No groups in this period',
+      emptyBody: 'There are no consumptions or discards to break down.',
+    },
+    top: {
+      title: 'Top 5 discarded',
+      subtitle: 'Products with the highest discarded value or quantity in the period.',
+      meta: '{{group}} · {{quantity}}',
+      unpriced: 'No price',
+      itemAccessibility: '{{name}}, {{meta}}, {{value}}',
+      emptyTitle: 'Nothing discarded in this period',
+      emptyBody: 'Products you discard the most will appear here.',
+    },
+    preparedDish: 'Prepared dish',
+    unknownProduct: 'Unidentified product',
   },
   errors: {
     network: 'Cannot reach the server.',

@@ -1,7 +1,7 @@
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { useTranslation } from 'react-i18next';
 
 import { useIsOnline } from '@/src/core/network/useIsOnline';
@@ -538,7 +538,13 @@ export default function ShoppingScreen() {
       </View>
 
       {pageError ? (
-        <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID="shopping-error">
+        <AppText
+          variant="bodySecondary"
+          color={theme.tokens.dangerText}
+          testID="shopping-error"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
           {t(pageError)}
         </AppText>
       ) : null}
@@ -574,6 +580,8 @@ export default function ShoppingScreen() {
               variant="bodySecondary"
               color={theme.tokens.dangerText}
               testID="buy-location-error"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
             >
               {t(buyErrors.location)}
             </AppText>
@@ -629,6 +637,8 @@ export default function ShoppingScreen() {
                   variant="bodySecondary"
                   color={theme.tokens.dangerText}
                   testID="buy-product-error"
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
                 >
                   {t(buyErrors.product)}
                 </AppText>
@@ -671,6 +681,8 @@ export default function ShoppingScreen() {
                       variant="bodySecondary"
                       color={theme.tokens.dangerText}
                       testID="buy-new-product-food-group-error"
+                      accessibilityRole="alert"
+                      accessibilityLiveRegion="polite"
                     >
                       {t(buyErrors.newProductFoodGroup)}
                     </AppText>
@@ -769,6 +781,8 @@ export default function ShoppingScreen() {
               testID="buy-expiry-missing"
               variant="bodySecondary"
               color={theme.tokens.dangerText}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
             >
               {t(
                 previewExpiry?.status === 'missing' && previewExpiry.reason === 'missing_timestamp'
@@ -894,7 +908,13 @@ export default function ShoppingScreen() {
             ))}
           </View>
           {formErrors.unit ? (
-            <AppText variant="bodySecondary" color={theme.tokens.dangerText}>
+            <AppText
+              variant="bodySecondary"
+              color={theme.tokens.dangerText}
+              testID="shopping-form-unit-error"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
               {t(formErrors.unit)}
             </AppText>
           ) : null}

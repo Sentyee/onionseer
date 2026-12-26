@@ -54,6 +54,8 @@ export function FormField({
           variant="bodySecondary"
           color={theme.tokens.dangerText}
           testID={errorTestID}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
           style={styles.helper}
         >
           {errorText}

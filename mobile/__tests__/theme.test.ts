@@ -22,6 +22,10 @@ const CONTRAST_PAIRS: Array<[string, string]> = [
   ['text', 'surface'],
   ['textMuted', 'background'],
   ['textMuted', 'surface'],
+  ['textMuted', 'primarySoft'],
+  ['primaryText', 'background'],
+  ['primaryText', 'surface'],
+  ['primaryText', 'primarySoft'],
   ['onPrimary', 'primary'],
   ['headerSubtitle', 'primary'],
   ['onPrimarySoft', 'primarySoft'],
@@ -31,6 +35,13 @@ const CONTRAST_PAIRS: Array<[string, string]> = [
   ['onSuccessSoft', 'successSoft'],
   ['onDangerContainer', 'dangerContainer'],
   ['dangerText', 'surface'],
+  ['dangerText', 'background'],
+];
+
+const UI_CONTRAST_PAIRS: Array<[string, string]> = [
+  ['outline', 'surface'],
+  ['outline', 'background'],
+  ['checkOutline', 'surface'],
 ];
 
 describe('tokens y tema', () => {
@@ -40,10 +51,13 @@ describe('tokens y tema', () => {
     expect(exportedLightTokens).toBe(lightTokens);
     expect(lightTokens.background).toBe('#F4F7EF');
     expect(lightTokens.primary).toBe('#1F5C3A');
+    expect(lightTokens.primaryText).toBe('#1F5C3A');
     expect(lightTokens.accent).toBe('#F28A1E');
+    expect(lightTokens.outline).toBe('#748C79');
     expect(darkTokens.background).toBe('#0F1712');
     expect(darkTokens.surface).toBe('#1A261E');
     expect(darkTokens.primary).toBe('#1E5034');
+    expect(darkTokens.primaryText).toBe('#B5E3B9');
     expect(darkTokens.dangerText).toBe('#FFB4A2');
   });
 
@@ -72,13 +86,14 @@ describe('tokens y tema', () => {
     expect(lightTheme.colors.primaryContainer).toBe('#E2EBDD');
     expect(lightTheme.colors.onPrimaryContainer).toBe('#17261D');
     expect(lightTheme.colors.secondaryContainer).toBe('#E2EBDD');
-    expect(lightTheme.colors.outline).toBe('#9DB09F');
+    expect(lightTheme.colors.outline).toBe('#748C79');
     expect(lightTheme.colors.error).toBe('#B93815');
     expect(lightTheme.colors.onError).toBe('#FFFFFF');
     expect(lightTheme.colors.elevation.level1).toBe('#FFFFFF');
     expect(lightTheme.dark).toBe(false);
 
-    expect(darkTheme.colors.primary).toBe('#1E5034');
+    expect(darkTheme.colors.primary).toBe('#B5E3B9');
+    expect(darkTheme.colors.onPrimary).toBe('#17261D');
     expect(darkTheme.colors.background).toBe('#0F1712');
     expect(darkTheme.colors.surface).toBe('#1A261E');
     expect(darkTheme.colors.outline).toBe('#5C7563');
@@ -98,7 +113,7 @@ describe('tokens y tema', () => {
   it.each([
     ['claro', lightTokens],
     ['oscuro', darkTokens],
-  ])('mantiene contraste AA en los pares principales (%s)', (_, tokens) => {
+  ])('mantiene contraste AA en los pares de texto y badges (%s)', (_, tokens) => {
     for (const [foreground, background] of CONTRAST_PAIRS) {
       const ratio = contrastRatio(
         tokens[foreground as keyof typeof tokens],
@@ -108,6 +123,22 @@ describe('tokens y tema', () => {
         expect.objectContaining({ ratio: expect.any(Number) }),
       );
       expect(ratio).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it.each([
+    ['claro', lightTokens],
+    ['oscuro', darkTokens],
+  ])('mantiene contraste 3:1 en bordes y controles (%s)', (_, tokens) => {
+    for (const [foreground, background] of UI_CONTRAST_PAIRS) {
+      const ratio = contrastRatio(
+        tokens[foreground as keyof typeof tokens],
+        tokens[background as keyof typeof tokens],
+      );
+      expect({ foreground, background, ratio }).toEqual(
+        expect.objectContaining({ ratio: expect.any(Number) }),
+      );
+      expect(ratio).toBeGreaterThanOrEqual(3);
     }
   });
 });

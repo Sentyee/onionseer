@@ -1,11 +1,11 @@
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 
 import { useIsOnline } from '@/src/core/network/useIsOnline';
 import { AppBottomNav } from '@/src/core/ui/AppBottomNav';
+import { AppIconButton } from '@/src/core/ui/AppIconButton';
 import { AppScreen } from '@/src/core/ui/AppScreen';
 import { AppText } from '@/src/core/ui/AppText';
 import { Badge, type BadgeTone } from '@/src/core/ui/Badge';
@@ -209,30 +209,38 @@ export default function InventoryScreen() {
       header={
         <HeroHeader
           title={t('inventory.title')}
+          actionsBelow
           actions={
             <>
-              <IconButton
+              <AppIconButton
                 testID="inventory-change-household"
                 icon="home-switch-outline"
                 iconColor={theme.tokens.onPrimary}
                 accessibilityLabel={t('home.changeHousehold')}
                 onPress={() => router.push('/households')}
               />
-              <IconButton
+              <AppIconButton
                 testID="inventory-receipts"
                 icon="receipt-text-outline"
                 iconColor={theme.tokens.onPrimary}
                 accessibilityLabel={t('inventory.receiptsButton')}
                 onPress={() => router.push('/receipts')}
               />
-              <IconButton
+              <AppIconButton
+                testID="inventory-stats"
+                icon="chart-bar"
+                iconColor={theme.tokens.onPrimary}
+                accessibilityLabel={t('inventory.statsButton')}
+                onPress={() => router.push('/stats')}
+              />
+              <AppIconButton
                 testID="inventory-products"
                 icon="package-variant-closed"
                 iconColor={theme.tokens.onPrimary}
                 accessibilityLabel={t('inventory.productsButton')}
                 onPress={() => router.push('/products')}
               />
-              <IconButton
+              <AppIconButton
                 testID="inventory-notifications"
                 icon="bell-outline"
                 iconColor={theme.tokens.onPrimary}
@@ -259,13 +267,6 @@ export default function InventoryScreen() {
             </AppText>
           </View>
           <SyncIndicator status={syncStatus} pendingCount={counts.pending} />
-          {showRejectedNotice ? (
-            <NoticeBanner
-              tone="danger"
-              message={t('inventory.sync.rejectedNotice')}
-              testID="sync-rejected-notice"
-            />
-          ) : null}
         </HeroHeader>
       }
       dock={
@@ -290,6 +291,14 @@ export default function InventoryScreen() {
         </View>
       }
     >
+      {showRejectedNotice ? (
+        <NoticeBanner
+          tone="danger"
+          message={t('inventory.sync.rejectedNotice')}
+          testID="sync-rejected-notice"
+        />
+      ) : null}
+
       <View style={styles.tabs} accessibilityRole="tablist">
         {LOCATIONS.map((entry) => {
           const selected = entry === location;

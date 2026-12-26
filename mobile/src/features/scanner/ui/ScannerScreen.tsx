@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Redirect, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { useTranslation } from 'react-i18next';
 
 import { useIsOnline } from '@/src/core/network/useIsOnline';
@@ -206,7 +206,9 @@ export default function ScannerScreen() {
           ) : null}
           {phase === 'invalid' ? (
             <AppCard testID="scanner-error">
-              <AppText variant="body">{t('scanner.invalidBarcode')}</AppText>
+              <AppText variant="body" accessibilityRole="alert" accessibilityLiveRegion="polite">
+                {t('scanner.invalidBarcode')}
+              </AppText>
               <PillButton testID="scanner-rescan" variant="primary" onPress={rescan}>
                 {t('scanner.rescan')}
               </PillButton>
@@ -217,7 +219,9 @@ export default function ScannerScreen() {
 
       {permission?.granted && phase === 'camera_error' ? (
         <AppCard testID="scanner-camera-error">
-          <AppText variant="body">{t('scanner.cameraError')}</AppText>
+          <AppText variant="body" accessibilityRole="alert" accessibilityLiveRegion="polite">
+            {t('scanner.cameraError')}
+          </AppText>
           <PillButton testID="scanner-retry-camera" variant="primary" onPress={retryCamera}>
             {t('common.retry')}
           </PillButton>

@@ -14,6 +14,8 @@ export interface AppTokens {
   text: string;
   textMuted: string;
   primary: string;
+  /** Verde legible para texto, iconos y controles sobre fondos/superficies. */
+  primaryText: string;
   onPrimary: string;
   primarySoft: string;
   onPrimarySoft: string;
@@ -42,6 +44,7 @@ export const lightTokens: AppTokens = {
   text: '#17261D',
   textMuted: '#52645A',
   primary: '#1F5C3A',
+  primaryText: '#1F5C3A',
   onPrimary: '#FFFFFF',
   primarySoft: '#E2EBDD',
   onPrimarySoft: '#17261D',
@@ -57,7 +60,7 @@ export const lightTokens: AppTokens = {
   dangerContainer: '#B93815',
   onDangerContainer: '#FFFFFF',
   dangerText: '#B93815',
-  outline: '#9DB09F',
+  outline: '#748C79',
   checkOutline: '#1F5C3A',
   divider: '#DCE5D8',
   scrim: 'rgba(23,38,29,0.50)',
@@ -70,6 +73,7 @@ export const darkTokens: AppTokens = {
   text: '#E6F0E6',
   textMuted: '#A9BBAE',
   primary: '#1E5034',
+  primaryText: '#B5E3B9',
   onPrimary: '#FFFFFF',
   primarySoft: '#26372C',
   onPrimarySoft: '#E6F0E6',

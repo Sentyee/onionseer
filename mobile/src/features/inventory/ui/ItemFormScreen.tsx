@@ -1,7 +1,7 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { AppIconButton as IconButton } from '@/src/core/ui/AppIconButton';
 import { useTranslation } from 'react-i18next';
 
 import { AppCard } from '@/src/core/ui/AppCard';
@@ -730,7 +730,13 @@ function ItemForm({ mode }: ItemFormProps) {
           ))}
         </View>
         {fieldErrors.kind ? (
-          <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID="item-kind-error">
+          <AppText
+            variant="bodySecondary"
+            color={theme.tokens.dangerText}
+            testID="item-kind-error"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
             {t(fieldErrors.kind)}
           </AppText>
         ) : null}
@@ -762,6 +768,8 @@ function ItemForm({ mode }: ItemFormProps) {
                 variant="bodySecondary"
                 color={theme.tokens.dangerText}
                 testID="item-product-error"
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
               >
                 {t(fieldErrors.product)}
               </AppText>
@@ -800,6 +808,8 @@ function ItemForm({ mode }: ItemFormProps) {
                     variant="bodySecondary"
                     color={theme.tokens.dangerText}
                     testID="item-new-product-food-group-error"
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
                   >
                     {t(fieldErrors.newProductFoodGroup)}
                   </AppText>
@@ -870,7 +880,13 @@ function ItemForm({ mode }: ItemFormProps) {
           ))}
         </View>
         {fieldErrors.unit ? (
-          <AppText variant="bodySecondary" color={theme.tokens.dangerText}>
+          <AppText
+            variant="bodySecondary"
+            color={theme.tokens.dangerText}
+            testID="item-unit-error"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
             {t(fieldErrors.unit)}
           </AppText>
         ) : null}
@@ -889,7 +905,13 @@ function ItemForm({ mode }: ItemFormProps) {
           ))}
         </View>
         {fieldErrors.state ? (
-          <AppText variant="bodySecondary" color={theme.tokens.dangerText}>
+          <AppText
+            variant="bodySecondary"
+            color={theme.tokens.dangerText}
+            testID="item-state-error"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
             {t(fieldErrors.state)}
           </AppText>
         ) : null}
@@ -958,6 +980,8 @@ function ItemForm({ mode }: ItemFormProps) {
             variant="bodySecondary"
             color={theme.tokens.dangerText}
             testID="item-expiry-missing"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
           >
             {t(
               previewExpiry.status === 'missing' && previewExpiry.reason === 'missing_timestamp'
@@ -990,6 +1014,8 @@ function ItemForm({ mode }: ItemFormProps) {
             variant="bodySecondary"
             color={theme.tokens.dangerText}
             testID="item-submit-error"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
           >
             {t(submitError)}
           </AppText>
@@ -1208,6 +1234,8 @@ function ItemForm({ mode }: ItemFormProps) {
               variant="bodySecondary"
               color={theme.tokens.dangerText}
               testID="item-action-error"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
             >
               {t(actionError)}
             </AppText>

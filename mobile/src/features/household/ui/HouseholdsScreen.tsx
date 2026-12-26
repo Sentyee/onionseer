@@ -156,10 +156,7 @@ export default function HouseholdsScreen() {
     loggingOut || refreshMutation.isPending || createMutation.isPending || joinMutation.isPending;
 
   return (
-    <AppScreen
-      testID="households-scroll"
-      header={<HeroHeader title={t('households.title')} subtitle={t('households.subtitle')} />}
-    >
+    <AppScreen testID="households-scroll" header={<HeroHeader title={t('households.title')} />}>
       {!isOnline ? (
         <NoticeBanner tone="info" message={t('households.offlineNotice')} testID="offline-notice" />
       ) : null}
@@ -189,7 +186,7 @@ export default function HouseholdsScreen() {
                       labelTestID="active-household-badge"
                     />
                   ) : (
-                    <AppText variant="button" color={theme.tokens.primary}>
+                    <AppText variant="button" color={theme.tokens.primaryText}>
                       {t('households.selectButton')}
                     </AppText>
                   )
@@ -211,7 +208,13 @@ export default function HouseholdsScreen() {
         {refreshMutation.isPending ? t('households.refreshing') : t('households.refreshButton')}
       </PillButton>
       {refreshError ? (
-        <AppText variant="bodySecondary" color={theme.tokens.dangerText} testID="refresh-error">
+        <AppText
+          variant="bodySecondary"
+          color={theme.tokens.dangerText}
+          testID="refresh-error"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
           {t(refreshError)}
         </AppText>
       ) : null}

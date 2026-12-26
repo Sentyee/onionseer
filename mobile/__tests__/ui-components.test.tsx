@@ -2,6 +2,7 @@ import { fireEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { AppCard } from '@/src/core/ui/AppCard';
+import { AppIconButton } from '@/src/core/ui/AppIconButton';
 import { AppScreen } from '@/src/core/ui/AppScreen';
 import { AppText } from '@/src/core/ui/AppText';
 import { Badge } from '@/src/core/ui/Badge';
@@ -59,6 +60,24 @@ describe('HeroHeader y AppScreen', () => {
     const style = StyleSheet.flatten(getByTestId('header').props.style);
     expect(style.backgroundColor).toBe('#1F5C3A');
     expect(style.borderBottomLeftRadius).toBe(28);
+  });
+
+  it('coloca las acciones en una fila propia cuando actionsBelow está activo', async () => {
+    const { getByTestId, getByText } = await renderWithProviders(
+      <HeroHeader
+        testID="stacked-header"
+        title="Inventario"
+        actionsBelow
+        actions={<AppText testID="stacked-action">Acción</AppText>}
+      >
+        <AppText testID="stacked-subtitle">Casa</AppText>
+      </HeroHeader>,
+    );
+
+    expect(getByText('Inventario')).toBeTruthy();
+    expect(getByTestId('stacked-subtitle')).toBeTruthy();
+    expect(getByTestId('stacked-action')).toBeTruthy();
+    expect(getByTestId('hero-actions-below')).toBeTruthy();
   });
 
   it('monta cabecera y contenido en AppScreen', async () => {
@@ -185,6 +204,45 @@ describe('AppCard y ListRow', () => {
     await fireEvent.press(getByTestId('row'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  it('expone etiqueta accesible en filas no pulsables', async () => {
+    const { getByTestId } = await renderWithProviders(
+      <ListRow
+        testID="row-static"
+        title="Manzana"
+        subtitle="Fruta · 0,5 ud"
+        accessibilityLabel="Manzana, Fruta · 0,5 ud, 0,45 €"
+      />,
+    );
+
+    expect(getByTestId('row-static').props.accessible).toBe(true);
+    expect(getByTestId('row-static').props.accessibilityLabel).toBe(
+      'Manzana, Fruta · 0,5 ud, 0,45 €',
+    );
+  });
+});
+
+describe('AppIconButton', () => {
+  it('mantiene objetivo táctil de 48 dp, etiqueta y pulsación', async () => {
+    const onPress = jest.fn();
+    const { getByTestId } = await renderWithProviders(
+      <AppIconButton
+        testID="icon-button"
+        icon="arrow-left"
+        accessibilityLabel="Volver"
+        onPress={onPress}
+      />,
+    );
+
+    const container = StyleSheet.flatten(
+      getByTestId('icon-button-container-outer-layer').props.style,
+    );
+    expect(container.width).toBe(48);
+    expect(container.height).toBe(48);
+    expect(getByTestId('icon-button').props.accessibilityLabel).toBe('Volver');
+    await fireEvent.press(getByTestId('icon-button'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('FormField', () => {
@@ -221,6 +279,8 @@ describe('FormField', () => {
     );
 
     expect(getByTestId('name-error')).toBeTruthy();
+    expect(getByTestId('name-error').props.accessibilityRole).toBe('alert');
+    expect(getByTestId('name-error').props.accessibilityLiveRegion).toBe('polite');
     expect(getByText('El nombre es obligatorio')).toBeTruthy();
     expect(queryByTestId('name-helper')).toBeNull();
   });
@@ -256,6 +316,8 @@ describe('StateViews', () => {
     const { getByTestId, getByText } = await renderWithProviders(
       <NoticeBanner testID="banner" tone="danger" message="Sin conexión" />,
     );
+    expect(getByTestId('banner').props.accessibilityRole).toBe('alert');
+    expect(getByTestId('banner').props.accessibilityLiveRegion).toBe('assertive');
     expect(getByText('Sin conexión')).toBeTruthy();
     expect(StyleSheet.flatten(getByTestId('banner').props.style).backgroundColor).toBe('#B93815');
   });
@@ -295,7 +357,10 @@ describe('StateViews', () => {
     );
 
     expect(getByTestId('loading')).toBeTruthy();
+    expect(getByTestId('loading').props.accessibilityRole).toBe('progressbar');
     expect(getByText('Cargando')).toBeTruthy();
+    expect(getByTestId('error').props.accessibilityRole).toBe('alert');
+    expect(getByTestId('error').props.accessibilityLiveRegion).toBe('assertive');
     expect(getByText('No se pudo cargar')).toBeTruthy();
     await fireEvent.press(getByTestId('retry'));
     expect(onRetry).toHaveBeenCalledTimes(1);
