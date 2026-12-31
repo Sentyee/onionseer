@@ -1,8 +1,8 @@
 # Onionseer
 
-[![Backend CI](https://github.com/Sentyee/onionseer/actions/workflows/backend.yml/badge.svg)](https://github.com/Sentyee/onionseer/actions/workflows/backend.yml)
-[![Mobile CI](https://github.com/Sentyee/onionseer/actions/workflows/mobile.yml/badge.svg)](https://github.com/Sentyee/onionseer/actions/workflows/mobile.yml)
-[![Version](https://img.shields.io/badge/version-v1.0.0-1F5C3A)](https://github.com/Sentyee/onionseer/releases)
+[![Backend CI](https://github.com/Eyene-dev/onionseer/actions/workflows/backend.yml/badge.svg)](https://github.com/Eyene-dev/onionseer/actions/workflows/backend.yml)
+[![Mobile CI](https://github.com/Eyene-dev/onionseer/actions/workflows/mobile.yml/badge.svg)](https://github.com/Eyene-dev/onionseer/actions/workflows/mobile.yml)
+[![Version](https://img.shields.io/badge/version-v1.0.0-1F5C3A)](https://github.com/Eyene-dev/onionseer/releases)
 [![Android](https://img.shields.io/badge/Android-Expo%20SDK%2058-3DDC84)](mobile/app.json)
 
 **Onionseer** is an offline-first Android app with a Spring Boot backend for managing household food across three locations — **Pantry, Fridge and Freezer** — so a household wastes less, coordinates shopping better and eats a more balanced diet. Add and edit batches without a connection, calculate expiry on-device, scan receipts with local OCR and compare prices using only the household's own confirmed receipts. English and Spanish from the first screen.
@@ -74,7 +74,7 @@ Requirements: Git, Docker Desktop (with Docker Compose) and PowerShell. For the 
 
 ```powershell
 # 1) Clone and start backend + PostgreSQL + Mailpit (development)
-git clone https://github.com/Sentyee/onionseer.git
+git clone https://github.com/Eyene-dev/onionseer.git
 cd onionseer
 Copy-Item .env.example .env
 docker compose up --build
